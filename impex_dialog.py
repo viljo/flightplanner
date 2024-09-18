@@ -24,17 +24,44 @@
 
 import os
 
-from qgis.PyQt import uic
+from PyQt5 import uic
 from qgis.PyQt import QtWidgets
+from qgis.PyQt.QtCore import pyqtSignal
+from qgis.PyQt.QtWidgets import QFileDialog
+from qgis.PyQt.QtCore import QSettings
+from qgis.core import (QgsFeature, QgsVectorLayer, QgsProject, QgsLineString, QgsPoint, QgsGeometry, QgsWkbTypes)
+from qgis.PyQt.QtGui import QColor
+from qgis.core import QgsSymbol
+from qgis.core import QgsColorEffect
+from qgis.PyQt.QtWidgets import QSizePolicy
 
-# This loads your .ui file so that PyQt can populate your plugin with the elements from Qt Designer
+from pathlib import Path
+import sys
+path_root = Path(__file__).parent
+sys.path.append(str(path_root))
+
+from OpenInventor import OpenInventor
+
+
+# This loads .ui file so that PyQt
+# can populate your plugin with the elements
 FORM_CLASS, _ = uic.loadUiType(os.path.join(
     os.path.dirname(__file__), 'impex_dialog_base.ui'))
 
 
+def isFileNameValid(fileName: str) -> bool:
+    """Verify a string is valid."""
+    return fileName is not None and len(fileName) > 0
+
+
 class ImpexDialog(QtWidgets.QDialog, FORM_CLASS):
-    def __init__(self, parent=None):
-        """Constructor."""
+    """The actual dialog that the plugin uses."""
+
+    importSelectionChanged = pyqtSignal(str)
+    exportSelectionChanged = pyqtSignal(str)
+
+    def __init__(self, canvas, parent=None):
+        """Construct ImpexDialog."""
         super(ImpexDialog, self).__init__(parent)
         # Set up the user interface from Designer through FORM_CLASS.
         # After self.setupUi() you can access any designer object by doing
@@ -42,3 +69,76 @@ class ImpexDialog(QtWidgets.QDialog, FORM_CLASS):
         # http://qt-project.org/doc/qt-4.8/designer-using-a-ui-file.html
         # #widgets-and-dialogs-with-auto-connect
         self.setupUi(self)
+        self.canvas = canvas
+        self.settings = QSettings("impex")
+        self.currentExportSelection = ""
+        self.currentImportSelection = ""
+
+        importSelection = "C:\\"
+        exportSelection = "C:\\"
+
+        if self.settings.contains("import_selection"):
+            importSelection = str(self.settings.value("import_selection"))
+
+        if self.settings.contains("export_selection"):
+            exportSelection = str(self.settings.value("export_selection"))
+
+        self.setCurrentImportSelection(importSelection)
+        self.setCurrentExportSelection(exportSelection)
+
+        self.export_btn.clicked.connect(self.export_file)
+        self.import_btn.clicked.connect(self.import_file)
+
+    def setCurrentImportSelection(self, path: str):
+        """Set currently selected open inventor file path."""
+        if path != self.currentImportSelection:
+            self.currentImportSelection = path
+            self.importSelectionChanged.emit(self.currentImportSelection)
+
+    def setCurrentExportSelection(self, path: str):
+        """Set currently selected open inventor file path."""
+        if path != self.currentExportSelection:
+            self.currentExportSelection = path
+            self.exportSelectionChanged.emit(self.currentExportSelection)
+
+    def setExportFilePath(self, path: str):
+        """Set export file path."""
+        self.export_path.setText(path)
+        self.export_path.textChanged.emit(path)
+        self.settings.setValue("export_selection", path)
+
+    def setImportFilePath(self, path: str):
+        """Set file path."""
+        self.import_path.setText(path)
+        self.import_path.textChanged.emit(path)
+        self.settings.setValue("import_selection", path)
+
+    def export_file(self):
+        """Export open inventor data."""
+        fileName, _ = QFileDialog.getSaveFileName(self, self.tr("Export file"),
+                        self.currentExportSelection,
+                        self.tr("OpenInventor files (*.iv)"))
+        if not isFileNameValid(fileName):
+            return
+
+        with open(fileName, "+a") as f:
+            self.setCurrentExportSelection(fileName)
+            print (fileName)
+            # collection = OpenInventor.fromQGis(self.canvas.layers
+            # f.write(f"{collection}")
+
+    def import_file(self):
+        """Open a file dialog to select what open inventor file to import."""
+        fileName, _ = QFileDialog.getOpenFileName(self, self.tr("Import file"),
+                        self.currentImportSelection,
+                        self.tr("OpenInventor files (*.iv)"))
+        if not isFileNameValid(fileName):
+            return
+
+        self.setCurrentImportSelection(fileName)
+        with open(fileName, 'r') as f:
+            iv = f.read()
+            try:
+                oi = OpenInventor.fromString(iv)
+            except ValueError:
+                return
