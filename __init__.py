@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 /***************************************************************************
  Impex
@@ -34,3 +33,31 @@ def classFactory(iface):  # pylint: disable=invalid-name
     #
     from .impex import Impex
     return Impex(iface)
+
+
+# If dialog is run as-is, instantiate it in a gui application
+if __name__ == '__main__':
+    from qgis.PyQt.QtWidgets import QApplication
+    from qgis.PyQt.QtGui import QColor
+    from qgis.core import QgsApplication, QgsProject
+    from qgis.gui import QgsMapCanvas
+    import sys
+    import impex_dialog as id
+
+    QgsApplication.setPrefixPath("", True)
+    qgs = QgsApplication([], False)
+    qgs.initQgis()
+    # Create the Qt Application
+    app = QApplication(sys.argv)
+    canvas = QgsMapCanvas()
+    canvas.setWindowTitle("QGIS Map Canvas")
+    canvas.setCachingEnabled(True)
+    canvas.setCanvasColor(QColor("white"))
+    canvas.show()
+    # Create and show the form
+    form = id.ImpexDialog(canvas=canvas, parent=None)
+    form.show()
+    # Run the main Qt loop
+    r = app.exec()
+    qgs.exitQgis()
+    sys.exit(r)
