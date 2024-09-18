@@ -36,7 +36,7 @@ class Impex:
     """QGIS Plugin Implementation."""
 
     def __init__(self, iface):
-        """Constructor.
+        """Construct Impex.
 
         :param iface: An interface instance that will be passed to this class
             which provides the hook by which you can manipulate the QGIS
@@ -52,7 +52,7 @@ class Impex:
         locale_path = os.path.join(
             self.plugin_dir,
             'i18n',
-            'Impex_{}.qm'.format(locale))
+            f"Impex_{locale}.qm")
 
         if os.path.exists(locale_path):
             self.translator = QTranslator()
@@ -82,18 +82,18 @@ class Impex:
         # noinspection PyTypeChecker,PyArgumentList,PyCallByClass
         return QCoreApplication.translate('Impex', message)
 
-
     def add_action(
-        self,
-        icon_path,
-        text,
-        callback,
-        enabled_flag=True,
-        add_to_menu=True,
-        add_to_toolbar=True,
-        status_tip=None,
-        whats_this=None,
-        parent=None):
+            self,
+            icon_path,
+            text,
+            callback,
+            enabled_flag=True,
+            add_to_menu=True,
+            add_to_toolbar=True,
+            status_tip=None,
+            whats_this=None,
+            parent=None
+            ):
         """Add a toolbar icon to the toolbar.
 
         :param icon_path: Path to the icon for this action. Can be a resource
@@ -132,7 +132,6 @@ class Impex:
             added to self.actions list.
         :rtype: QAction
         """
-
         icon = QIcon(icon_path)
         action = QAction(icon, text, parent)
         action.triggered.connect(callback)
@@ -159,7 +158,6 @@ class Impex:
 
     def initGui(self):
         """Create the menu entries and toolbar icons inside the QGIS GUI."""
-
         icon_path = ':/plugins/impex/icon.png'
         self.add_action(
             icon_path,
@@ -170,24 +168,23 @@ class Impex:
         # will be set False in run()
         self.first_start = True
 
-
     def unload(self):
-        """Removes the plugin menu item and icon from QGIS GUI."""
+        """Remove the plugin menu item and icon from QGIS GUI."""
         for action in self.actions:
             self.iface.removePluginMenu(
                 self.tr(u'&Impex'),
                 action)
             self.iface.removeToolBarIcon(action)
 
-
     def run(self):
-        """Run method that performs all the real work"""
-
-        # Create the dialog with elements (after translation) and keep reference
-        # Only create GUI ONCE in callback, so that it will only load when the plugin is started
-        if self.first_start == True:
+        """Run method that performs all the real work."""
+        # Create the dialog with elements (after translation)
+        # and keep reference
+        # Only create GUI ONCE in callback, so that it will only load when the
+        # plugin is started
+        if self.first_start is True:
             self.first_start = False
-            self.dlg = ImpexDialog()
+            self.dlg = ImpexDialog(canvas=self.iface.mapCanvas)
 
         # show the dialog
         self.dlg.show()

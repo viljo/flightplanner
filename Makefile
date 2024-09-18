@@ -38,13 +38,15 @@ LOCALES =
 # translation
 SOURCES = \
 	__init__.py \
-	impex.py impex_dialog.py
+        impex.py \
+        impex_dialog.py
 
 PLUGINNAME = impex
 
 PY_FILES = \
 	__init__.py \
-	impex.py impex_dialog.py
+        impex.py \
+        impex_dialog.py
 
 UI_FILES = impex_dialog_base.ui
 

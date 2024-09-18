@@ -1,5 +1,3 @@
-# from invconf import GeoJson
-
 from .lexer import lexer
 from .parser import parser
 from typing import List
@@ -113,31 +111,6 @@ class OpenInventor():
             coords.add_property(Property("coordinates", [g.x(), g.y(), g.z()]))
             root.add_node(coords)
         return OpenInventor(root)
-
-    # @staticmethod
-    # def fromGeoJson(gj: GeoJson):
-    #     """Create an OpenInventor from GeoJson data."""
-    #     root = Node("Separator")
-
-    #     def generateNode(geo):
-    #         def getText(geo):
-    #             if ["font", "size", "type"] not in geo["properties"].keys:
-    #                 raise ValueError("Invalid text object")
-    #             n = Node("Text3")
-    #             for p, v in geo["properties"]:
-    #                 n.add_property(Property(p, v))
-    #             return n
-    #         fm = {""}
-    #         if "properties" in geo:
-    #             for p in "properties":
-    #                 print(p)
-
-    #     for c in gj.collection.geometries:
-    #         p = Node(GeoJsonToIV(c['type']))
-    #         p.add_property(Property("coordinates", c['coordinates']))
-    #         root.add_node(p)
-    #     o = OpenInventor(root)
-    #     return o
 
     def __repr__(self) -> str:
         """Export data as string."""

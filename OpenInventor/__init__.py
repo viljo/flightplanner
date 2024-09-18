@@ -1,1 +1,1 @@
-from .OpenInventor import OpenInventor,Node,Property,Value, GeoJsonToIV
+from .OpenInventor import OpenInventor, Node, Property, Value, GeoJsonToIV
