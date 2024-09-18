@@ -142,3 +142,27 @@ class ImpexDialog(QtWidgets.QDialog, FORM_CLASS):
                 oi = OpenInventor.fromString(iv)
             except ValueError:
                 return
+            vector_layer = QgsVectorLayer("LineString?crs=EPSG:4326", "Track Layer", "memory")
+
+            feature = QgsFeature()
+            map = QgsProject.instance().addMapLayer(vector_layer)
+            if map is None:
+                raise ValueError("Could not add a layer to the project")
+            line = QgsLineString(QgsPoint(9.140625, 61.938950, 0), QgsPoint(9.140625, 61.93899, 23))
+            feature.setGeometry(QgsGeometry.fromPolyline(line.points()))
+
+            vector_layer.dataProvider().addFeature(feature)
+            renderer = vector_layer.renderer()
+            if renderer is None:
+                print("Renderer is invalid!")
+                return
+
+            ce = QgsColorEffect()
+            ce.setColorizeColor(QColor("red"))
+            ce.setBrightness(100)
+
+            renderer.setPaintEffect(ce)
+            vector_layer.commitChanges()
+            vector_layer.updateExtents()
+            vector_layer.triggerRepaint()
+            vector_layer.emitStyleChanged()
