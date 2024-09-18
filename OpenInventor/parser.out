@@ -1,0 +1,286 @@
+Created by PLY version 3.11 (http://www.dabeaz.com/ply)
+
+Grammar
+
+Rule 0     S' -> scene
+Rule 1     scene -> node
+Rule 2     data -> node
+Rule 3     data -> string_assignment
+Rule 4     data -> PROPERTY value_list
+Rule 5     data_list -> data_list data
+Rule 6     data_list -> data
+Rule 7     value_list -> value_list NUMBER
+Rule 8     value_list -> value_list STRING
+Rule 9     value_list -> STRING
+Rule 10    value_list -> NUMBER
+Rule 11    node -> IDENTIFIER LBRACE data_list RBRACE
+Rule 12    node -> IDENTIFIER LBRACE RBRACE
+Rule 13    string_assignment -> PROPERTY STRING EQUALS node
+Rule 14    string_assignment -> PROPERTY EQUALS node
+
+Terminals, with rules where they appear
+
+EQUALS               : 13 14
+IDENTIFIER           : 11 12
+LBRACE               : 11 12
+NUMBER               : 7 10
+PROPERTY             : 4 13 14
+RBRACE               : 11 12
+STRING               : 8 9 13
+error                : 
+
+Nonterminals, with rules where they appear
+
+data                 : 5 6
+data_list            : 5 11
+node                 : 1 2 13 14
+scene                : 0
+string_assignment    : 3
+value_list           : 4 7 8
+
+Parsing method: LALR
+
+state 0
+
+    (0) S' -> . scene
+    (1) scene -> . node
+    (11) node -> . IDENTIFIER LBRACE data_list RBRACE
+    (12) node -> . IDENTIFIER LBRACE RBRACE
+
+    IDENTIFIER      shift and go to state 3
+
+    scene                          shift and go to state 1
+    node                           shift and go to state 2
+
+state 1
+
+    (0) S' -> scene .
+
+
+
+state 2
+
+    (1) scene -> node .
+
+    $end            reduce using rule 1 (scene -> node .)
+
+
+state 3
+
+    (11) node -> IDENTIFIER . LBRACE data_list RBRACE
+    (12) node -> IDENTIFIER . LBRACE RBRACE
+
+    LBRACE          shift and go to state 4
+
+
+state 4
+
+    (11) node -> IDENTIFIER LBRACE . data_list RBRACE
+    (12) node -> IDENTIFIER LBRACE . RBRACE
+    (5) data_list -> . data_list data
+    (6) data_list -> . data
+    (2) data -> . node
+    (3) data -> . string_assignment
+    (4) data -> . PROPERTY value_list
+    (11) node -> . IDENTIFIER LBRACE data_list RBRACE
+    (12) node -> . IDENTIFIER LBRACE RBRACE
+    (13) string_assignment -> . PROPERTY STRING EQUALS node
+    (14) string_assignment -> . PROPERTY EQUALS node
+
+    RBRACE          shift and go to state 6
+    PROPERTY        shift and go to state 10
+    IDENTIFIER      shift and go to state 3
+
+    data_list                      shift and go to state 5
+    data                           shift and go to state 7
+    node                           shift and go to state 8
+    string_assignment              shift and go to state 9
+
+state 5
+
+    (11) node -> IDENTIFIER LBRACE data_list . RBRACE
+    (5) data_list -> data_list . data
+    (2) data -> . node
+    (3) data -> . string_assignment
+    (4) data -> . PROPERTY value_list
+    (11) node -> . IDENTIFIER LBRACE data_list RBRACE
+    (12) node -> . IDENTIFIER LBRACE RBRACE
+    (13) string_assignment -> . PROPERTY STRING EQUALS node
+    (14) string_assignment -> . PROPERTY EQUALS node
+
+    RBRACE          shift and go to state 11
+    PROPERTY        shift and go to state 10
+    IDENTIFIER      shift and go to state 3
+
+    data                           shift and go to state 12
+    node                           shift and go to state 8
+    string_assignment              shift and go to state 9
+
+state 6
+
+    (12) node -> IDENTIFIER LBRACE RBRACE .
+
+    $end            reduce using rule 12 (node -> IDENTIFIER LBRACE RBRACE .)
+    RBRACE          reduce using rule 12 (node -> IDENTIFIER LBRACE RBRACE .)
+    PROPERTY        reduce using rule 12 (node -> IDENTIFIER LBRACE RBRACE .)
+    IDENTIFIER      reduce using rule 12 (node -> IDENTIFIER LBRACE RBRACE .)
+
+
+state 7
+
+    (6) data_list -> data .
+
+    RBRACE          reduce using rule 6 (data_list -> data .)
+    PROPERTY        reduce using rule 6 (data_list -> data .)
+    IDENTIFIER      reduce using rule 6 (data_list -> data .)
+
+
+state 8
+
+    (2) data -> node .
+
+    RBRACE          reduce using rule 2 (data -> node .)
+    PROPERTY        reduce using rule 2 (data -> node .)
+    IDENTIFIER      reduce using rule 2 (data -> node .)
+
+
+state 9
+
+    (3) data -> string_assignment .
+
+    RBRACE          reduce using rule 3 (data -> string_assignment .)
+    PROPERTY        reduce using rule 3 (data -> string_assignment .)
+    IDENTIFIER      reduce using rule 3 (data -> string_assignment .)
+
+
+state 10
+
+    (4) data -> PROPERTY . value_list
+    (13) string_assignment -> PROPERTY . STRING EQUALS node
+    (14) string_assignment -> PROPERTY . EQUALS node
+    (7) value_list -> . value_list NUMBER
+    (8) value_list -> . value_list STRING
+    (9) value_list -> . STRING
+    (10) value_list -> . NUMBER
+
+    STRING          shift and go to state 14
+    EQUALS          shift and go to state 15
+    NUMBER          shift and go to state 16
+
+    value_list                     shift and go to state 13
+
+state 11
+
+    (11) node -> IDENTIFIER LBRACE data_list RBRACE .
+
+    $end            reduce using rule 11 (node -> IDENTIFIER LBRACE data_list RBRACE .)
+    RBRACE          reduce using rule 11 (node -> IDENTIFIER LBRACE data_list RBRACE .)
+    PROPERTY        reduce using rule 11 (node -> IDENTIFIER LBRACE data_list RBRACE .)
+    IDENTIFIER      reduce using rule 11 (node -> IDENTIFIER LBRACE data_list RBRACE .)
+
+
+state 12
+
+    (5) data_list -> data_list data .
+
+    RBRACE          reduce using rule 5 (data_list -> data_list data .)
+    PROPERTY        reduce using rule 5 (data_list -> data_list data .)
+    IDENTIFIER      reduce using rule 5 (data_list -> data_list data .)
+
+
+state 13
+
+    (4) data -> PROPERTY value_list .
+    (7) value_list -> value_list . NUMBER
+    (8) value_list -> value_list . STRING
+
+    RBRACE          reduce using rule 4 (data -> PROPERTY value_list .)
+    PROPERTY        reduce using rule 4 (data -> PROPERTY value_list .)
+    IDENTIFIER      reduce using rule 4 (data -> PROPERTY value_list .)
+    NUMBER          shift and go to state 17
+    STRING          shift and go to state 18
+
+
+state 14
+
+    (13) string_assignment -> PROPERTY STRING . EQUALS node
+    (9) value_list -> STRING .
+
+    EQUALS          shift and go to state 19
+    NUMBER          reduce using rule 9 (value_list -> STRING .)
+    STRING          reduce using rule 9 (value_list -> STRING .)
+    RBRACE          reduce using rule 9 (value_list -> STRING .)
+    PROPERTY        reduce using rule 9 (value_list -> STRING .)
+    IDENTIFIER      reduce using rule 9 (value_list -> STRING .)
+
+
+state 15
+
+    (14) string_assignment -> PROPERTY EQUALS . node
+    (11) node -> . IDENTIFIER LBRACE data_list RBRACE
+    (12) node -> . IDENTIFIER LBRACE RBRACE
+
+    IDENTIFIER      shift and go to state 3
+
+    node                           shift and go to state 20
+
+state 16
+
+    (10) value_list -> NUMBER .
+
+    NUMBER          reduce using rule 10 (value_list -> NUMBER .)
+    STRING          reduce using rule 10 (value_list -> NUMBER .)
+    RBRACE          reduce using rule 10 (value_list -> NUMBER .)
+    PROPERTY        reduce using rule 10 (value_list -> NUMBER .)
+    IDENTIFIER      reduce using rule 10 (value_list -> NUMBER .)
+
+
+state 17
+
+    (7) value_list -> value_list NUMBER .
+
+    NUMBER          reduce using rule 7 (value_list -> value_list NUMBER .)
+    STRING          reduce using rule 7 (value_list -> value_list NUMBER .)
+    RBRACE          reduce using rule 7 (value_list -> value_list NUMBER .)
+    PROPERTY        reduce using rule 7 (value_list -> value_list NUMBER .)
+    IDENTIFIER      reduce using rule 7 (value_list -> value_list NUMBER .)
+
+
+state 18
+
+    (8) value_list -> value_list STRING .
+
+    NUMBER          reduce using rule 8 (value_list -> value_list STRING .)
+    STRING          reduce using rule 8 (value_list -> value_list STRING .)
+    RBRACE          reduce using rule 8 (value_list -> value_list STRING .)
+    PROPERTY        reduce using rule 8 (value_list -> value_list STRING .)
+    IDENTIFIER      reduce using rule 8 (value_list -> value_list STRING .)
+
+
+state 19
+
+    (13) string_assignment -> PROPERTY STRING EQUALS . node
+    (11) node -> . IDENTIFIER LBRACE data_list RBRACE
+    (12) node -> . IDENTIFIER LBRACE RBRACE
+
+    IDENTIFIER      shift and go to state 3
+
+    node                           shift and go to state 21
+
+state 20
+
+    (14) string_assignment -> PROPERTY EQUALS node .
+
+    RBRACE          reduce using rule 14 (string_assignment -> PROPERTY EQUALS node .)
+    PROPERTY        reduce using rule 14 (string_assignment -> PROPERTY EQUALS node .)
+    IDENTIFIER      reduce using rule 14 (string_assignment -> PROPERTY EQUALS node .)
+
+
+state 21
+
+    (13) string_assignment -> PROPERTY STRING EQUALS node .
+
+    RBRACE          reduce using rule 13 (string_assignment -> PROPERTY STRING EQUALS node .)
+    PROPERTY        reduce using rule 13 (string_assignment -> PROPERTY STRING EQUALS node .)
+    IDENTIFIER      reduce using rule 13 (string_assignment -> PROPERTY STRING EQUALS node .)
+
