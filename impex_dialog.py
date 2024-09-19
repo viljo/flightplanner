@@ -25,6 +25,7 @@ import os
 
 from PyQt5 import uic
 from qgis.PyQt import QtWidgets
+from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtCore import pyqtSignal
 from qgis.PyQt.QtWidgets import QFileDialog
 from qgis.PyQt.QtCore import QSettings
@@ -33,6 +34,7 @@ from qgis.PyQt.QtGui import QColor
 from qgis.core import QgsSymbol
 from qgis.core import QgsColorEffect
 from qgis.PyQt.QtWidgets import QSizePolicy
+
 
 from pathlib import Path
 import sys
@@ -48,7 +50,7 @@ FORM_CLASS, _ = uic.loadUiType(os.path.join(
     os.path.dirname(__file__), 'impex_dialog_base.ui'))
 
 
-def isFileNameValid(fileName: str) -> bool:
+def isInputStringValid(fileName: str) -> bool:
     """Verify a string is valid."""
     return fileName is not None and len(fileName) > 0
 
@@ -70,8 +72,6 @@ class ImpexDialog(QtWidgets.QDialog, FORM_CLASS):
         self.setupUi(self)
         self.canvas = canvas
         self.settings = QSettings("impex")
-        self.currentExportSelection = ""
-        self.currentImportSelection = ""
 
         importSelection = "C:\\"
         exportSelection = "C:\\"
@@ -82,86 +82,68 @@ class ImpexDialog(QtWidgets.QDialog, FORM_CLASS):
         if self.settings.contains("export_selection"):
             exportSelection = str(self.settings.value("export_selection"))
 
-        self.setCurrentImportSelection(importSelection)
-        self.setCurrentExportSelection(exportSelection)
+        self.ok_btn.clicked.connect(self.on_accept)
+        self.cancel_btn.clicked.connect(self.on_cancel)
 
-        self.export_btn.clicked.connect(self.export_file)
-        self.import_btn.clicked.connect(self.import_file)
+        self.layerName.setAttribute(Qt.WA_StyleSheet)
+        self.import_path.setAttribute(Qt.WA_StyleSheet)
 
-    def setCurrentImportSelection(self, path: str):
-        """Set currently selected open inventor file path."""
-        if path != self.currentImportSelection:
-            self.currentImportSelection = path
-            self.importSelectionChanged.emit(self.currentImportSelection)
+        self.import_path.setFilePath(importSelection)
+        self.export_path.setFilePath(exportSelection)
 
-    def setCurrentExportSelection(self, path: str):
-        """Set currently selected open inventor file path."""
-        if path != self.currentExportSelection:
-            self.currentExportSelection = path
-            self.exportSelectionChanged.emit(self.currentExportSelection)
-
-    def setExportFilePath(self, path: str):
-        """Set export file path."""
-        self.export_path.setText(path)
-        self.export_path.textChanged.emit(path)
-        self.settings.setValue("export_selection", path)
-
-    def setImportFilePath(self, path: str):
-        """Set file path."""
-        self.import_path.setText(path)
-        self.import_path.textChanged.emit(path)
-        self.settings.setValue("import_selection", path)
-
-    def export_file(self):
-        """Export open inventor data."""
-        fileName, _ = QFileDialog.getSaveFileName(self, self.tr("Export file"),
-                        self.currentExportSelection,
-                        self.tr("OpenInventor files (*.iv)"))
-        if not isFileNameValid(fileName):
+    def on_accept(self):
+        name = self.layerName.text()
+        importText = self.import_path.filePath()
+        nameValid = isInputStringValid(name)
+        pathValid = isInputStringValid(importText)
+        if not nameValid:
+            # TODO Implement warning in gui. changing border of field perhaps?
+            self.layerName.setStyleSheet("border: 5 px solid;"
+                                         "border-color : red;")
+        if not pathValid:
+            self.import_path.setStyleSheet("border: 5 px solid;"
+                                           "border-color : red;")
+        if not pathValid or not nameValid:
             return
 
-        with open(fileName, "+a") as f:
-            self.setCurrentExportSelection(fileName)
-            print (fileName)
-            # collection = OpenInventor.fromQGis(self.canvas.layers
-            # f.write(f"{collection}")
+        self.settings.setValue("import_selection", importText)
 
-    def import_file(self):
-        """Open a file dialog to select what open inventor file to import."""
-        fileName, _ = QFileDialog.getOpenFileName(self, self.tr("Import file"),
-                        self.currentImportSelection,
-                        self.tr("OpenInventor files (*.iv)"))
-        if not isFileNameValid(fileName):
-            return
-
-        self.setCurrentImportSelection(fileName)
-        with open(fileName, 'r') as f:
+        with open(importText, 'r') as f:
             iv = f.read()
             try:
                 oi = OpenInventor.fromString(iv)
             except ValueError:
                 return
-            vector_layer = QgsVectorLayer("LineString?crs=EPSG:4326", "Track Layer", "memory")
+        line = QgsLineString(QgsPoint(9.140625, 61.938950, 0), QgsPoint(9.140625, 61.93899, 23))
+        geometry = QgsGeometry.fromPolyline(line.points())
 
-            feature = QgsFeature()
+
+        if isinstance(geometry, QgsGeometry):
+            ce = QgsColorEffect()
+            color = self.mColorButton.color()
+
+            ce.setColorizeColor(color)
+
+            vector_layer = QgsVectorLayer("LineString", name, "memory")
+
             map = QgsProject.instance().addMapLayer(vector_layer)
             if map is None:
                 raise ValueError("Could not add a layer to the project")
-            line = QgsLineString(QgsPoint(9.140625, 61.938950, 0), QgsPoint(9.140625, 61.93899, 23))
-            feature.setGeometry(QgsGeometry.fromPolyline(line.points()))
+
+            feature = QgsFeature()
+            feature.setGeometry(geometry)
 
             vector_layer.dataProvider().addFeature(feature)
+
             renderer = vector_layer.renderer()
-            if renderer is None:
-                print("Renderer is invalid!")
-                return
-
-            ce = QgsColorEffect()
-            ce.setColorizeColor(QColor("red"))
-            ce.setBrightness(100)
-
             renderer.setPaintEffect(ce)
             vector_layer.commitChanges()
             vector_layer.updateExtents()
             vector_layer.triggerRepaint()
             vector_layer.emitStyleChanged()
+            super().accept()
+        else:
+            print("Nothing was imported")
+
+    def on_cancel(self):
+        super().reject()
