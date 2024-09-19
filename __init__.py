@@ -37,18 +37,16 @@ def classFactory(iface):  # pylint: disable=invalid-name
 
 # If dialog is run as-is, instantiate it in a gui application
 if __name__ == '__main__':
-    from qgis.PyQt.QtWidgets import QApplication
     from qgis.PyQt.QtGui import QColor
-    from qgis.core import QgsApplication, QgsProject
+    from qgis.core import QgsApplication
     from qgis.gui import QgsMapCanvas
     import sys
     import impex_dialog as id
 
     QgsApplication.setPrefixPath("", True)
-    qgs = QgsApplication([], False)
+    qgs = QgsApplication([], True)
     qgs.initQgis()
     # Create the Qt Application
-    app = QApplication(sys.argv)
     canvas = QgsMapCanvas()
     canvas.setWindowTitle("QGIS Map Canvas")
     canvas.setCachingEnabled(True)
@@ -58,6 +56,6 @@ if __name__ == '__main__':
     form = id.ImpexDialog(canvas=canvas, parent=None)
     form.show()
     # Run the main Qt loop
-    r = app.exec()
+    r = qgs.exec_()
     qgs.exitQgis()
     sys.exit(r)
