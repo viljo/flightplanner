@@ -80,6 +80,19 @@ class OpenInventor():
         """Set root node. Over-writes current unconditionally."""
         self.root = node
 
+    def toLineString(self) -> QgsLineString:
+        line = QgsLineString()
+        for n in self.root.nodes:
+            for p in n.properties:
+                if p.name == "points":
+                    if isinstance(p.value, list):
+                        if len(p.value) % 3 != 0 == len(p.value) > 0:
+                            continue
+                        iters = int(len(p.value)/3)
+                        for index in range(0, iters):
+                           line.addVertex(QgsPoint(p.value[index],p.value[index+1],p.value[index+2]))
+        return line
+
     @staticmethod
     def fromString(str: str):
         """Create an OpenInventor from a string."""
