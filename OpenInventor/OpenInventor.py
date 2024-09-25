@@ -2,9 +2,68 @@ from .lexer import lexer
 from .parser import parser
 from typing import List
 from qgis.core import QgsGeometryCollection
+from qgis.core import QgsLineString, QgsPoint
+from qgis.PyQt.QtWidgets import QWidget
+from qgis.PyQt.QtGui import QColor
 import os
 
 type Value = str | int | float | list[float] | list[int]
+
+class TimeScaleLineWidget(QgsGeometryCollection):
+    """A"""
+    def __init__(self, line: QgsLineString, color=QColor("blue")):
+        super().__init__()
+
+        # Parameters for the time scale
+        self.start_time = 0  # t0, the end of the line
+        self.end_time = 200  # t_end, the start of the line
+        self.line_length = line.length3D()  # Length of the line in pixels
+        self.height = 50  # The vertical height at which the line is drawn
+        self.min_tick_interval = 1  # Minimum tick interval (at t0)
+        self.max_tick_interval = 30  # Maximum tick interval (at the end of the line)
+        self.color = color
+
+        self.setMinimumSize(self.line_length + 50, 100)
+
+    def time_to_pixel(self, t):
+        """Convert a time value (from 0 to max_time) to pixel position along the line."""
+        return self.line_length - (t / self.max_time) * self.line_length
+
+    def get_tick_interval(self, t):
+        """Get the tick interval based on the time, using a progressive scale."""
+        # Use a logarithmic or exponential scale for the tick interval progression
+        scale_factor = 1 + (math.log(1 + t) / math.log(1 + self.max_time)) * (self.max_tick_interval - self.min_tick_interval)
+        return self.min_tick_interval * scale_factor
+
+    def paintEvent(self, event):
+        painter = QPainter()
+        pen = QPen(self.color, 2)
+        painter.setPen(pen)
+
+        # Draw the base line
+        start_x = 25  # Starting point (leave some margin)
+        end_x = start_x + self.line_length
+        painter.drawLine(start_x, self.height, end_x, self.height)
+
+        # Now draw the time ticks along the line
+        current_time = 0
+        current_pos = end_x  # Start at the end of the line (t0)
+
+        while current_time <= self.max_time:
+            # Calculate the current tick interval
+            tick_interval = self.get_tick_interval(current_time)
+
+            # Convert the current time to a pixel position
+            pixel_pos = self.time_to_pixel(current_time)
+
+            # Draw the tick
+            painter.drawLine(pixel_pos + start_x, self.height - 5, pixel_pos + start_x, self.height + 5)
+
+            # Draw the time label for every tick
+            painter.drawText(pixel_pos + start_x - 10, self.height + 20, f"{int(current_time)}s")
+
+            # Move to the next tick (increased by the current tick interval)
+            current_time += tick_interval
 
 
 class Property:
