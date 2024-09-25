@@ -91,6 +91,8 @@ class ImpexDialog(QtWidgets.QDialog, FORM_CLASS):
         self.import_path.setFilePath(importSelection)
         self.export_path.setFilePath(exportSelection)
 
+        self.mInfoText.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+
     def on_accept(self):
         name = self.layerName.text()
         importText = self.import_path.filePath()
@@ -107,16 +109,17 @@ class ImpexDialog(QtWidgets.QDialog, FORM_CLASS):
             return
 
         self.settings.setValue("import_selection", importText)
-
+        oi = {}
         with open(importText, 'r') as f:
             iv = f.read()
             try:
                 oi = OpenInventor.fromString(iv)
             except ValueError:
                 return
-        line = QgsLineString(QgsPoint(9.140625, 61.938950, 0), QgsPoint(9.140625, 61.93899, 23))
-        geometry = QgsGeometry.fromPolyline(line.points())
 
+        line = oi.toLineString()
+
+        geometry = QgsGeometry.fromPolyline(line.points())
 
         if isinstance(geometry, QgsGeometry):
             ce = QgsColorEffect()
@@ -143,7 +146,7 @@ class ImpexDialog(QtWidgets.QDialog, FORM_CLASS):
             vector_layer.emitStyleChanged()
             super().accept()
         else:
-            print("Nothing was imported")
+            self.mInfoText.setText("Nothing was imported")
 
     def on_cancel(self):
         super().reject()
