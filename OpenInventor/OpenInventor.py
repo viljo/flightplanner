@@ -1,10 +1,11 @@
 from .lexer import lexer
 from .parser import parser
 from typing import List
-from qgis.core import QgsGeometryCollection
-from qgis.core import QgsLineString, QgsPoint
+from qgis.core import QgsGeometryCollection, QgsMapLayer, QgsVectorLayer
+from qgis.core import QgsLineString, QgsPoint, QgsColorEffect, QgsFeature, QgsGeometry, QgsLineSymbol, QgsSingleSymbolRenderer
 from qgis.PyQt.QtWidgets import QWidget
 from qgis.PyQt.QtGui import QColor
+import math
 import os
 
 type Value = str | int | float | list[float] | list[int]
@@ -76,7 +77,25 @@ class Property:
 
     def __repr__(self, level=0) -> str:
         """Export a Property as string."""
-        return f"{"\t"*level}{self.name} {self.value if isinstance(self.value, (int, float, str)) else " ".join([str(v) for v in self.value])}"
+        indents = f"{"\t"*level}"
+        if self.name == "points":
+            valuestr = "[\n"
+            if not isinstance(self.value, list):
+                return  "invalid"
+            for i,v in enumerate(self.value):
+                if i%3 == 0 and i != 0:
+                    valuestr += f",\n{indents}\t{str(v)}"
+                elif i == 0:
+                    valuestr += f"{indents}\t{str(v)}"
+                else:
+                    valuestr += f" {str(v)}"
+            valuestr += f"\n{indents}]\n"
+            return f"{indents}{self.name} {valuestr}"
+        elif self.name == "coordIndex":
+            if not isinstance(self.value, list) or len(self.value) != 3:
+                return "invalid"
+            return f"{indents}{self.name} [\n\t{indents}{self.value[0]}\n\t{indents}{self.value[1]}\n\t{indents}{self.value[2]}\n{indents}]"
+        return f"{indents}{self.name} {self.value if isinstance(self.value, (int, float, str)) else " ".join([str(v) for v in self.value])}"
 
 
 class Node():
@@ -108,8 +127,66 @@ class Node():
         """Export a node as string."""
         nodestr = "\n".join([n.__repr__(level+1) for n in self.nodes])
         propstr = "\n".join([p.__repr__(level+1) for p in self.properties])
-        ret = f"{"\t" * level}{self.name} {{\n{propstr}\n{nodestr}}}"
+        if len(self.properties) == 0:
+            ret = f"{"\t" * level}{self.name} {{\n{nodestr}{"\t" * level}}}\n"
+        else:
+            ret = f"{"\t" * level}{self.name} {{\n{propstr}\n{nodestr}{"\t" * level}}}\n"
         return ret
+
+    def toVectorLayers(self) -> list[QgsVectorLayer]:
+        line = QgsLineString()
+        layers = []
+        layer = QgsVectorLayer("LineString", "ImportedLayer", "memory")
+        symbol = QgsLineSymbol.createSimple({'color': 'black', 'width': '1'})  # Simple line symbol
+
+        # Create a renderer and set the manually created symbol
+        assert symbol is not None
+        renderer = QgsSingleSymbolRenderer(symbol)
+        layer.setRenderer(renderer)
+        lineWidth = 2.0
+        color = QColor("red")
+        layers.append(layer)
+
+        for n in self.nodes:
+            if n.name == "Separator":
+                layers.append(n.toVectorLayers())
+            else:
+                for p in n.properties:
+                    if p.name == "points":
+                        if isinstance(p.value, list):
+                            if len(p.value) % 3 != 0 and  len(p.value) == 0:
+                                continue
+                            iters = int(len(p.value)/3)
+                            for index in range(0, iters):
+                                line.addVertex(QgsPoint(p.value[index],p.value[index+1],p.value[index+2]))
+                    elif p.name == "emissionColor":
+                        color = QColor.fromRgbF(p.value[0], p.value[1], p.value[2])
+                    elif p.name == "linewidth":
+                        # parsed value is always a list, even if it's a single value
+                        lineWidth = float(p.value[0])
+
+        # ce.setColorizeColor(color)
+        symbol.setWidth(lineWidth)  # Set the line width
+        symbol.setColor(color)  # Apply the color effect to the symbol
+        feature = QgsFeature()
+        geometry = QgsGeometry.fromPolyline(line.points())
+        feature.setGeometry(geometry)
+
+        dp = layer.dataProvider()
+        assert dp is not None
+        dp.addFeature(feature)
+
+        # Update the layer's extent after adding the feature
+        layer.updateExtents()  
+
+        # Set the renderer's symbol with the applied color effect
+        layer.triggerRepaint()
+        layer.commitChanges()
+        # renderer = layer.renderer()
+        # assert renderer is not None
+        # renderer.setPaintEffect(ce)
+     
+        return layers
 
 
 def GeoJsonToIV(type: str) -> str:
@@ -139,18 +216,9 @@ class OpenInventor():
         """Set root node. Over-writes current unconditionally."""
         self.root = node
 
-    def toLineString(self) -> QgsLineString:
-        line = QgsLineString()
-        for n in self.root.nodes:
-            for p in n.properties:
-                if p.name == "points":
-                    if isinstance(p.value, list):
-                        if len(p.value) % 3 != 0 == len(p.value) > 0:
-                            continue
-                        iters = int(len(p.value)/3)
-                        for index in range(0, iters):
-                           line.addVertex(QgsPoint(p.value[index],p.value[index+1],p.value[index+2]))
-        return line
+    def toVectorLayers(self) -> list[QgsVectorLayer]:
+        """Generate QgsVectorLayers from nodes."""
+        return self.root.toVectorLayers()
 
     @staticmethod
     def fromString(str: str):
@@ -174,14 +242,67 @@ class OpenInventor():
         return ret
 
     @staticmethod
-    def fromQGis(collection: QgsGeometryCollection):
-        """Create OpenInventor data from a geometry collection."""
+    def fromQGisLayers(layers: list[QgsMapLayer]):
+        """
+        Create OpenInventor from a list of QgsMapLayers.
+
+        Will only use vector layers.
+        TODO: Also use sublayers and QgsAnnotationLayers?
+        """
+        return OpenInventor.fromQGisLayers([l for l in layers if l.type() == QgsMapLayer.LayerType.Vector])
+
+    @staticmethod
+    def fromQGisLayer(layer: QgsVectorLayer):
+        """
+        Create OpenInventor from a QGsVectorLayer.
+
+        Uses all geometries from all layers.
+        Returns None if 
+            renderer is invalid
+            renderer().paintEffect() isnt a QgsColorEffect
+            geometries are invalid
+        """
+        geo = QgsGeometryCollection()
+        geo.addGeometries([f.geometry() for f in layer.features()])
+        renderer = layer.renderer()
+        if renderer is None:
+            return None
+        pe = renderer.paintEffect()
+        if not isinstance(pe , QgsColorEffect):
+            return None 
+
+        return OpenInventor.fromQGis(geo, pe.color())
+
+    @staticmethod
+    def fromQGis(collection: QgsGeometryCollection, color: QColor=QColor("red"), linewidth: float=2.0):
+        """
+        Create OpenInventor data from a geometry collection.
+        
+        Returns None if collection is invalid.
+        """
         root = Node("Separator")
+
+        drawstyle = Node("DrawStyle")
+        drawstyle.add_property(Property("lineWidth", linewidth))
+
+        colorNode = Node("Material")
+        colorNode.add_property(Property("emissionColor",[color.redF(), color.greenF(), color.blueF()]))
+
+        root.add_node(drawstyle)
+        root.add_node(colorNode)
         collection = collection.segmentize()
+        if collection is None:
+            return None
+
+        coords = Node("Coordinate3")
+        coordList = []
         for g in collection:
-            coords = Node("Coordinate3")
-            coords.add_property(Property("coordinates", [g.x(), g.y(), g.z()]))
-            root.add_node(coords)
+            coordList.append([g.x(), g.y(), g.z()])
+        coords.add_property(Property("points", coordList))
+        indexLineSet = Node("IndexLineSet")
+        indexLineSet.add_property(Property("coordIndex", []))
+        root.add_node(indexLineSet)
+        root.add_node(coords)
         return OpenInventor(root)
 
     def __repr__(self) -> str:

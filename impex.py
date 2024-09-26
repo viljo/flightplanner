@@ -172,6 +172,19 @@ class Impex:
             text="Curve Tool",
             callback=(lambda : self.iface.mapCanvas().setMapTool(self.curve_tool)),
             parent=self.iface.mainWindow())
+
+        self.add_action(
+            icon_path="",
+            text="Undo",
+            callback=self.curve_tool.undo,
+            parent=self.iface.mainWindow())
+
+        self.add_action(
+            icon_path="",
+            text="Redo",
+            callback=self.curve_tool.redo,
+            parent=self.iface.mainWindow())
+
         # will be set False in run()
         self.first_start = True
 

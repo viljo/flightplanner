@@ -97,22 +97,33 @@ class CurveDrawingTool(QgsMapTool):
                     datetime.datetime.now()))
             self.dragging_point_index = -1
         else:
-            if len(self.points) == 0:
-                self.curve_settings_dialog.open()
-            else:
-                final_pos = self.toMapCoordinates(event.pos())
+            final_pos = self.toMapCoordinates(event.pos())
+            # if len(self.points) == 0:
+            #     if self.curve_settings_dialog.open():
+            #         self.points.append(final_pos)
+            # else:
+            #     self.points.append(final_pos)
+            #     self.__updateAngleDock(self.points)
+            #     command = self.PointCommand(
+            #         self.points,
+            #         self,
+            #         self.PointCommand.Type.Add,
+            #         datetime.datetime.now())
+            #     self.undo_stack.push(command)
 
-                # Add the clicked point to the list of permanent control points
-                self.points.append(final_pos)
+            # self.__drawCurve(self.points)
+            # self.__updateHistoryDock()
+
+            self.points.append(final_pos)
 
                 # Redraw the final curve with the added point
-                self.__updateAngleDock(self.points)
-                command = self.PointCommand(
-                    self.points,
-                    self,
-                    self.PointCommand.Type.Add,
-                    datetime.datetime.now())
-                self.undo_stack.push(command)
+            self.__updateAngleDock(self.points)
+            command = self.PointCommand(
+                self.points,
+                self,
+                self.PointCommand.Type.Add,
+                datetime.datetime.now())
+            self.undo_stack.push(command)
 
             self.__drawCurve(self.points)
             self.__updateHistoryDock()
@@ -133,7 +144,7 @@ class CurveDrawingTool(QgsMapTool):
         """Draw a Bezier curve using the points."""
         if len(points) > 2:
             # Draw Bezier curve using control points
-            spline_points = catmull_rom_spline(points)
+            spline_points = catmull_rom_spline(points, 50, 0.3)
             for point in spline_points:
                 self.rubberBand.addPoint(point)
         else:
