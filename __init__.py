@@ -39,7 +39,6 @@ if __name__ == '__main__':
     from qgis.PyQt.QtWidgets import QMenuBar, QMainWindow, QApplication, QWidget, QVBoxLayout
     from qgis.core import QgsApplication, QgsVectorLayer, QgsProject
     from qgis.gui import QgsMapCanvas, QgsMapToolPan, QgsMapToolZoom
-    import curvedrawingtool as cdt
     import sys
     import impex_dialog as id
 
@@ -74,6 +73,7 @@ if __name__ == '__main__':
 
             # Add import dialog, but don't show it yet
             self.impex = id.ImpexDialog(self.canvas, self)
+            self.impex.show()
 
             # Add zoom and pan functionalities
             self.init_tools()
@@ -87,10 +87,6 @@ if __name__ == '__main__':
             self.pan_tool = QgsMapToolPan(self.canvas)
             self.zoom_in_tool = QgsMapToolZoom(self.canvas, False)  # False means zoom in
             self.zoom_out_tool = QgsMapToolZoom(self.canvas, True)  # True means zoom out
-            self.cdt = cdt.CurveDrawingTool(self.canvas)
-
-            # Set the initial map tool to pan
-            self.canvas.setMapTool(self.cdt)
 
         def create_menu(self):
             # Add a menu to switch between zoom and pan tools
@@ -112,12 +108,8 @@ if __name__ == '__main__':
             zoom_out_action.triggered.connect(lambda: self.canvas.setMapTool(self.zoom_out_tool))
             tool_menu.addAction(zoom_out_action)
 
-            cdt_action = QAction("CurveDrawingTool", self)
-            cdt_action.triggered.connect(lambda: self.canvas.setMapTool(self.cdt))
-            tool_menu.addAction(cdt_action)
-
             import_action = QAction("Import", self)
-            import_action.triggered.connect(lambda: self.cdt.show())
+            import_action.triggered.connect(lambda: self.impex.show())
 
 
     # Initialize QGIS resources

@@ -182,9 +182,6 @@ class Node():
         # Set the renderer's symbol with the applied color effect
         layer.triggerRepaint()
         layer.commitChanges()
-        # renderer = layer.renderer()
-        # assert renderer is not None
-        # renderer.setPaintEffect(ce)
      
         return layers
 
