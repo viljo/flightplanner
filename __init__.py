@@ -34,28 +34,105 @@ def classFactory(iface):  # pylint: disable=invalid-name
     from .impex import Impex
     return Impex(iface)
 
-
-# If dialog is run as-is, instantiate it in a gui application
 if __name__ == '__main__':
-    from qgis.PyQt.QtGui import QColor
-    from qgis.core import QgsApplication
-    from qgis.gui import QgsMapCanvas
+    from qgis.PyQt.QtGui import QColor, QAction
+    from qgis.PyQt.QtWidgets import QMenuBar, QMainWindow, QApplication, QWidget, QVBoxLayout
+    from qgis.core import QgsApplication, QgsVectorLayer, QgsProject
+    from qgis.gui import QgsMapCanvas, QgsMapToolPan, QgsMapToolZoom
+    import curvedrawingtool as cdt
     import sys
     import impex_dialog as id
 
-    QgsApplication.setPrefixPath("", True)
-    qgs = QgsApplication([], True)
+    class MainWindow(QMainWindow):
+        def __init__(self):
+            super().__init__()
+
+            # Create a QgsMapCanvas widget
+            self.canvas = QgsMapCanvas()
+            self.canvas.setCanvasColor(QColor('white'))
+            self.canvas.setRenderFlag(True)
+
+            # Create a QWidget and set it as the central widget
+            central_widget = QWidget()
+            self.setCentralWidget(central_widget)
+
+            # Create a QVBoxLayout to contain the canvas
+            layout = QVBoxLayout(central_widget)
+            layout.addWidget(self.canvas)
+
+
+
+            # Load a vector layer (add your own data path here)
+            layer = QgsVectorLayer("LineString", "Layer Name", "memory")
+            if not layer.isValid():
+                print("Layer failed to load!")
+            else:
+                # Add the layer to the current project
+                QgsProject.instance().addMapLayer(layer)
+                self.canvas.setLayers([layer])
+                self.canvas.zoomToFullExtent()
+
+            # Add import dialog, but don't show it yet
+            self.impex = id.ImpexDialog(self.canvas, self)
+
+            # Add zoom and pan functionalities
+            self.init_tools()
+
+            # Create a menu for zoom/pan actions
+            self.create_menu()
+
+
+        def init_tools(self):
+            # Create the map tools for zoom and pan
+            self.pan_tool = QgsMapToolPan(self.canvas)
+            self.zoom_in_tool = QgsMapToolZoom(self.canvas, False)  # False means zoom in
+            self.zoom_out_tool = QgsMapToolZoom(self.canvas, True)  # True means zoom out
+            self.cdt = cdt.CurveDrawingTool(self.canvas)
+
+            # Set the initial map tool to pan
+            self.canvas.setMapTool(self.cdt)
+
+        def create_menu(self):
+            # Add a menu to switch between zoom and pan tools
+            self.menubar = QMenuBar()
+            tool_menu = self.menubar.addMenu("Tools")
+
+            # Pan action
+            pan_action = QAction("Pan", self)
+            pan_action.triggered.connect(lambda: self.canvas.setMapTool(self.pan_tool))
+            tool_menu.addAction(pan_action)
+
+            # Zoom in action
+            zoom_in_action = QAction("Zoom In", self)
+            zoom_in_action.triggered.connect(lambda: self.canvas.setMapTool(self.zoom_in_tool))
+            tool_menu.addAction(zoom_in_action)
+
+            # Zoom out action
+            zoom_out_action = QAction("Zoom Out", self)
+            zoom_out_action.triggered.connect(lambda: self.canvas.setMapTool(self.zoom_out_tool))
+            tool_menu.addAction(zoom_out_action)
+
+            cdt_action = QAction("CurveDrawingTool", self)
+            cdt_action.triggered.connect(lambda: self.canvas.setMapTool(self.cdt))
+            tool_menu.addAction(cdt_action)
+
+            import_action = QAction("Import", self)
+            import_action.triggered.connect(lambda: self.cdt.show())
+
+
+    # Initialize QGIS resources
+    QgsApplication.setPrefixPath("/path/to/qgis/installation", True)
+    qgs = QgsApplication([], False)
     qgs.initQgis()
-    # Create the Qt Application
-    canvas = QgsMapCanvas()
-    canvas.setWindowTitle("QGIS Map Canvas")
-    canvas.setCachingEnabled(True)
-    canvas.setCanvasColor(QColor("white"))
-    canvas.show()
-    # Create and show the form
-    form = id.ImpexDialog(canvas=canvas, parent=None)
-    form.show()
-    # Run the main Qt loop
-    r = qgs.exec_()
+
+    # Create the PyQt application
+    app = QApplication(sys.argv)
+    window = MainWindow()
+    window.setWindowTitle("QGIS Map Canvas Example")
+    window.show()
+
+    # Run the application loop
+    app.exec_()
+
+    # Exit QGIS when application closes
     qgs.exitQgis()
-    sys.exit(r)

@@ -74,7 +74,7 @@ class ImpexDialog(QtWidgets.QDialog, FORM_CLASS):
         self.settings = QSettings("impex")
 
         importSelection = "C:\\"
-        exportSelection = "C:\\"
+        exportSelection = ""
 
         if self.settings.contains("import_selection"):
             importSelection = str(self.settings.value("import_selection"))
@@ -82,8 +82,8 @@ class ImpexDialog(QtWidgets.QDialog, FORM_CLASS):
         if self.settings.contains("export_selection"):
             exportSelection = str(self.settings.value("export_selection"))
 
-        self.ok_btn.clicked.connect(self.on_accept)
-        self.cancel_btn.clicked.connect(self.on_cancel)
+        self.ok_btn.clicked.connect(self.__on_accept)
+        self.cancel_btn.clicked.connect(self.__on_cancel)
 
         self.layerName.setAttribute(Qt.WA_StyleSheet)
         self.import_path.setAttribute(Qt.WA_StyleSheet)
@@ -91,7 +91,9 @@ class ImpexDialog(QtWidgets.QDialog, FORM_CLASS):
         self.import_path.setFilePath(importSelection)
         self.export_path.setFilePath(exportSelection)
 
-    def on_accept(self):
+        self.mInfoText.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+
+    def __on_accept(self):
         name = self.layerName.text()
         importText = self.import_path.filePath()
         nameValid = isInputStringValid(name)
@@ -107,43 +109,20 @@ class ImpexDialog(QtWidgets.QDialog, FORM_CLASS):
             return
 
         self.settings.setValue("import_selection", importText)
-
+        oi = {}
         with open(importText, 'r') as f:
             iv = f.read()
             try:
                 oi = OpenInventor.fromString(iv)
             except ValueError:
                 return
-        line = QgsLineString(QgsPoint(9.140625, 61.938950, 0), QgsPoint(9.140625, 61.93899, 23))
-        geometry = QgsGeometry.fromPolyline(line.points())
 
+        layers = oi.toVectorLayers()
+        map = QgsProject.instance().addMapLayers(layers)
+        if map is None:
+            raise ValueError("Could not add layers to the project")
 
-        if isinstance(geometry, QgsGeometry):
-            ce = QgsColorEffect()
-            color = self.mColorButton.color()
+        super().accept()
 
-            ce.setColorizeColor(color)
-
-            vector_layer = QgsVectorLayer("LineString", name, "memory")
-
-            map = QgsProject.instance().addMapLayer(vector_layer)
-            if map is None:
-                raise ValueError("Could not add a layer to the project")
-
-            feature = QgsFeature()
-            feature.setGeometry(geometry)
-
-            vector_layer.dataProvider().addFeature(feature)
-
-            renderer = vector_layer.renderer()
-            renderer.setPaintEffect(ce)
-            vector_layer.commitChanges()
-            vector_layer.updateExtents()
-            vector_layer.triggerRepaint()
-            vector_layer.emitStyleChanged()
-            super().accept()
-        else:
-            print("Nothing was imported")
-
-    def on_cancel(self):
+    def __on_cancel(self):
         super().reject()

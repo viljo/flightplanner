@@ -21,7 +21,7 @@ def t_STRING(t):
 
 # A regular expression rule with some action code
 def t_NUMBER(t):
-    r"(\d+(\.\d+)?)|([XYZ])"
+    r"(-)?(\d+(\.\d+)?)|([XYZ])"
     if t.value in "XYZ":
         return t
     t.value = float(t.value) if "." in t.value else int(t.value)
@@ -41,7 +41,7 @@ t_ignore = " \t,[]"
 # Error handling rule
 def t_error(t):
     print(f"Illegal character '{t.value[0]}' at '{t.lexer.lineno}:{str(t.lexer)}'")
-    raise ValueError("Unknown character")
+    raise ValueError(f"Unknown character {t.value[0]} at {t.lexer.lineno}:{str(t.lexer)}")
 
 
 lexer = lex.lex()
