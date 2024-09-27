@@ -12,6 +12,7 @@
         "OpenInventor/test/__init__.py",
         "OpenInventor/test/test_export.py",
         "OpenInventor/test/test_import.py",
+        "OpenInventor/test/test_import_and_export.py",
         "OpenInventor/test/test_parser.py",
         "OpenInventor/tokens.py",
         "README.html",
