@@ -1,8 +1,5 @@
-import OpenInventor as oe
-# from GeoJson import GeoJson
-from qgis.core import QgsColorEffect
-from qgis.PyQt.QtGui import QColor
-from . import Stripped
+import OpenInventor as oi
+from qgis.core import QgsPoint
 data = """Separator {
     DrawStyle {
         linewidth 2.0
@@ -27,20 +24,20 @@ data = """Separator {
 """
 
 def test_import_and_export_single_layer():
-    o_import = oe.OpenInventor.fromString(data)
+    o_import = oi.OpenInventor.fromString(data)
     layers = o_import.toVectorLayers()
     assert len(layers) == 1
 
-    o_export = oe.OpenInventor.fromQGisLayers(layers)
+    o_export = oi.OpenInventor.fromQGisLayers(layers)
     assert o_export == o_import
     assert f"{o_import}" == f"{o_export}"
 
 def test_import_and_export_multiple_layers():
-    o_import = oe.OpenInventor.fromString(f"Separator{{{data}\n{data}\n{data}}}")
+    o_import = oi.OpenInventor.fromString(f"Separator{{{data}\n{data}\n{data}}}")
     layers = o_import.toVectorLayers()
     assert len(layers) == 3
 
-    o_export = oe.OpenInventor.fromQGisLayers(layers)
-    
+    o_export = oi.OpenInventor.fromQGisLayers(layers)
+
     assert o_export == o_import
     assert f"{o_import}" == f"{o_export}"
