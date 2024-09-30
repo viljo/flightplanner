@@ -244,7 +244,7 @@ class Node():
         return Node.fromQGis(coords, coord_index, color=color, linewidth=line_width)
 
     @staticmethod
-    def fromQGis(collection: list[QgsGeometry], color: QColor=QColor("red"), linewidth: float=1.0):
+    def fromQGis(coords: list[QgsPoint], coord_index: list[int], color: QColor=QColor("red"), linewidth: float=1.0):
         """
         Create Node data from a geometry collection.
         
