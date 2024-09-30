@@ -1,8 +1,8 @@
 from .lexer import lexer
 from .parser import parser
 from typing import List
-from qgis.core import QgsGeometryCollection, QgsMapLayer, QgsVectorLayer, QgsRenderContext, QgsLineSymbolLayer
-from qgis.core import QgsLineString, QgsPoint, QgsColorEffect, QgsFeature, QgsGeometry, QgsLineSymbol, QgsSingleSymbolRenderer
+from qgis.core import QgsGeometryCollection, QgsMapLayer, QgsVectorLayer, QgsRenderContext, QgsLineSymbolLayer, QgsWkbTypes, QgsFeatureRequest
+from qgis.core import QgsLineString, QgsPoint, QgsPaintEffect, QgsColorEffect, QgsFeature, QgsGeometry, QgsLineSymbol, QgsSingleSymbolRenderer
 from qgis.PyQt.QtWidgets import QWidget
 from qgis.PyQt.QtGui import QColor
 import math
@@ -253,16 +253,13 @@ class Node():
         root = Node("Separator")
 
         drawstyle = Node("DrawStyle")
-        drawstyle.add_property(Property("lineWidth", linewidth))
+        drawstyle.add_property(Property("linewidth", linewidth))
 
         colorNode = Node("Material")
         colorNode.add_property(Property("emissionColor",[color.redF(), color.greenF(), color.blueF()]))
 
         root.add_node(drawstyle)
         root.add_node(colorNode)
-        """ collection = collection.segmentize()
-        if collection is None:
-            return None """
 
         coordNode = Node("Coordinate3")
         coordList = []
@@ -275,7 +272,6 @@ class Node():
         indexLineSet.add_property(Property("coordIndex", coord_index))
         
         root.add_node(indexLineSet)
-        print(root)
         return root
 
     def toVectorLayers(self) -> list[QgsVectorLayer]:
@@ -304,7 +300,7 @@ class Node():
                 layers.extend(n.toVectorLayers())
             else:
                 for p in n.properties:
-                    if p.name == "points":
+                    if p.name == "point":
                         if isinstance(p.value, list):
                             if len(p.value) % 3 != 0 and  len(p.value) == 0:
                                 continue
@@ -341,22 +337,6 @@ class Node():
         layer.commitChanges()
      
         return layers
-
-
-def GeoJsonToIV(type: str) -> str:
-    """Translate GeoJson types to OpenInventor."""
-    types = {
-        "QgsPoint": "Point",
-        "QgsMultiPoint": "Coordinate3",
-        "QgsLineString": "Text3",
-        "QgsMultiLineString": "Text3",
-        "QgsPolygon": "Coordinate3",
-        "QgsRectangle": "Coordinate3",
-        "QgsMultiPolygon": "Coordinate3"
-    }
-    if type not in types.keys:
-        raise ValueError(f"Invalid Object type {type}")
-    return types[type]
 
 
 class OpenInventor():
