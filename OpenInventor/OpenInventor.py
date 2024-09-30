@@ -408,13 +408,18 @@ class OpenInventor():
         Will only use vector layers.
         TODO: Also use sublayers and QgsAnnotationLayers?
         """
+        vector_layers = [l for l in layers if l.type() == QgsMapLayer.LayerType.Vector]
         root = Node("Separator")
-        for l in layers:
-            if l.type() == QgsMapLayer.LayerType.Vector:
-                n = Node.fromQGisLayer(l)
-                if n is not None:
-                    root.add_node(n)
-        return OpenInventor(root)
+        oi = OpenInventor(root)
+        if len(vector_layers) == 1:
+            oi.set_root(Node.fromQGisLayer(vector_layers[0]))
+        else:
+            for l in layers:
+                if l.type() == QgsMapLayer.LayerType.Vector:
+                    n = Node.fromQGisLayer(l)
+                    if n is not None:
+                        root.add_node(n)
+        return oi
 
     def __repr__(self) -> str:
         """Export data as string."""
