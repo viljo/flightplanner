@@ -277,7 +277,7 @@ class Node():
 
         for n in self.nodes:
             if n.name == "Separator":
-                layers.append(n.toVectorLayers())
+                layers.extend(n.toVectorLayers())
             else:
                 for p in n.properties:
                     if p.name == "points":
