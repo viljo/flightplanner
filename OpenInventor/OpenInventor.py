@@ -75,6 +75,27 @@ class Property:
         self.name = name
         self.value = value
 
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Property):
+            return NotImplemented
+        if self.name != other.name:
+            return False
+        if isinstance(self.value, list):
+            if not isinstance(other.value, list):
+                return False
+            if len(self.value) != len(other.value):
+                return False
+            return self.value == other.value
+        else:
+            if isinstance(other.value, list):
+                return False
+            return self.value == other.value
+
+    def __lt__(self, other: object) -> bool:
+        if not isinstance(other, Property):
+            return NotImplemented
+        return self.name < other.name
+
     def __repr__(self, level=0) -> str:
         """Export a Property as string."""
         indents = f"{"\t"*level}"
@@ -116,6 +137,27 @@ class Node():
             self.nodes = []
         self.properties = []
 
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Node):
+            return NotImplemented
+        
+        if self.name != other.name:
+            return False
+        if len(self.nodes) != len(other.nodes):
+            return False
+        if len(self.properties) != len(other.properties):
+            return False
+        
+        if self.properties.sort() !=  other.properties.sort():
+            return False
+                
+        return self.nodes.sort() == other.nodes.sort()
+
+    def __lt__(self, other: object) -> bool:
+        if not isinstance(other, Node):
+            return NotImplemented
+        return self.name < other.name
+        
     def add_node(self, node: 'Node') -> None:
         """Add a node to this node."""
         self.nodes.append(node)
@@ -295,6 +337,11 @@ class OpenInventor():
     def __init__(self, node: Node = None):
         """Create an OpenInventor object using an optional root node."""
         self.root = node
+    
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, OpenInventor):
+            return NotImplemented
+        return self.root == other.root
 
     def set_root(self, node: Node):
         """Set root node. Over-writes current unconditionally."""
