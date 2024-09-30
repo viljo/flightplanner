@@ -283,9 +283,12 @@ class Node():
                         if isinstance(p.value, list):
                             if len(p.value) % 3 != 0 and  len(p.value) == 0:
                                 continue
-                            iters = int(len(p.value)/3)
-                            for index in range(0, iters):
-                                line.addVertex(QgsPoint(p.value[index],p.value[index+1],p.value[index+2]))
+                            # TODO: Fix stride to not use extra variable
+                            index = 0
+                            while index < len(p.value):
+                                line.addVertex(QgsPoint(p.value[index], p.value[index+1], p.value[index+2]))
+                                index += 3
+
                     elif p.name == "emissionColor":
                         color = QColor.fromRgbF(p.value[0], p.value[1], p.value[2])
                     elif p.name == "linewidth":
