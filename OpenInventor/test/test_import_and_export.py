@@ -7,11 +7,11 @@ data = """Separator {
     DrawStyle {
         linewidth 2.0
     }
-    Material{
+    Material {
         emissionColor 0.2 0.4 0.2 
     }
     Coordinate3 {
-        points [
+        point [
             232.454 345.54 567.432,
             235.454 345.12 567.432
         ]
