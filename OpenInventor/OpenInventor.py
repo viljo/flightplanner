@@ -264,16 +264,15 @@ class Node():
         if collection is None:
             return None """
 
-        coords = Node("Coordinate3")
+        coordNode = Node("Coordinate3")
         coordList = []
-        for g in collection:
-            for v in g.vertices():
-                coordList.append([v.x(), v.y(), 0.0])
-        coords.add_property(Property("points", coordList))
-        root.add_node(coords)
+        for c in coords:
+            coordList.extend([c.x(), c.y(), c.z()])
+        coordNode.add_property(Property("point", coordList))
+        root.add_node(coordNode)
 
         indexLineSet = Node("IndexLineSet")
-        indexLineSet.add_property(Property("coordIndex", [0 ,1, -1]))
+        indexLineSet.add_property(Property("coordIndex", coord_index))
         
         root.add_node(indexLineSet)
         print(root)
