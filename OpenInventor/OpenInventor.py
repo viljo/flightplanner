@@ -98,25 +98,24 @@ class Property:
 
     def __repr__(self, level=0) -> str:
         """Export a Property as string."""
-        indents = f"{"\t"*level}"
-        if self.name == "points":
+        indents = f"{" " * level * 4}"
+        if self.name == "point":
             valuestr = "[\n"
             if not isinstance(self.value, list):
                 return  "invalid"
             for i,v in enumerate(self.value):
                 if i%3 == 0 and i != 0:
-                    valuestr += f",\n{indents}\t{str(v)}"
+                    valuestr += f",\n{indents} {str(v)}"
                 elif i == 0:
-                    valuestr += f"{indents}\t{str(v)}"
+                    valuestr += f"{indents} {str(v)}"
                 else:
                     valuestr += f" {str(v)}"
             valuestr += f"\n{indents}]\n"
             return f"{indents}{self.name} {valuestr}"
         elif self.name == "coordIndex":
-            print(self.value)
             if not isinstance(self.value, list) or len(self.value) != 3:
-                return f"{indents}{self.name} [\n{indents}\tinvalid\n{indents}]\n"
-            return f"{indents}{self.name} [\n\t{indents}{self.value[0]}\n\t{indents}{self.value[1]}\n\t{indents}{self.value[2]}\n{indents}]"
+                return f"{indents}{self.name} [\n{indents} invalid\n{indents}]\n"
+            return f"{indents}{self.name} [\n {indents}{self.value[0]}\n {indents}{self.value[1]}\n {indents}{self.value[2]}\n{indents}]"
         return f"{indents}{self.name} {self.value if isinstance(self.value, (int, float, str)) else " ".join([str(v) for v in self.value])}"
 
 
@@ -168,12 +167,13 @@ class Node():
 
     def __repr__(self, level=0) -> str:
         """Export a node as string."""
+        indent = f"{" " * level * 4}"
         nodestr = "\n".join([n.__repr__(level+1) for n in self.nodes])
-        propstr = "\n".join([p.__repr__(level+1) for p in self.properties])
         if len(self.properties) == 0:
-            ret = f"{"\t" * level}{self.name} {{\n{nodestr}{"\t" * level}}}\n"
+            ret = f"{indent}{self.name} {{\n{nodestr}{indent}}}\n"
         else:
-            ret = f"{"\t" * level}{self.name} {{\n{propstr}\n{nodestr}{"\t" * level}}}\n"
+            propstr = "\n".join([p.__repr__(level+1) for p in self.properties])
+            ret = f"{indent}{self.name} {{\n{propstr}\n{nodestr}{indent}}}\n"
         return ret
     
     @staticmethod
