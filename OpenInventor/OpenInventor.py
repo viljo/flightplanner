@@ -267,11 +267,12 @@ class Node():
         lineWidth = 2.0
         color = QColor("red")
 
+        def isTopLevelNode(node: Node) -> bool:
+            return len([node.name for node in self.nodes if node.name == "Separator"]) > 0
+        
+
         if self.name == "Separator":
-            if len([node.name for node in self.nodes if node.name == "Separator"]) == 0:
-                # most likely a top-level Separator,
-                # which is used to merge all layers into a single iv-file,
-                # then don't add current layer.
+            if not isTopLevelNode(self):
                 layers.append(layer)
 
         for n in self.nodes:
