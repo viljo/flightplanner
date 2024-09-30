@@ -231,8 +231,17 @@ class Node():
                         if should_set_color(color, symbol_layer.color()):
                             color = symbol_layer.color()
             return color, line_width
+        
+        coords, coord_index = get_verticies(layer)
 
-        return Node.fromQGis(collection=geo, color=color, linewidth=line_width)
+        renderer = layer.renderer()
+        if renderer is None:
+            return None
+        
+        color, line_width = get_symbols(renderer)
+        
+
+        return Node.fromQGis(coords, coord_index, color=color, linewidth=line_width)
 
     @staticmethod
     def fromQGis(collection: list[QgsGeometry], color: QColor=QColor("red"), linewidth: float=1.0):
