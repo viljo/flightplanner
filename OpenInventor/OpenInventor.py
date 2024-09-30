@@ -187,34 +187,50 @@ class Node():
             renderer().paintEffect() isnt a QgsColorEffect
             geometries are invalid
         """
-        geo = []
-        for fi in range(0, layer.featureCount()):
-            f = layer.getFeature(fi)
-            g = f.geometry()
-            print(f, g)
-            geo.append(g)
-        # geo.addGeometries([f.geometry() for f in layer.features()])
-        print(geo,layer.featureCount() )
-        renderer = layer.renderer()
-        if renderer is None:
-            return None
-        line_width = 1.0
-        if isinstance(renderer, QgsSingleSymbolRenderer):
-            symbols = renderer.symbols(QgsRenderContext())
+        def get_verticies(layer: QgsVectorLayer) -> tuple[list[QgsPoint], list[int]]:
+            """Get all verticies on current layer."""
+            coords = []
+            features = layer.getFeatures()
+            coord_index = []
+            current_index = 0
+            for feature in features:
+                geom = feature.geometry()
+                if geom.type() == QgsWkbTypes.LineGeometry:
+                    line = geom.constGet().points()
+                    print(line)
+                    for point in line:
+                        if point not in coords:
+                            coords.append(point)
+                            coord_index.append(current_index)
+                            current_index += 1
+                    coord_index.append(-1)  # End of this line segment
+            return coords, coord_index
+        
+        def get_symbols(renderer) -> tuple[QColor, float]:
+            """
+            Get Symbols from renderer.
+            
+            Retruns a color and a line width.
+            Default values are empty QColor and 1.0
+            """
+            def should_set_color(current: QColor, other: QColor):
+                """Closure to check wether the symbol color should be used."""
+                return current == QColor() and other != QColor()
+            
+            line_width = 1.0
+            color = QColor()
+            if isinstance(renderer, QgsSingleSymbolRenderer):
+                symbols = renderer.symbols(QgsRenderContext())
 
-            # Iterate over the symbols and their layers
-            for symbol in symbols:
-                for symbol_layer in symbol.symbolLayers():
-                    # Check if it's a line symbol layer
-                    if isinstance(symbol_layer, QgsLineSymbolLayer):
-                        line_width = symbol_layer.width()
-        color = QColor()
-        pes = renderer.paintEffect()
-        if pes is None:
-            raise ValueError("Pes invalid")
-        for pe in pes.effectList():
-            if isinstance(pe, QgsColorEffect):
-                color = pe.colorizeColor()
+                # Iterate over the symbols and their layers
+                for symbol in symbols:
+                    for symbol_layer in symbol.symbolLayers():
+                        # Check if it's a line symbol layer
+                        if isinstance(symbol_layer, QgsLineSymbolLayer):
+                            line_width = symbol_layer.width()
+                        if should_set_color(color, symbol_layer.color()):
+                            color = symbol_layer.color()
+            return color, line_width
 
         return Node.fromQGis(collection=geo, color=color, linewidth=line_width)
 
