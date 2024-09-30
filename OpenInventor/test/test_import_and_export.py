@@ -32,6 +32,15 @@ def test_import_and_export_single_layer():
     assert len(layers) == 1
 
     o_export = oe.OpenInventor.fromQGisLayers(layers)
-    assert Stripped(f"{o_export}") == Stripped(data)
-    assert Stripped(f"{o_import}") == Stripped(data)
+    assert o_export == o_import
+    assert f"{o_import}" == f"{o_export}"
+
+def test_import_and_export_multiple_layers():
+    o_import = oe.OpenInventor.fromString(f"Separator{{{data}\n{data}\n{data}}}")
+    layers = o_import.toVectorLayers()
+    assert len(layers) == 3
+
+    o_export = oe.OpenInventor.fromQGisLayers(layers)
     
+    assert o_export == o_import
+    assert f"{o_import}" == f"{o_export}"
