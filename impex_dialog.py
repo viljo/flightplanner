@@ -35,24 +35,19 @@ from qgis.core import QgsSymbol
 from qgis.core import QgsColorEffect
 from qgis.PyQt.QtWidgets import QSizePolicy
 
-
 from pathlib import Path
 import sys
 path_root = Path(__file__).parent
 sys.path.append(str(path_root))
 
 from OpenInventor import OpenInventor
-
+from input_validation import isInputStringValid
 
 # This loads .ui file so that PyQt
 # can populate your plugin with the elements
 FORM_CLASS, _ = uic.loadUiType(os.path.join(
     os.path.dirname(__file__), 'impex_dialog_base.ui'))
 
-
-def isInputStringValid(fileName: str) -> bool:
-    """Verify a string is valid."""
-    return fileName is not None and len(fileName) > 0
 
 
 class ImpexDialog(QtWidgets.QDialog, FORM_CLASS):
@@ -74,13 +69,10 @@ class ImpexDialog(QtWidgets.QDialog, FORM_CLASS):
         self.settings = QSettings("impex")
 
         importSelection = "C:\\"
-        exportSelection = ""
 
         if self.settings.contains("import_selection"):
             importSelection = str(self.settings.value("import_selection"))
 
-        if self.settings.contains("export_selection"):
-            exportSelection = str(self.settings.value("export_selection"))
 
         self.ok_btn.clicked.connect(self.__on_accept)
         self.cancel_btn.clicked.connect(self.__on_cancel)
@@ -89,7 +81,6 @@ class ImpexDialog(QtWidgets.QDialog, FORM_CLASS):
         self.import_path.setAttribute(Qt.WA_StyleSheet)
 
         self.import_path.setFilePath(importSelection)
-        self.export_path.setFilePath(exportSelection)
 
         self.mInfoText.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
 

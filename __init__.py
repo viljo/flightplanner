@@ -41,6 +41,7 @@ if __name__ == '__main__':
     from qgis.gui import QgsMapCanvas, QgsMapToolPan, QgsMapToolZoom
     import sys
     import impex_dialog as id
+    import export_dialog as ed
 
     class MainWindow(QMainWindow):
         def __init__(self):
@@ -74,6 +75,10 @@ if __name__ == '__main__':
             # Add import dialog, but don't show it yet
             self.impex = id.ImpexDialog(self.canvas, self)
             self.impex.show()
+
+            # Add export dialog, but don't show it yet
+            self.export = ed.ExportDialog(self.canvas, self)
+            self.export.show()
 
             # Add zoom and pan functionalities
             self.init_tools()
