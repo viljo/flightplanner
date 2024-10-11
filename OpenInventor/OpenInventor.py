@@ -256,7 +256,7 @@ class Node():
         drawstyle.add_property(Property("linewidth", linewidth))
 
         colorNode = Node("Material")
-        colorNode.add_property(Property("emissionColor",[color.redF(), color.greenF(), color.blueF()]))
+        colorNode.add_property(Property("emissiveColor",[color.redF(), color.greenF(), color.blueF()]))
 
         root.add_node(drawstyle)
         root.add_node(colorNode)
@@ -264,7 +264,7 @@ class Node():
         coordNode = Node("Coordinate3")
         coordList = []
         for c in coords:
-            coordList.extend([c.x(), c.y(), c.z()])
+            coordList.extend([c.x(), c.z(), c.y()])
         coordNode.add_property(Property("point", coordList))
         root.add_node(coordNode)
 
@@ -307,10 +307,10 @@ class Node():
                             # TODO: Fix stride to not use extra variable
                             index = 0
                             while index < len(p.value):
-                                line.addVertex(QgsPoint(p.value[index], p.value[index+1], p.value[index+2]))
+                                line.addVertex(QgsPoint(p.value[index], p.value[index+2], p.value[index+1]))
                                 index += 3
 
-                    elif p.name == "emissionColor":
+                    elif p.name == "emissiveColor":
                         color = QColor.fromRgbF(p.value[0], p.value[1], p.value[2])
                     elif p.name == "linewidth":
                         # parsed value is always a list, even if it's a single value

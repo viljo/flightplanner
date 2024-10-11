@@ -5,7 +5,7 @@ data = """Separator {
         linewidth 2.0
     }
     Material {
-        emissionColor 0.2 0.4 0.2 
+        emissiveColor 0.2 0.4 0.2 
     }
     Coordinate3 {
         point [
