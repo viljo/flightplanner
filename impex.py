@@ -192,7 +192,7 @@ class Impex:
         # plugin is started
         if self.first_start_import is True:
             self.first_start_import = False
-            self.dlg_import = ImpexDialog(canvas=self.iface.mapCanvas)
+            self.dlg_import = ImpexDialog(canvas=self.iface.mapCanvas())
 
 
         # show the dialog
@@ -213,7 +213,7 @@ class Impex:
         # plugin is started
         if self.first_start_export is True:
             self.first_start_export= False
-            self.dlg_export = ExportDialog(canvas=self.iface.mapCanvas)
+            self.dlg_export = ExportDialog(canvas=self.iface.mapCanvas())
 
 
         # show the dialog
