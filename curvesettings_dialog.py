@@ -7,7 +7,7 @@ import os
 # This loads .ui file so that PyQt
 # can populate your plugin with the elements
 FORM_CLASS, _ = uic.loadUiType(os.path.join(
-    os.path.dirname(__file__), 'curve_setttings_dialog.ui'))
+    os.path.dirname(__file__), 'curve_settings_dialog.ui'))
 
 
 def strToFloat(value: str) -> float | None:
