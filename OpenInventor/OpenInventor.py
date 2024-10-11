@@ -98,24 +98,24 @@ class Property:
 
     def __repr__(self, level=0) -> str:
         """Export a Property as string."""
-        indents = f"{" " * level * 4}"
+        indents = f"{"\t" * level}"
         if self.name == "point":
             valuestr = "[\n"
             if not isinstance(self.value, list):
                 return  "invalid"
             for i,v in enumerate(self.value):
                 if i%3 == 0 and i != 0:
-                    valuestr += f",\n{indents} {str(v)}"
+                    valuestr += f",\n\t{indents}{str(v)}"
                 elif i == 0:
-                    valuestr += f"{indents} {str(v)}"
+                    valuestr += f"\t{indents}{str(v)}"
                 else:
                     valuestr += f" {str(v)}"
-            valuestr += f"\n{indents}]\n"
+            valuestr += f"\n{indents}]"
             return f"{indents}{self.name} {valuestr}"
         elif self.name == "coordIndex":
-            if not isinstance(self.value, list) or len(self.value) != 3:
+            if not isinstance(self.value, list):
                 return f"{indents}{self.name} [\n{indents} invalid\n{indents}]\n"
-            return f"{indents}{self.name} [\n {indents}{self.value[0]}\n {indents}{self.value[1]}\n {indents}{self.value[2]}\n{indents}]"
+            return f"{indents}{self.name} [\n\t{indents}{f"\n{indents}\t".join([str(v) for v in self.value])}\n{indents}]"
         return f"{indents}{self.name} {self.value if isinstance(self.value, (int, float, str)) else " ".join([str(v) for v in self.value])}"
 
 
@@ -195,15 +195,13 @@ class Node():
             current_index = 0
             for feature in features:
                 geom = feature.geometry()
-                if geom.type() == QgsWkbTypes.LineGeometry:
-                    line = geom.constGet().points()
-                    print(line)
-                    for point in line:
-                        if point not in coords:
-                            coords.append(point)
-                            coord_index.append(current_index)
-                            current_index += 1
-                    coord_index.append(-1)  # End of this line segment
+                line = geom.constGet().points()
+                for point in line:
+                    if point not in coords:
+                        coords.append(point)
+                        coord_index.append(current_index)
+                        current_index += 1
+                coord_index.append(-1)  # End of this line segment
             return coords, coord_index
         
         def get_symbols(renderer) -> tuple[QColor, float]:
@@ -233,6 +231,10 @@ class Node():
             return color, line_width
         
         coords, coord_index = get_verticies(layer)
+        if len(coords) == 0:
+            return None
+        if len(coord_index) == 0:
+            return None
 
         renderer = layer.renderer()
         if renderer is None:
@@ -250,6 +252,8 @@ class Node():
         
         Returns None if collection is invalid.
         """
+        assert len(coords) > 0
+        assert len(coord_index) > 0
         root = Node("Separator")
 
         drawstyle = Node("DrawStyle")
