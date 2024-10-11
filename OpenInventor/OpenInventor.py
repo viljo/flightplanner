@@ -1,6 +1,6 @@
 from .lexer import lexer
 from .parser import parser
-from qgis.core import QgsMapLayer, QgsVectorLayer, QgsRenderContext, QgsLineSymbolLayer, QgsWkbTypes
+from qgis.core import QgsMapLayer, QgsVectorLayer, QgsRenderContext, QgsLineSymbolLayer, QgsWkbTypes, QgsGeometryCollection
 from qgis.core import QgsLineString, QgsPoint, QgsFeature, QgsGeometry, QgsLineSymbol, QgsSingleSymbolRenderer
 from qgis.PyQt.QtWidgets import QWidget
 from qgis.PyQt.QtGui import QColor
@@ -56,7 +56,7 @@ class Property:
         elif self.name == "coordIndex":
             if not isinstance(self.value, Collection) or len(self.value) != 3:
                 return f"{indents}{self.name} [\n{indents} invalid\n{indents}]\n"
-            return f"{indents}{self.name} [\n {indents}{self.value[0]}\n {indents}{self.value[1]}\n {indents}{self.value[2]}\n{indents}]"
+            return f"{indents}{self.name} [\n {indents}\t{self.value[0]}\n {indents}\t{self.value[1]}\n {indents}\t{self.value[2]}\n{indents}]"
         return f"{indents}{self.name} {self.value if isinstance(self.value, (int, float, str)) else " ".join([str(v) for v in self.value])}"
 
 
@@ -94,6 +94,32 @@ class Node():
         else:
             ret = f"{"\t" * level}{self.name} {{\n{propstr}\n{nodestr}{"\t" * level}}}\n"
         return ret
+    
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Node):
+            return NotImplemented
+        if self.name != other.name:
+            return False
+        if len(self.nodes) != len(other.nodes):
+            return False
+        if len(self.properties) != len(other.properties):
+            return False
+        self.nodes.sort()
+        other.nodes.sort()
+        self.properties.sort()
+        other.properties.sort()
+        for i in range(len(self.nodes)):
+            if self.nodes[i] != other.nodes[i]:
+                return False
+        for i in range(len(self.properties)):
+            if self.properties[i] != other.properties[i]:
+                return False
+        return True
+    
+    def __lt__(self, other: object) -> bool:
+        if not isinstance(other, Node):
+            return NotImplemented
+        return self.name < other.name
     
     @staticmethod
     def fromQGisLayer(layer: QgsVectorLayer):
@@ -205,21 +231,29 @@ class Node():
         layer.setRenderer(renderer)
         lineWidth = 2.0
         color = QColor("red")
-        layers.append(layer)
+
+        def isTopLevelNode(node: Node) -> bool:
+            return len([node.name for node in self.nodes if node.name == "Separator"]) > 0
+
+        if self.name == "Separator":
+            if not isTopLevelNode(self):
+                layers.append(layer)
 
         for n in self.nodes:
             if n.name == "Separator":
-                layers.append(n.toVectorLayers())
+                layers.extend(n.toVectorLayers())
             else:
                 for p in n.properties:
-                    if p.name == "points":
+                    if p.name == "point":
                         if isinstance(p.value, list):
                             if len(p.value) % 3 != 0 and  len(p.value) == 0:
                                 continue
-                            iters = int(len(p.value)/3)
-                            for index in range(0, iters):
-                                line.addVertex(QgsPoint(p.value[index],p.value[index+1],p.value[index+2]))
-                    elif p.name == "emissionColor":
+                            # TODO: Fix stride to not use extra variable
+                            index = 0
+                            while index < len(p.value):
+                                line.addVertex(QgsPoint(p.value[index], p.value[index+2], p.value[index+1]))
+                                index += 3
+                    elif p.name == "emissiveColor":
                         color = QColor.fromRgbF(p.value[0], p.value[1], p.value[2])
                     elif p.name == "linewidth":
                         # parsed value is always a list, even if it's a single value
@@ -242,28 +276,8 @@ class Node():
         # Set the renderer's symbol with the applied color effect
         layer.triggerRepaint()
         layer.commitChanges()
-        # renderer = layer.renderer()
-        # assert renderer is not None
-        # renderer.setPaintEffect(ce)
      
         return layers
-
-
-def GeoJsonToIV(type: str) -> str:
-    """Translate GeoJson types to OpenInventor."""
-    types = {
-        "QgsPoint": "Point",
-        "QgsMultiPoint": "Coordinate3",
-        "QgsLineString": "Text3",
-        "QgsMultiLineString": "Text3",
-        "QgsPolygon": "Coordinate3",
-        "QgsRectangle": "Coordinate3",
-        "QgsMultiPolygon": "Coordinate3"
-    }
-    if type not in types.keys:
-        raise ValueError(f"Invalid Object type {type}")
-    return types[type]
-
 
 class OpenInventor():
     """Used to import and export OpenInventor data."""
@@ -302,58 +316,34 @@ class OpenInventor():
         return ret
 
     @staticmethod
-    def fromQGisLayers(layers: Collection[QgsMapLayer]):
+    def fromQGisLayers(layers: list[QgsMapLayer]):
         """
         Create OpenInventor from a list of QgsMapLayers.
 
         Will only use vector layers.
         TODO: Also use sublayers and QgsAnnotationLayers?
         """
-        return OpenInventor.fromQGisLayers([l for l in layers if l.type() == QgsMapLayer.LayerType.Vector])
-
-    @staticmethod
-    def fromQGisLayer(layer: QgsVectorLayer):
-        """
-        Create OpenInventor from a QGsVectorLayer.
-
-        Uses all geometries from all layers.
-        Returns None if 
-            renderer is invalid
-            renderer().paintEffect() isnt a QgsColorEffect
-            geometries are invalid
-        """
-        geo = QgsGeometryCollection()
-        geo.addGeometries([f.geometry() for f in layer.features()])
-        renderer = layer.renderer()
-        if renderer is None:
-            return None
-        pe = renderer.paintEffect()
-        if not isinstance(pe , QgsColorEffect):
-            return None 
-
-        return OpenInventor.fromQGis(geo, pe.color())
-
-    @staticmethod
-    def fromQGis(collection: QgsGeometryCollection, color: QColor=QColor("red"), linewidth: float=2.0):
-        """
-        Create OpenInventor data from a geometry collection.
-        
-        Returns None if collection is invalid.
-        """
-        root = Node("Separator")
-        oi = OpenInventor(root)
+        vector_layers = [l for l in layers if l.type() == QgsMapLayer.LayerType.Vector]
+        oi = OpenInventor()
         if len(vector_layers) == 1:
             n = Node.fromQGisLayer(vector_layers[0])
             if n is not None:
                 oi.set_root(n)
         else:
+            root = Node("Separator")
             for l in layers:
                 if l.type() == QgsMapLayer.LayerType.Vector:
                     n = Node.fromQGisLayer(l)
                     if n is not None:
                         root.add_node(n)
+            oi.set_root(root)
         return oi
 
     def __repr__(self) -> str:
         """Export data as string."""
         return f"{str(self.root)}"
+    
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, OpenInventor):
+            return NotImplemented
+        return self.root == other.root
