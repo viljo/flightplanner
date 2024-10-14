@@ -79,6 +79,9 @@ class ExportDialog(QtWidgets.QDialog, FORM_CLASS):
         if self.settings.contains("export_selection"):
             exportSelection = str(self.settings.value("export_selection"))
 
+        if self.settings.contains("export_filename"):
+            self.export_filename.setText(str(self.settings.value("export_filename")))
+
         self.ok_btn.clicked.connect(self.__on_accept)
         self.cancel_btn.clicked.connect(self.__on_cancel)
 
@@ -96,18 +99,15 @@ class ExportDialog(QtWidgets.QDialog, FORM_CLASS):
         if not isInputStringValid(filename):
             #TODO: Error widget: Invalid filename
             return
+        self.settings.setValue("export_selection", directory)
+        self.settings.setValue("export_filename", filename)
         filename += ".iv"
         fileURI = os.path.join(directory,filename)
 
-        if os.path.exists(fileURI):
-            #TODO: Ask user to replace exsisting file
-            return
-        else:
-            with open(fileURI, 'w+') as f:
-                ivObj = OpenInventor.fromQGisLayers(self.canvas.layers())
-                f.write(f"{ivObj}")
+        with open(fileURI, 'w+') as f:
+            ivObj = OpenInventor.fromQGisLayers(self.canvas.layers())
+            f.write(f"{ivObj}")
 
-        print(fileURI)
         super().accept()
 
     def __on_cancel(self):
