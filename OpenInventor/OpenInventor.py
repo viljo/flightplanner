@@ -1,8 +1,8 @@
 from .lexer import lexer
 from .parser import parser
 from typing import List
-from qgis.core import QgsGeometryCollection, QgsMapLayer, QgsVectorLayer, QgsRenderContext, QgsLineSymbolLayer, QgsWkbTypes, QgsFeatureRequest
-from qgis.core import QgsLineString, QgsPoint, QgsPaintEffect, QgsColorEffect, QgsFeature, QgsGeometry, QgsLineSymbol, QgsSingleSymbolRenderer
+from qgis.core import QgsTextFormat, QgsExpression, QgsExpressionContext, QgsAnnotationPointTextItem, QgsAnnotationLayer, QgsGeometryCollection, QgsMapLayer, QgsVectorLayer, QgsRenderContext, QgsLineSymbolLayer, QgsWkbTypes, QgsFeatureRequest
+from qgis.core import QgsLineString, QgsPointXY, QgsPoint, QgsFeature, QgsGeometry, QgsLineSymbol, QgsSingleSymbolRenderer
 from qgis.PyQt.QtWidgets import QWidget
 from qgis.PyQt.QtGui import QColor
 import math
