@@ -442,7 +442,11 @@ class OpenInventor():
         self.root = node
 
     def toVectorLayers(self) -> list[QgsVectorLayer]:
-        """Generate QgsVectorLayers from nodes."""
+        """
+        Generate QgsVectorLayers from nodes.
+        
+        Returns a list of QgsVectorLayers.
+        """
         return self.root.toVectorLayers()
 
     @staticmethod
