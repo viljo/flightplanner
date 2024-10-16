@@ -353,7 +353,7 @@ class Node():
         coordNode = Node("Coordinate3")
         coordList = []
         for c in coords:
-            coordList.extend([c.x(), c.z(), c.y()])
+            coordList.extend([c.y(), c.z(), c.x()])
         coordNode.add_property(Property("point", coordList))
         root.add_node(coordNode)
 
