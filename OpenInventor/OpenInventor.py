@@ -10,6 +10,95 @@ import os
 
 type Value = str | int | float | list[float] | list[int]
 
+def get_labels(layer: QgsVectorLayer) -> list[QgsAnnotationPointTextItem]:
+    """Get all labels on current layer."""
+    labels = []
+    features = layer.getFeatures()
+    if features is None or not features.isValid():
+        return []
+    
+    labeling = layer.labeling()
+    if labeling is None:
+        return []
+    
+    settings = labeling.settings()
+    if settings is None:
+        return []
+    
+    format = QgsTextFormat(settings.format())
+   
+    types = [QgsWkbTypes.Point, QgsWkbTypes.PointZ]
+    for feature in features:
+        geom = feature.geometry()
+        print(f"{geom = }")
+        if geom is None:
+            continue
+        if geom.wkbType() in types:
+            context = QgsExpressionContext()
+            expression = QgsExpression(settings.fieldName)
+            context.setFeature(feature)
+            expression.prepare(context)
+            value = expression.evaluate(context)
+            if value is None or len(value) == 0:
+                continue
+            item = QgsAnnotationPointTextItem(str(value), QgsPointXY(geom.get()))
+            item.setFormat(format)
+            labels.append(item)
+    return labels
+
+def get_vertices(layer: QgsVectorLayer) -> tuple[list[QgsPoint], list[int]]:
+    """Get all verticies on current layer."""
+    coords = []
+    features = layer.getFeatures()
+    coord_index = []
+    current_index = 0
+    types = [QgsWkbTypes.Point, QgsWkbTypes.PointZ]
+    for feature in features:
+        geom = feature.geometry()
+        current_type = geom.wkbType()
+        if current_type in types:
+            point = geom.get()
+            if point not in coords:
+                coords.append(point)
+                coord_index.append(current_index)
+                current_index += 1
+        else:
+            line = geom.get().points()
+            for point in line:
+                if point not in coords:
+                    coords.append(point)
+                    coord_index.append(current_index)
+                    current_index += 1
+            coord_index.append(-1)  # End of this line segment
+    return coords, coord_index
+
+def get_symbols(renderer) -> tuple[QColor, float]:
+    """
+    Get Symbols from renderer.
+    
+    Retruns a color and a line width.
+    Default values are empty QColor and 1.0
+    """
+    def should_set_color(current: QColor, other: QColor):
+        """Closure to check wether the symbol color should be used."""
+        return current == QColor() and other != QColor()
+    
+    line_width = 1.0
+    color = QColor()
+    if isinstance(renderer, QgsSingleSymbolRenderer):
+        symbols = renderer.symbols(QgsRenderContext())
+
+        # Iterate over the symbols and their layers
+        for symbol in symbols:
+            for symbol_layer in symbol.symbolLayers():
+                # Check if it's a line symbol layer
+                if isinstance(symbol_layer, QgsLineSymbolLayer):
+                    line_width = symbol_layer.width()
+                if should_set_color(color, symbol_layer.color()):
+                    color = symbol_layer.color()
+    return color, line_width
+        
+
 class TimeScaleLineWidget(QgsGeometryCollection):
     """A"""
     def __init__(self, line: QgsLineString, color=QColor("blue")):
