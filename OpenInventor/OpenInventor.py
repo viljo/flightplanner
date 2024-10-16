@@ -266,7 +266,7 @@ class Node():
         return ret
     
     @staticmethod
-    def fromQGisLayer(layer: QgsVectorLayer):
+    def fromQGisLayer(layer: QgsMapLayer):
         """
         Create OpenInventor from a QGsVectorLayer.
 
@@ -276,54 +276,22 @@ class Node():
             renderer().paintEffect() isnt a QgsColorEffect
             geometries are invalid
         """
-        def get_verticies(layer: QgsVectorLayer) -> tuple[list[QgsPoint], list[int]]:
-            """Get all verticies on current layer."""
-            coords = []
-            features = layer.getFeatures()
-            coord_index = []
-            current_index = 0
-            for feature in features:
-                geom = feature.geometry()
-                line = geom.constGet().points()
-                for point in line:
-                    if point not in coords:
-                        coords.append(point)
-                        coord_index.append(current_index)
-                        current_index += 1
-                coord_index.append(-1)  # End of this line segment
-            return coords, coord_index
         
-        def get_symbols(renderer) -> tuple[QColor, float]:
-            """
-            Get Symbols from renderer.
-            
-            Retruns a color and a line width.
-            Default values are empty QColor and 1.0
-            """
-            def should_set_color(current: QColor, other: QColor):
-                """Closure to check wether the symbol color should be used."""
-                return current == QColor() and other != QColor()
-            
-            line_width = 1.0
-            color = QColor()
-            if isinstance(renderer, QgsSingleSymbolRenderer):
-                symbols = renderer.symbols(QgsRenderContext())
+        if isinstance(layer, QgsVectorLayer):
+            coords, coord_index = get_vertices(layer)
+            if len(coords) == 0:
+                return None
+            if len(coord_index) == 0:
+                return None
 
-                # Iterate over the symbols and their layers
-                for symbol in symbols:
-                    for symbol_layer in symbol.symbolLayers():
-                        # Check if it's a line symbol layer
-                        if isinstance(symbol_layer, QgsLineSymbolLayer):
-                            line_width = symbol_layer.width()
-                        if should_set_color(color, symbol_layer.color()):
-                            color = symbol_layer.color()
-            return color, line_width
-        
-        coords, coord_index = get_verticies(layer)
-        if len(coords) == 0:
-            return None
-        if len(coord_index) == 0:
-            return None
+            renderer = layer.renderer()
+            if renderer is None:
+                return None
+            
+            color, line_width = get_symbols(renderer)
+            root = Node.fromQGis(coords, coord_index, color=color, linewidth=line_width)
+            root.add_node(Node.fromQGisAnnotations(get_labels(layer)))
+            return root
 
     @staticmethod
     def fromQGisAnnotations(annotations: list[QgsAnnotationPointTextItem], color: QColor=QColor("black"), linewidth: float=1.0):
