@@ -246,8 +246,10 @@ class Node():
             return NotImplemented
         return self.name < other.name
         
-    def add_node(self, node: 'Node') -> None:
+    def add_node(self, node: "Node | None") -> None:
         """Add a node to this node."""
+        if node is None:
+            return
         self.nodes.append(node)
 
     def add_property(self, prop: Property) -> None:
