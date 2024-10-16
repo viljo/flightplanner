@@ -258,7 +258,7 @@ class Node():
 
     def __repr__(self, level=0) -> str:
         """Export a node as string."""
-        indent = f"{" " * level * 4}"
+        indent = f"{"\t" * level}"
         nodestr = "\n".join([n.__repr__(level+1) for n in self.nodes])
         if len(self.properties) == 0:
             ret = f"{indent}{self.name} {{\n{nodestr}{indent}}}\n"
