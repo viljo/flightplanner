@@ -194,7 +194,6 @@ class Impex:
             self.first_start_import = False
             self.dlg_import = ImpexDialog(canvas=self.iface.mapCanvas())
 
-
         # show the dialog
         self.dlg_import.show()
         # Run the dialog event loop
@@ -212,9 +211,8 @@ class Impex:
         # Only create GUI ONCE in callback, so that it will only load when the
         # plugin is started
         if self.first_start_export is True:
-            self.first_start_export= False
+            self.first_start_export = False
             self.dlg_export = ExportDialog(canvas=self.iface.mapCanvas())
-
 
         # show the dialog
         self.dlg_export.show()
