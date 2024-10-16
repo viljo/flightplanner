@@ -325,15 +325,41 @@ class Node():
         if len(coord_index) == 0:
             return None
 
-        renderer = layer.renderer()
-        if renderer is None:
+    @staticmethod
+    def fromQGisAnnotations(annotations: list[QgsAnnotationPointTextItem], color: QColor=QColor("black"), linewidth: float=1.0):
+        if len(annotations) == 0:
             return None
-        
-        color, line_width = get_symbols(renderer)
-        
 
-        return Node.fromQGis(coords, coord_index, color=color, linewidth=line_width)
+        textNodes = Node("Separator")
+        for t in annotations:
+            if t.point().isEmpty():
+                return None
+            root = Node("Separator")
 
+            drawstyle = Node("DrawStyle")
+            drawstyle.add_property(Property("linewidth", linewidth))
+            rotation = Node("RotationXYZ")
+            rotation.add_property(Property("X", math.cos(t.angle())))
+            rotation.add_property(Property("Y", math.sin(t.angle())))
+            
+            colorNode = Node("Material")
+            colorNode.add_property(Property("emissiveColor",[color.redF(), color.greenF(), color.blueF()]))
+
+            root.add_node(drawstyle)
+            root.add_node(colorNode)
+
+            position = Node("Translation")
+            position.add_property(Property("translation", [t.point().x(), t.point().y()]))
+                                  
+            root.add_node(position)
+
+            textNode = Node("Text3")
+            textNode.add_property(Property("string", t.text()))
+            root.add_node(textNode)
+            textNodes.add_node(root)
+        
+        return textNodes
+        
     @staticmethod
     def fromQGis(coords: list[QgsPoint], coord_index: list[int], color: QColor=QColor("red"), linewidth: float=1.0):
         """
