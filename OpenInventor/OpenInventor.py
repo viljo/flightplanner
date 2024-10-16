@@ -472,16 +472,17 @@ class OpenInventor():
         Create OpenInventor from a list of QgsMapLayers.
 
         Will only use vector layers.
-        TODO: Also use sublayers and QgsAnnotationLayers?
+        Returns None if no vector layers are found.
         """
-        vector_layers = [l for l in layers if l.type() == QgsMapLayer.LayerType.Vector]
+        layertypes = [ QgsMapLayer.LayerType.Vector]
+        vector_layers = [l for l in layers if l.type() in layertypes]
         root = Node("Separator")
         oi = OpenInventor(root)
         if len(vector_layers) == 1:
             oi.set_root(Node.fromQGisLayer(vector_layers[0]))
         else:
             for l in layers:
-                if l.type() == QgsMapLayer.LayerType.Vector:
+                if l.type() in layertypes:
                     n = Node.fromQGisLayer(l)
                     if n is not None:
                         root.add_node(n)
