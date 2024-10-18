@@ -24,6 +24,7 @@
 from qgis.PyQt.QtCore import QSettings, QTranslator, QCoreApplication
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QAction
+from qgis.core import QgsRasterLayer
 
 # Initialize Qt resources from file resources.py
 # Import the code for the dialog
@@ -170,11 +171,18 @@ class Impex:
             text=self.tr(u'Export'),
             callback=self.run_export,
             parent=self.iface.mainWindow())
+        
+        self.add_action(
+            icon_path,
+            text=self.tr(u'Map'),
+            callback=self.run_map,
+            parent=self.iface.mainWindow())
 
 
         # will be set False in run()
         self.first_start_import = True
         self.first_start_export = True
+        self.first_start_map = True
 
     def unload(self):
         """Remove the plugin menu item and icon from QGIS GUI."""
@@ -225,3 +233,19 @@ class Impex:
             # Do something useful here - delete the line containing pass and
             # substitute with your code.
             pass
+
+
+    def run_map(self):
+        # Adds raser map layer to project. Path to tif-file (raster file) is predefined.
+        """Run method that performs all the real work."""
+
+        if self.first_start_map is True:
+            self.first_start_map = False
+            # get the path to tif
+            path_to_tif = os.path.join(os.path.dirname(__file__), "test", "files", "raster_map.tif")
+
+            result = self.iface.addRasterLayer(path_to_tif, "Map Layer")
+
+            if result is None:
+                raise ValueError("Layer not valid (None)", path_to_tif)
+            #self.dlg_map = MapDialog(canvas=self.iface.mapCanvas())
