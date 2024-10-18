@@ -6,6 +6,91 @@ from qgis.PyQt.QtCore import QPointF, QSizeF
 from qgis.core import QgsVertexId
 import math
 
+
+def is_left_turn(angle: float) -> bool:
+    """Check if the angle corresponds to a left turn."""
+    return angle < 0
+
+def calculate_end_point(start_point: QgsPoint, speed: float, duration: float, angle: float, heading: float) -> tuple[QgsPoint, float]:
+    """
+    Calculate the end point of a segment based on the start point, duration, speed, and angle.
+
+    Parameters:
+    start_point (QgsPoint): The start point of the segment.
+    speed (float): The speed of the segment. Must be positive.
+    duration (float): The duration of the segment.
+    angle (float): The banking angle. If 0, the segment is a straight line.
+    heading (float): The heading of the segment in radians.
+
+    Returns:
+    QgsPoint: The calculated end point of the segment.
+
+    float: The new heading after the curve.
+    """
+    assert speed > 0, "Speed must be positive."
+    distance = duration * speed
+    new_heading = heading
+    if math.isclose(angle, 0):
+        # Straight line
+        # Calculate the end point based on the heading
+        if 0 <= heading < math.pi / 2:
+            # heading ne 
+            end_x = start_point.x() + distance * math.cos(heading)
+            end_y = start_point.y() + distance * math.sin(heading)
+        elif math.pi / 2 <= heading < math.pi:
+            # heading nw
+            end_x = start_point.x() + distance * math.cos(-heading)
+            end_y = start_point.y() + distance * math.sin(heading)
+        elif math.pi <= heading <= 3 * math.pi / 2:
+            # heading sw
+            end_x = start_point.x() + distance * math.cos(heading)
+            end_y = start_point.y() + distance * math.sin(heading)
+        else:
+            # heading se
+            end_x = start_point.x() + distance * math.cos(heading)
+            end_y = start_point.y() - distance * math.sin(heading)
+    else:
+        # Curve
+        g = 9.81 # acceleration due to gravity
+        # Calculate the end point considering the heading and banking angle
+        radius = speed**2 / (g * math.tan(abs(angle)))  # radius of curvature
+        delta_theta = distance / radius  # angle subtended by the curve
+        new_heading = heading + math.radians(delta_theta)
+        print(f"{delta_theta = } {math.sin(new_heading) = }, {math.cos(new_heading) = }")
+        # Calculate the new heading after the curve
+        if is_left_turn(angle):
+            # Calculate the end point using the new heading
+            end_x = start_point.x() + radius * (math.sin(math.radians(angle)) + math.sin(new_heading))
+            end_y = start_point.y() - radius * (math.cos(math.radians(angle)) - math.cos(new_heading))
+        else:
+            end_x = start_point.x() - radius * (math.sin(math.radians(angle)) + math.sin(new_heading))
+            end_y = start_point.y() + radius * (math.cos(math.radians(angle)) - math.cos(new_heading))
+
+    print(f"{is_left_turn(angle) = } {end_x = } {end_y = } {new_heading = }")  
+    return QgsPoint(end_x, end_y), new_heading
+    
+def calculate_curve(start_point: QgsPoint, speed: float, duration: float, angle: float, heading: float) -> tuple[QgsCurve, float]:
+    """
+    Calculate the curve of a segment based on the start point, duration, speed, and angle.
+    Parameters:
+    start_point (QgsPoint): The start point of the segment.
+    speed (float): The speed of the segment. Must be positive.
+    duration (float): The duration of the segment.
+    angle (float): The banking angle. If 0, the segment is a straight line.
+    heading (float): The heading of the segment in radians.
+
+    Returns:
+    QgsCurve: The calculated curve of the segment.
+
+    float: The new heading after the curve.
+    """
+    # Create the curve
+    assert speed > 0, "Speed must be positive."
+    end_point, new_heading = calculate_end_point(start_point, speed, duration, angle, heading)
+    curve = QgsLineString([start_point, end_point])
+
+    return curve, new_heading
+
 class LineSegment():
     def __init__(self, start_time: int, end_time: int, curve: QgsCurve, speed: float, angle:float):
         self.curve = curve
@@ -53,7 +138,6 @@ class TimeScaleLine():
         color (QColor): The color for ticks and annotations.
         initial_speed (float): The initial speed for the segments.
         """
-        # super().__init__()
 
         self.color = color
         self.initial_speed = initial_speed
@@ -61,6 +145,7 @@ class TimeScaleLine():
         
         self.current_speed = initial_speed
         self.heading = 0.0
+        # Calculate the initial heading. Is assumed to be a straight line
         self.heading = math.atan2(line.endPoint().y() - line.startPoint().y(), line.endPoint().x() - line.startPoint().x())
 
         # Initialize with the initial line segment
@@ -78,62 +163,6 @@ class TimeScaleLine():
 
         # Add the layer to the project
         QgsProject.instance().addMapLayer(self.layer)
-
-    def calculate_end_point(self, start_point: QgsPoint, duration: float, angle: float, heading: float) -> tuple[QgsPoint, float]:
-        """
-        Calculate the end point of a segment based on the start point, duration, speed, and angle.
-
-        Parameters:
-        start_point (QgsPoint): The start point of the segment.
-        duration (float): The duration of the segment.
-        angle (float): The angle of the curve. If 0, the segment is a straight line.
-
-        Returns:
-        QgsPoint: The calculated end point of the segment.
-        float: The new heading after the curve.
-        """
-        distance = duration * self.current_speed
-        new_heading = heading
-        if angle == 0:
-            # Straight line
-            end_x = start_point.x() + distance * math.cos(heading)
-            end_y = start_point.y() + distance * math.sin(heading)
-        else:
-            # Curve
-            g = 9.81 # acceleration due to gravity
-            # Calculate the end point considering the heading and banking angle
-            radius = self.current_speed**2 / (g * math.tan(math.radians(angle)))  # radius of curvature
-            delta_theta = distance / radius  # angle subtended by the curve
-
-            # Calculate the new heading after the curve
-            new_heading = heading + delta_theta
-
-            # Calculate the end point using the new heading
-            end_x = start_point.x() + radius * (math.sin(new_heading) - math.sin(heading))
-            end_y = start_point.y() - radius * (math.cos(new_heading) - math.cos(heading))
-
-        return QgsPoint(end_x, end_y), new_heading
-
-    def calculate_curve(self, start_point: QgsPoint, duration: float, angle: float, heading: float) -> tuple[QgsCurve, float]:
-
-        """
-        Calculate the curve of a segment based on the start point, duration, speed, and angle.
-
-        Parameters:
-        start_point (QgsPoint): The start point of the segment.
-        duration (float): The duration of the segment.
-        angle (float): The angle of the curve. If 0, the segment is a straight line.
-
-        Returns:
-        QgsCurve: The calculated curve of the segment.
-        float: The new heading after the curve.
-
-        """
-        # Create the curve
-        end_point, new_heading = self.calculate_end_point(start_point, duration, angle, heading)
-        curve = QgsLineString([start_point, end_point])
-
-        return curve, new_heading
     
     def add_segment(self, start_time: int, end_time: int, start_point: QgsPoint, angle: float):
         """
@@ -147,7 +176,7 @@ class TimeScaleLine():
         """
         duration = end_time - start_time
         # Calculate the end point and curve of the segment
-        curve, new_heading = self.calculate_curve(start_point, duration, angle, self.heading)
+        curve, new_heading = calculate_curve(start_point, self.current_speed, duration, angle, self.heading)
         new_segment = LineSegment(start_time, end_time, curve, self.current_speed, angle)
 
         # Merge segments if needed
@@ -236,7 +265,10 @@ class TimeScaleLine():
             if self.segments[i].curve.endPoint() != self.segments[i + 1].curve.startPoint():
                 # Adjust the start point of the next segment
                 # self.segments[i + 1].curve.moveVertex(QgsVertexId(0,0), self.segments[i].curve.endPoint())
-                self.segments[i + 1].curve, self.heading = self.calculate_curve(self.segments[i].curve.endPoint(), self.segments[i + 1].duration(), self.segments[i + 1].angle, self.heading)
+                print(f"{self.segments[i] =} {self.segments[i + 1] =}")
+                self.segments[i + 1].curve, self.heading = calculate_curve(self.segments[i].curve.endPoint(), self.segments[i + 1].speed, self.segments[i + 1].duration(), self.segments[i + 1].angle, self.heading)
+                self.segments[i + 1].start_time = int(self.segments[i].end_time)
+                self.segments[i + 1].end_time = int(self.segments[i].end_time + self.segments[i + 1].duration())
                 # print(f"{self.segments[i + 1].curve = } {self.heading = }")
                 # self.segments[i + 1].start_time = self.segments[i].end_time
 
