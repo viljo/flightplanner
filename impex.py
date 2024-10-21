@@ -241,11 +241,9 @@ class Impex:
 
         if self.first_start_map is True:
             self.first_start_map = False
-            # get the path to tif
+
             path_to_tif = os.path.join(os.path.dirname(__file__), "test", "files", "raster_map.tif")
 
             result = self.iface.addRasterLayer(path_to_tif, "Map Layer")
 
-            if result is None:
-                raise ValueError("Layer not valid (None)", path_to_tif)
-            #self.dlg_map = MapDialog(canvas=self.iface.mapCanvas())
+            assert result, "Raster Layer not valid!"
