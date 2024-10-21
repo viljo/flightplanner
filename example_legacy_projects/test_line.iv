@@ -1,0 +1,28 @@
+#Inventor V2.0 ascii
+
+#type:Mission
+#name:test_line
+#design date:03-Oct-2024
+#date of latest change:03-Oct-2024
+
+Separator {
+
+#line 
+  DrawStyle {
+    lineWidth 2.000000 }
+     Material {
+	    emissiveColor	1.000000 0.500000 0.000000 }
+Coordinate3 {
+point [
+    830394.222719  5824609.333880  2418582.563278,
+    849872.168004  5817645.683525  2428669.582575,
+]
+}
+IndexedLineSet {
+coordIndex	[
+    0,
+    1,
+   -1]
+}
+
+}

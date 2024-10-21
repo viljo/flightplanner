@@ -1,0 +1,34 @@
+#Inventor V2.0 ascii
+
+#type:Mission
+#name:test_rectangle
+#design date:03-Oct-2024
+#date of latest change:03-Oct-2024
+
+Separator {
+
+#rectangle 
+  DrawStyle {
+    lineWidth 2.000000 }
+     Material {
+	    emissiveColor	1.000000 0.500000 0.000000 }
+Coordinate3 {
+point [
+    829951.998374  5823834.807425  2420611.234668,
+    855447.461722  5816972.764233  2428334.502352,
+    852579.857574  5814405.965148  2435521.460420,
+    827083.727206  5821267.933883  2427798.652341,
+    829951.998374  5823834.907425  2420611.234668,
+]
+}
+IndexedLineSet {
+coordIndex	[
+    0,
+    1,
+    2,
+    3,
+    4,
+   -1]
+}
+
+}
