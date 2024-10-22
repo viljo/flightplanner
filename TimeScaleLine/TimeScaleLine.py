@@ -1,9 +1,8 @@
 
-from qgis.core import QgsCompoundCurve, QgsCurve, QgsLineString, QgsFeature, QgsVectorLayer, QgsPoint, QgsPointXY, QgsProject, QgsGeometry, QgsTextAnnotation, QgsRendererCategory, QgsCategorizedSymbolRenderer, QgsSymbol, QgsFeatureRenderer
+from qgis.core import QgsCurve, QgsLineString, QgsFeature, QgsVectorLayer, QgsPoint, QgsPointXY, QgsProject, QgsTextAnnotation, QgsRendererCategory, QgsCategorizedSymbolRenderer, QgsSymbol
 from qgis.PyQt.QtGui import QColor
 from qgis.PyQt.QtGui import QTextDocument
 from qgis.PyQt.QtCore import QPointF, QSizeF
-from qgis.core import QgsVertexId
 import math
 import catmullrom
 from enum import IntEnum
@@ -160,7 +159,6 @@ class LineSegment():
         """Interpolate a point along the segment based on time."""
         distance = (t - self.cd.start_time)
         p = self.curve.interpolatePoint(distance)
-        print(f"{distance = } {t = } {self.start_time = } {self.end_time = }{p = }, {self.curve.length() = }")
         return p
 
     def update_end_point(self, new_end_point: QgsPoint):
@@ -217,12 +215,9 @@ class TimeScaleLine():
         Add a new segment to the line, ensuring segments are ordered by time and handle overlaps.
 
         Parameters:
-        start_time (int): The start time of the segment.
-        end_time (int): The end time of the segment.
         start_point (QgsPoint): The start point of the segment.
         cd (CurveData): The curve data for the segment.
         """
-        duration = end_time - start_time
         # Calculate the end point and curve of the segment
         cd.speed = self.current_speed
         cd.heading = self.heading
