@@ -5,13 +5,45 @@ from qgis.PyQt.QtGui import QTextDocument
 from qgis.PyQt.QtCore import QPointF, QSizeF
 from qgis.core import QgsVertexId
 import math
+class CurveData():
+    """Data class to store curve data."""
+    def __init__(self, speed: float, start_time: int, end_time:int, banking_angle: float, dir: TurnDirection, heading: float):
+        assert 0 < speed < 150.0, f"Speed ({speed})must be in [0..5.0]"
+        assert start_time >= 0, "Start time must be grater than, or equal to, zero"
+        assert end_time > start_time, "End time must be after start time"
+        assert 0 <= banking_angle <= 60, f"banking_angle ({banking_angle}) must be in [0..60]"
+        assert -math.pi < heading <= 2 * math.pi, f"Heading ({heading}) must be in radians"
+        self.speed = speed
+        self.start_time = start_time
+        self.end_time = end_time
+        self.banking_angle = math.radians(banking_angle)
+        self.heading = heading
+        self.direction = dir
 
+    def duration(self):
+        """Calculate the duration of the segment."""
+        assert self.end_time > self.start_time, "End time must be greater than start time."
+        return self.end_time - self.start_time
+    
+    def radius(self):
+        """Calculate the radius of curvature of the curve."""
+        assert self.direction != TurnDirection.NONE, "Direction must be left or right."
+        g = 9.81
+        return self.speed**2 / (g * math.tan(self.banking_angle))
+        
+    def length(self):
+        """Calculate the length of the curve."""
+        if self.direction == TurnDirection.NONE:
+            return self.duration() * self.speed
+        else:
+            return self.duration() * self.speed / self.radius()
+        
+    def delta_phi(self):
+        """Calculate the change in heading after the curve."""
+        assert self.direction != TurnDirection.NONE, "Direction must be left or right."
+        g = 9.81
+        return g * math.tan(self.banking_angle) * self.duration() / self.speed
 
-def is_left_turn(angle: float) -> bool:
-    """Check if the angle corresponds to a left turn."""
-    return angle < 0
-
-def calculate_end_point(start_point: QgsPoint, speed: float, duration: float, angle: float, heading: float) -> tuple[QgsPoint, float]:
     """
     Calculate the end point of a segment based on the start point, duration, speed, and angle.
 
