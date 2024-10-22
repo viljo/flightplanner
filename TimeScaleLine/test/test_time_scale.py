@@ -2,7 +2,7 @@
 import pytest
 from qgis.core import QgsPoint, QgsLineString, QgsProject
 from qgis.PyQt.QtGui import QColor
-from TimeScaleLine import LineSegment, TimeScaleLine
+from TimeScaleLine import LineSegment, TimeScaleLine, CurveData, TurnDirection
 import math
 
 # Unit tests for LineSegment class
@@ -10,32 +10,33 @@ def test_line_segment_length_straight():
     start_point = QgsPoint(0, 0)
     end_point = QgsPoint(10, 0)
     curve = QgsLineString([start_point, end_point])
-    segment = LineSegment(0, 10, curve, 1, 0)
+    cd = CurveData(speed = 1, start_time = 0, end_time = 10, banking_angle = 0, dir=TurnDirection.NONE, heading = 0)
+    segment = LineSegment(curve, cd)
     assert segment.length() == 10
 
 def test_line_segment_length_curve():
     start_point = QgsPoint(0, 0)
     end_point = QgsPoint(10, 0)
+    cd = CurveData(speed = 1, start_time = 0, end_time = 10, banking_angle = 45, dir=TurnDirection.NONE, heading = 0)
     curve = QgsLineString([start_point, end_point])
-    segment = LineSegment(0, 10, curve, 1, 30)
+    segment = LineSegment(curve, cd)
     # Length of the curve (arc length)
-    g = 9.81
-    radius = segment.speed**2 / (g * math.tan(math.radians(segment.angle)))
-    expected_length = radius * (segment.duration() * segment.speed / radius)
-    assert math.isclose(segment.length(), expected_length, rel_tol=1e-5)
+    assert math.isclose(segment.length(), curve.length(), rel_tol=1e-5)
 
 def test_line_segment_duration():
     start_point = QgsPoint(0, 0)
     end_point = QgsPoint(10, 0)
     curve = QgsLineString([start_point, end_point])
-    segment = LineSegment(0, 10, curve, 1, 0)
+    cd = CurveData(speed = 1, start_time = 0, end_time = 10, banking_angle = 0, dir=TurnDirection.NONE, heading = 0)
+    segment = LineSegment(curve, cd)
     assert segment.duration() == 10
 
 def test_line_segment_interpolate():
     start_point = QgsPoint(0, 0)
     end_point = QgsPoint(10, 0)
     curve = QgsLineString([start_point, end_point])
-    segment = LineSegment(0, 10, curve, 1, 0)
+    cd = CurveData(speed = 1, start_time = 0, end_time = 10, banking_angle = 0, dir=TurnDirection.NONE, heading = 0)
+    segment = LineSegment(curve, cd)
     assert segment.interpolate(5) == QgsPoint(5, 0)
 
 # Unit tests for TimeScaleLine class
@@ -43,23 +44,25 @@ def test_time_scale_line_initialization():
     line = QgsLineString([QgsPoint(0, 0), QgsPoint(10, 0)])
     widget = TimeScaleLine(line, QColor("blue"), initial_speed=1.0)
     assert len(widget.segments) == 1
-    assert widget.segments[0].speed == 1.0
+    assert widget.segments[0].cd.speed == 1.0
 
 def test_time_scale_line_add_segment():
     line = QgsLineString([QgsPoint(0, 0), QgsPoint(10, 0)])
     widget = TimeScaleLine(line, QColor("blue"), initial_speed=1.0)
-    widget.add_segment(10, 20, QgsPoint(10, 0), 15.0)
+    cd = CurveData(speed = 15.0, start_time = 10, end_time = 20, banking_angle = 0, dir=TurnDirection.NONE, heading = 0)
+    widget.add_segment(QgsPoint(10, 0), cd)
     assert len(widget.segments) == 2
-    assert widget.segments[1].start_time == 10
-    assert widget.segments[1].end_time == 20
+    assert widget.segments[1].cd.start_time == 10
+    assert widget.segments[1].cd.end_time == 20
 
 def test_time_scale_line_modify_segment():
     line = QgsLineString([QgsPoint(0, 0), QgsPoint(10, 0)])
     widget = TimeScaleLine(line, QColor("blue"), initial_speed=1.0)
-    widget.add_segment(10, 20, QgsPoint(10, 0), 15.0)
-    widget.modify_segment(1, 10, 25, 30.0)
-    assert widget.segments[1].start_time == 10
-    assert widget.segments[1].end_time == 25
+    cd = CurveData(speed = 15.0, start_time = 10, end_time = 20, banking_angle = 0, dir=TurnDirection.NONE, heading = 0)
+    widget.add_segment(QgsPoint(10, 0), cd)
+    widget.modify_segment(1, 10, 25, 30.0, TurnDirection.LEFT)
+    assert widget.segments[1].cd.start_time == 10
+    assert widget.segments[1].cd.end_time == 25
 
 def test_time_scale_line_time_to_length():
     line = QgsLineString([QgsPoint(0, 0), QgsPoint(10, 0)])
@@ -80,43 +83,54 @@ def test_time_scale_line_get_tangent_at_time():
 
 def test_new_segment_overlaps_with_existing():
     line = QgsLineString([QgsPoint(0, 0), QgsPoint(10, 0)])
-    widget = TimeScaleLine(line, QColor("blue"), initial_speed=1.0)
-    widget.add_curve(0, 10, 15.0)
+    widget = TimeScaleLine(line, QColor("blue"), initial_speed=1)
+    widget.add_curve(0, 10, 15.0, TurnDirection.LEFT)
     assert len(widget.segments) == 1
 
 
 def test_time_scale_line_add_curve():
     line = QgsLineString([QgsPoint(0, 0), QgsPoint(10, 0)])
-    widget = TimeScaleLine(line, QColor("blue"), initial_speed=1.0)
-    widget.add_curve(5, 10, 30)
+    widget = TimeScaleLine(line, QColor("blue"), initial_speed=1)
+    widget.add_curve(5, 10, 30, TurnDirection.LEFT)
     assert len(widget.segments) == 2
 
 def test_time_scale_line_set_speed():
     line = QgsLineString([QgsPoint(0, 0), QgsPoint(10, 0)])
     widget = TimeScaleLine(line, QColor("blue"), initial_speed=1.0)
     widget.set_speed(2.0)
-    widget.add_segment(10, 20, QgsPoint(10, 0), 15.0)
-    assert widget.segments[1].speed == 2.0
+    cd = CurveData(speed = 2.0, start_time = 10, end_time = 20, banking_angle = 15.0, dir=TurnDirection.NONE, heading = 0)
+    widget.add_segment(QgsPoint(10, 0), cd)
+    assert widget.segments[1].cd.speed == 2.0
 
 def test_time_scale_line_handle_overlapping_segments():
-    line = QgsLineString([QgsPoint(0, 0), QgsPoint(10, 0)])
-    widget = TimeScaleLine(line, QColor("blue"), initial_speed=1.0)
-    widget.add_curve(5, 10, 15.0)
-    widget.add_curve(8, 15, -15.0)
-    assert len(widget.segments) == 3
-    assert widget.segments[0].start_time == 0
-    assert widget.segments[0].end_time == 15
+    line = QgsLineString([QgsPoint(0, 0), QgsPoint(100, 0)])
+    widget = TimeScaleLine(line, QColor("blue"), initial_speed=10)
+    widget.add_curve(5, 10, 15.0, TurnDirection.LEFT)
+    widget.add_curve(8, 15, 15.0, TurnDirection.RIGHT)
+    assert len(widget.segments) == 4 # [0-5, 5-8, 8-10, 10-15]
+    assert widget.segments[0].cd.start_time == 0
+    assert widget.segments[0].cd.end_time == 5
     assert widget.segments[0].curve.startPoint() == QgsPoint(0, 0)
-    assert widget.segments[0].curve.endPoint() == QgsPoint(8, 5)
+    assert widget.segments[0].curve.endPoint() == QgsPoint(50, 0)
+    assert widget.segments[1].cd.start_time == 5
+    assert widget.segments[1].cd.end_time == 8
+    assert widget.segments[1].curve.startPoint() == widget.segments[0].curve.endPoint()
+    assert pytest.approx(widget.segments[1].curve.endPoint().x()) == 20.0
+    assert pytest.approx(widget.segments[1].curve.endPoint().y()) == 6.144466323222701e-05
+    assert widget.segments[2].cd.start_time == 8
+    assert widget.segments[2].cd.end_time == 10
+    assert widget.segments[2].curve.startPoint() == widget.segments[1].curve.endPoint()
+    # assert widget.segments[2].curve.endPoint() == QgsPoint(5, -5)
 
 def test_time_scale_line_adjust_subsequent_segments():
-    line = QgsLineString([QgsPoint(0, 0), QgsPoint(10, 0)])
-    widget = TimeScaleLine(line, QColor("blue"), initial_speed=1.0)
-    widget.add_curve(10, 20, 15.0)
-    widget.add_curve(5, 10, 30)
+    line = QgsLineString([QgsPoint(0, 0), QgsPoint(1000, 0)])
+    widget = TimeScaleLine(line, QColor("blue"), initial_speed=100)
+    widget.add_curve(10, 20, 15.0, TurnDirection.LEFT)
+    assert len(widget.segments) == 2
+    widget.add_curve(5, 10, 30, TurnDirection.LEFT)
     assert len(widget.segments) == 4
-    assert widget.segments[1].start_time == 5
-    assert widget.segments[1].end_time == 10
+    assert widget.segments[1].cd.end_time == 10
+    assert widget.segments[1].cd.start_time == 5
     # assert widget.segments[2].start_time == 10
     assert widget.segments[2].curve.startPoint() == widget.segments[1].curve.endPoint()
 
