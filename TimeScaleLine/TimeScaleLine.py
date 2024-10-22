@@ -5,6 +5,11 @@ from qgis.PyQt.QtGui import QTextDocument
 from qgis.PyQt.QtCore import QPointF, QSizeF
 from qgis.core import QgsVertexId
 import math
+class TurnDirection(IntEnum):
+    NONE = 0
+    LEFT = 1
+    RIGHT = 2
+
 class CurveData():
     """Data class to store curve data."""
     def __init__(self, speed: float, start_time: int, end_time:int, banking_angle: float, dir: TurnDirection, heading: float):
