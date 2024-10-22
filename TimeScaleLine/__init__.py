@@ -1,1 +1,1 @@
-from .TimeScaleLine import TimeScaleLine, LineSegment, calculate_curve, calculate_end_point, is_left_turn
+from .TimeScaleLine import TimeScaleLine, LineSegment, CurveData, TurnDirection, calculate_curve, calculate_end_point
