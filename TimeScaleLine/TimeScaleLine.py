@@ -64,23 +64,8 @@ def calculate_end_point(start_point: QgsPoint, cd: CurveData) -> tuple[QgsPoint,
     """
     if cd.direction == TurnDirection.NONE:
         # Straight line
-        # Calculate the end point based on the heading
-        if 0 <= heading < math.pi / 2:
-            # heading ne 
-            end_x = start_point.x() + distance * math.cos(heading)
-            end_y = start_point.y() + distance * math.sin(heading)
-        elif math.pi / 2 <= heading < math.pi:
-            # heading nw
-            end_x = start_point.x() + distance * math.cos(-heading)
-            end_y = start_point.y() + distance * math.sin(heading)
-        elif math.pi <= heading <= 3 * math.pi / 2:
-            # heading sw
-            end_x = start_point.x() + distance * math.cos(heading)
-            end_y = start_point.y() + distance * math.sin(heading)
-        else:
-            # heading se
-            end_x = start_point.x() + distance * math.cos(heading)
-            end_y = start_point.y() - distance * math.sin(heading)
+        end_x = start_point.x() + cd.length() * math.cos(cd.heading)
+        end_y = start_point.y() + cd.length() * math.sin(cd.heading)
     else:
         radius = cd.radius()  # radius of curvature
         delta_phi = cd.delta_phi()
@@ -107,9 +92,13 @@ def calculate_curve(start_point: QgsPoint, speed: float, duration: float, angle:
     float: The new heading after the curve.
     """
     # Create the curve
-    assert speed > 0, "Speed must be positive."
-    end_point, new_heading = calculate_end_point(start_point, speed, duration, angle, heading)
-    curve = QgsLineString([start_point, end_point])
+    assert cd.speed > 0, "Speed must be positive."
+    end_point, new_heading = calculate_end_point(start_point, cd)
+    if cd.direction == TurnDirection.NONE:
+        curve = QgsLineString([start_point, end_point])
+    else:
+        control_point = calculate_control_point(start_point, end_point, cd.banking_angle)
+        curve = QgsLineString(catmullrom.catmull_rom_spline([start_point, control_point, end_point], 5, 0.5))
 
     return curve, new_heading
 
