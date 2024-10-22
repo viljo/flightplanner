@@ -85,15 +85,12 @@ def calculate_end_point(start_point: QgsPoint, cd: CurveData) -> tuple[QgsPoint,
     print(f"{end_x = } {end_y = } {math.degrees(new_heading) = } {new_heading = }")
     return QgsPoint(end_x, end_y), new_heading
     
-def calculate_curve(start_point: QgsPoint, speed: float, duration: float, angle: float, heading: float) -> tuple[QgsCurve, float]:
+def calculate_curve(start_point: QgsPoint, cd: CurveData) -> tuple[QgsCurve, float]:
     """
-    Calculate the curve of a segment based on the start point, duration, speed, and angle.
+    Calculate the curve of a segment based on the start point and CurveData.
     Parameters:
     start_point (QgsPoint): The start point of the segment.
-    speed (float): The speed of the segment. Must be positive.
-    duration (float): The duration of the segment.
-    angle (float): The banking angle. If 0, the segment is a straight line.
-    heading (float): The heading of the segment in radians.
+    cd (CurveData): The curve data containing speed, duration, banking angle, and heading.
 
     Returns:
     QgsCurve: The calculated curve of the segment.
