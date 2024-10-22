@@ -1,10 +1,10 @@
 import math
-from qgis.core import QgsPointXY
+from qgis.core import QgsPoint
 
 def catmull_rom_spline(points, segments=100, alpha=0.75):
     """
     Calculate a smooth Catmull-Rom spline that passes through all waypoints.
-    `points` is a list of QgsPointXY control points.
+    `points` is a list of QgsPoint control points.
     `segments` is the number of points to calculate per segment.
     `alpha` controls the curve tension (0 for linear, 1 for a tight curve).
     """
@@ -74,4 +74,4 @@ def catmull_rom_point(p0, p1, p2, p3, t, alpha):
     x = a * t3 + b * t2 + c * t + d
     y = e * t3 + f * t2 + g * t + h
 
-    return QgsPointXY(x, y)
+    return QgsPoint(x, y)
