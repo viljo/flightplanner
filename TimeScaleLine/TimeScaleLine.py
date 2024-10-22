@@ -270,24 +270,14 @@ class TimeScaleLine():
     def _update_subsequent_segments(self):
         """Update subsequent segments to ensure continuity."""
         for i in range(len(self.segments) - 1):
-            if self.segments[i].curve.endPoint() != self.segments[i + 1].curve.startPoint():
-                # Adjust the start point of the next segment
-                # self.segments[i + 1].curve.moveVertex(QgsVertexId(0,0), self.segments[i].curve.endPoint())
-                print(f"{self.segments[i] =} {self.segments[i + 1] =}")
-                self.segments[i + 1].curve, self.heading = calculate_curve(self.segments[i].curve.endPoint(), self.segments[i + 1].speed, self.segments[i + 1].duration(), self.segments[i + 1].angle, self.heading)
-                self.segments[i + 1].start_time = int(self.segments[i].end_time)
-                self.segments[i + 1].end_time = int(self.segments[i].end_time + self.segments[i + 1].duration())
-                # print(f"{self.segments[i + 1].curve = } {self.heading = }")
-                # self.segments[i + 1].start_time = self.segments[i].end_time
+            s0 = self.segments[i]
+            s1 = self.segments[i + 1]
 
-            # if self.segments[i].end_time > self.segments[i + 1].start_time:
-            #     self.segments[i + 1].start_time = int(self.segments[i].end_time)
-            #     end_point, self.heading = self.calculate_end_point(
-            #         self.segments[i].curve.endPoint(),
-            #         self.segments[i + 1].end_time - self.segments[i + 1].start_time,
-            #         self.segments[i + 1].angle,  # Assuming straight line for subsequent segments
-            #         self.heading)
-            #     self.segments[i + 1].curve = QgsLineString([self.segments[i].curve.endPoint(), end_point])
+            if s0.curve.endPoint() != s1.curve.startPoint() or s0.cd.end_time != s1.cd.start_time:
+                print(f"Adjusting segment {i + 1} to match segment {i} {s0.curve.endPoint()} != {s1.curve.startPoint()} or {s0.cd.end_time} != {s1.cd.start_time}")
+                s1duration = int(s1.duration())
+                s1.cd = CurveData(s1.cd.speed, s0.cd.end_time, s0.cd.end_time + s1duration, s1.cd.banking_angle, s1.cd.direction, s1.cd.heading)
+                s1.curve, self.heading = calculate_curve(s0.curve.endPoint(), s1.cd)
 
     def time_to_length(self, t: int) -> float:
         """
