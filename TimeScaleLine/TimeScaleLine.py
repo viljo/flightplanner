@@ -62,6 +62,7 @@ def calculate_end_point(start_point: QgsPoint, cd: CurveData) -> tuple[QgsPoint,
 
     float: The new heading after the curve.
     """
+    new_heading = cd.heading
     if cd.direction == TurnDirection.NONE:
         # Straight line
         end_x = start_point.x() + cd.length() * math.cos(cd.heading)
@@ -69,11 +70,19 @@ def calculate_end_point(start_point: QgsPoint, cd: CurveData) -> tuple[QgsPoint,
     else:
         radius = cd.radius()  # radius of curvature
         delta_phi = cd.delta_phi()
-        else:
-            end_x = start_point.x() - radius * (math.sin(math.radians(angle)) + math.sin(new_heading))
-            end_y = start_point.y() + radius * (math.cos(math.radians(angle)) - math.cos(new_heading))
 
-    print(f"{is_left_turn(angle) = } {end_x = } {end_y = } {new_heading = }")  
+        if cd.direction == TurnDirection.LEFT:
+            new_heading = cd.heading + delta_phi
+            end_x = start_point.x() - radius * (math.sin(cd.heading) + math.sin(new_heading))
+            end_y = start_point.y() + radius * (math.cos(cd.heading) - math.cos(new_heading))
+        else:
+            new_heading = cd.heading - delta_phi
+            end_x = start_point.x() + radius * (math.sin(cd.heading) + math.sin(new_heading))
+            end_y = start_point.y() - radius * (math.cos(cd.heading) - math.cos(new_heading))
+
+    new_heading = (new_heading + 2 * math.pi) % (2 * math.pi)  # Normalize to [0, 2*pi)
+
+    print(f"{end_x = } {end_y = } {math.degrees(new_heading) = } {new_heading = }")
     return QgsPoint(end_x, end_y), new_heading
     
 def calculate_curve(start_point: QgsPoint, speed: float, duration: float, angle: float, heading: float) -> tuple[QgsCurve, float]:
