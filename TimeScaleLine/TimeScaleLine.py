@@ -5,6 +5,9 @@ from qgis.PyQt.QtGui import QTextDocument
 from qgis.PyQt.QtCore import QPointF, QSizeF
 from qgis.core import QgsVertexId
 import math
+import catmullrom
+from enum import IntEnum
+
 def calculate_control_point(p0, p2, banking_angle, curvature_radius=100):
     """
     Calculate the control point (P1) based on the start (P0), end point (P2),
