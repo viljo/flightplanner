@@ -226,6 +226,8 @@ class TimeScaleLine():
         # Calculate the end point and curve of the segment
         cd.speed = self.current_speed
         cd.heading = self.heading
+        curve, new_heading = calculate_curve(start_point, cd)
+        new_segment = LineSegment(curve, cd)
 
         # Merge segments if needed
         merged_segments = []
@@ -233,49 +235,54 @@ class TimeScaleLine():
             merged_segments.append(new_segment)
         else:
             for segment in self.segments:
-                if  start_time == segment.start_time and end_time == segment.end_time:
-                    # Replace the existing segment
+                if cd.start_time >= segment.cd.end_time or cd.end_time <= segment.cd.start_time:
+                    # No overlap
                     merged_segments.append(new_segment)
-                    self.heading = new_heading
-                elif segment.start_time < start_time and segment.end_time > end_time:
-                    # Split the existing segment into two
-                    merged_segments.append(LineSegment(
-                        segment.start_time, start_time,
-                        QgsLineString([segment.curve.startPoint(), new_segment.curve.startPoint()]),
-                        segment.speed, segment.angle
-                    ))
-                    merged_segments.append(new_segment)
-                    merged_segments.append(LineSegment(
-                        int(end_time), int(segment.end_time),
-                        QgsLineString([curve.endPoint(), segment.curve.endPoint()]),
-                        segment.speed, segment.angle
-                    ))
-                    self.heading = new_heading + segment.angle
-                elif segment.start_time < start_time and segment.end_time <= end_time:
-                    # Modify the end of the existing segment
-                    merged_segments.append(LineSegment(
-                        segment.start_time, start_time,
-                        segment.curve, segment.speed, segment.angle
-                    ))
-                    merged_segments.append(new_segment)
-                    self.heading = new_heading + segment.angle
-                elif segment.start_time >= start_time and segment.end_time > end_time:
-                    # Modify the start of the existing segment
-                    merged_segments.append(new_segment)
-                    merged_segments.append(LineSegment(
-                        int(end_time), int(segment.end_time),
-                        QgsLineString([curve.endPoint(), segment.curve.endPoint()]),
-                        segment.speed, segment.angle
-                    ))
-                    self.heading = new_heading + segment.angle
+                    merged_segments.append(segment)
+               
+                elif cd.start_time > segment.cd.start_time and cd.end_time < segment.cd.end_time:
+                    # The beginning of the current segment
+                    new_cd = CurveData(segment.cd.speed, segment.cd.start_time, cd.start_time, segment.cd.banking_angle, segment.cd.direction, segment.cd.heading)
+                    new_curve, new_heading = calculate_curve(segment.curve.startPoint(), new_cd)
+                    merged_segments.append(LineSegment(new_curve, new_cd))
+
+                    # the new segment
+                    new_cd = CurveData(cd.speed, cd.start_time, cd.end_time, cd.banking_angle, cd.direction, new_heading)
+                    merged_segments.append(LineSegment(curve, new_cd))
+
+                    # the rest of the current segment
+                    new_cd = CurveData(segment.cd.speed, cd.end_time, segment.cd.end_time, segment.cd.banking_angle, segment.cd.direction, new_heading)
+                    new_curve, new_heading = calculate_curve(new_curve.endPoint(), new_cd)
+                    merged_segments.append(LineSegment(new_curve, new_cd))
+
+                elif cd.start_time > segment.cd.start_time:
+                    # Overwrite the beginning of the current segment
+                    new_cd = CurveData(segment.cd.speed, segment.cd.start_time, cd.start_time, segment.cd.banking_angle, segment.cd.direction, segment.cd.heading)
+                    new_curve, new_heading = calculate_curve(segment.curve.startPoint(), new_cd)
+                    merged_segments.append(LineSegment(new_curve, new_cd))
+                    
+                    # the new segment
+                    new_cd = CurveData(cd.speed, cd.start_time, cd.end_time, cd.banking_angle, cd.direction, new_heading)
+                    new_curve, new_heading = calculate_curve(new_curve.startPoint(), new_cd)
+                    merged_segments.append(LineSegment(new_curve, new_cd))
+
+                elif cd.start_time < segment.cd.end_time and segment.curve.startPoint() != new_segment.curve.startPoint():
+                    # Overwrite end of the current segment
+                    new_cd = CurveData(segment.cd.speed, segment.cd.start_time, cd.start_time, segment.cd.banking_angle, segment.cd.direction, segment.cd.heading)
+                    new_curve, new_heading = calculate_curve(segment.curve.startPoint(), new_cd)
+                    merged_segments.append(LineSegment(new_curve, new_cd))
+
+                    # the new segment
+                    new_cd = CurveData(cd.speed, cd.start_time, cd.end_time, cd.banking_angle, cd.direction, new_heading)
+                    new_curve, new_heading = calculate_curve(new_curve.endPoint(), new_cd)
+                    merged_segments.append(LineSegment(new_curve, new_cd))
                 else:
-                    # Overlaps completely, replace with the new segment
                     merged_segments.append(new_segment)
-                    self.heading = new_heading
+                self.heading = new_heading
 
         # Insert the new segment and sort by start_time
         self.segments = merged_segments
-        self.segments.sort(key=lambda seg: seg.start_time)
+        self.segments.sort(key=lambda seg: seg.cd.start_time)
 
         # Update subsequent segments if needed
         self._update_subsequent_segments()
