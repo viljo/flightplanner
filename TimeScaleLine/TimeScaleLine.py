@@ -5,6 +5,38 @@ from qgis.PyQt.QtGui import QTextDocument
 from qgis.PyQt.QtCore import QPointF, QSizeF
 from qgis.core import QgsVertexId
 import math
+def calculate_control_point(p0, p2, banking_angle, curvature_radius=100):
+    """
+    Calculate the control point (P1) based on the start (P0), end point (P2),
+    banking banking_angle, and curvature radius.
+    """
+    # Midpoint between P0 and P2
+    mid_x = (p0.x() + p2.x()) / 2
+    mid_y = (p0.y() + p2.y()) / 2
+    
+    # Direction of the line from P0 to P2
+    dx = p2.x() - p0.x()
+    dy = p2.y() - p0.y()
+    
+    # Length of the line between P0 and P2
+    length = math.sqrt(dx**2 + dy**2)
+    
+    # Normalized direction vector (perpendicular to P0-P2 line)
+    normal_x = -dy / length
+    normal_y = dx / length
+    
+    # Convert banking banking_angle to radians
+    banking_angle_radians = math.radians(banking_angle)
+    
+    # Calculate the control point offset (using curvature radius and banking banking_angle)
+    offset = math.tan(banking_angle_radians) * length / 2
+    
+    # Control point (P1) will be placed perpendicular to the P0-P2 line, offset by 'offset'
+    control_x = mid_x + normal_x * offset
+    control_y = mid_y + normal_y * offset
+    
+    return QgsPoint(control_x, control_y)
+
 class TurnDirection(IntEnum):
     NONE = 0
     LEFT = 1
