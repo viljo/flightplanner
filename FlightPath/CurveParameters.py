@@ -1,14 +1,14 @@
 import math
 from enum import IntEnum
 
-class TurnDirection(IntEnum):
+class CurveDirection(IntEnum):
     NONE = 0
     LEFT = 1
     RIGHT = 2
 
 class CurveParameters():
     """Data class to store curve data."""
-    def __init__(self, speed: float, start_time: int, duration:int, banking_angle: float, direction: TurnDirection, heading: float):
+    def __init__(self, speed: float, start_time: int, duration:int, banking_angle: float, direction: CurveDirection, heading: float):
         assert 0 <= speed < 150.0, f"Speed ({speed})must be in [0..150.0]"
         assert start_time >= 0, "Start time must be grater than, or equal to, zero"
         assert duration > 0, "Duration must be greater than zero"
@@ -26,20 +26,20 @@ class CurveParameters():
     
     def radius(self):
         """Calculate the radius of curvature of the curve."""
-        assert self.direction != TurnDirection.NONE, "Direction must be left or right."
+        assert self.direction != CurveDirection.NONE, "Direction must be left or right."
         g = 9.81
         return self.speed**2 / (g * math.tan(self.banking_angle))
         
     def length(self):
         """Calculate the length of the curve."""
-        if self.direction == TurnDirection.NONE:
+        if self.direction == CurveDirection.NONE:
             return self.duration * self.speed
         else:
             return self.duration * self.speed / self.radius()
         
     def delta_phi(self):
         """Calculate the change in heading after the curve."""
-        assert self.direction != TurnDirection.NONE, "Direction must be left or right."
+        assert self.direction != CurveDirection.NONE, "Direction must be left or right."
         g = 9.81
         return g * math.tan(self.banking_angle) * self.duration / self.speed
 

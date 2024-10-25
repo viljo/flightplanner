@@ -5,7 +5,7 @@ from qgis.PyQt.QtGui import QTextDocument
 from qgis.PyQt.QtCore import QPointF, QSizeF
 import math
 from .curve_calculations import calculate_curve
-from .CurveParameters import CurveParameters, TurnDirection
+from .CurveParameters import CurveParameters, CurveDirection
 
 class LineSegment():
     def __init__(self, curve: QgsCurve, cd: CurveParameters):
@@ -39,7 +39,7 @@ class LineSegment():
 class FlightPath():
     def __init__(self, line: QgsCurve, color: QColor = QColor("blue"), initial_speed: float = 1.0):
         """
-        Initialize the TimeScaleLine.
+        Initialize the FlightPath.
 
         Parameters:
         line (QgsCurve): The initial line geometry.
@@ -56,10 +56,14 @@ class FlightPath():
         # Calculate the initial heading. Is assumed to be a straight line
         self.heading = math.atan2(line.endPoint().y() - line.startPoint().y(), line.endPoint().x() - line.startPoint().x())
         # Initialize with the initial line segment
-        self.add_segment(line.startPoint(), CurveParameters(initial_speed, 0, int(line.length() / initial_speed), 0.0, TurnDirection.NONE, self.heading))
+        self.add_segment(line.startPoint(), CurveParameters(initial_speed, 0, int(line.length() / initial_speed), 0.0, CurveDirection.NONE, self.heading))
+
+        crs = QgsProject.instance().crs()
+        assert crs is not None, "CRS is None."
+        assert crs.isValid(), "CRS is not valid."
 
         # Create a vector layer to hold the line and ticks
-        self.layer = QgsVectorLayer("LineString?crs=EPSG:4326", "TimeScaleLine", "memory")
+        self.layer = QgsVectorLayer(f"LineString?crs={crs.authid()}", "FlightPath", "memory")
         self.provider = self.layer.dataProvider()
 
         # Add the main line feature
@@ -113,7 +117,7 @@ class FlightPath():
         # Update subsequent segments if needed
         self._update_subsequent_segments()
 
-    def modify_segment(self, index: int, start_time: int, duration: int, banking_angle: float, dir: TurnDirection):
+    def modify_segment(self, index: int, start_time: int, duration: int, banking_angle: float, dir: CurveDirection):
         """
         Modify an existing segment and adjust subsequent segments.
 
@@ -271,7 +275,7 @@ class FlightPath():
 
             current_time += tick_interval
 
-    def add_curve(self, start_time: int, duration: int, banking_angle: float, dir: TurnDirection):
+    def add_curve(self, start_time: int, duration: int, banking_angle: float, dir: CurveDirection):
         """
         Add a curve to the main line based on the start time, end time banking angle and a direction.
 

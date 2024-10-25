@@ -1,5 +1,5 @@
 from qgis.core import QgsCurve, QgsLineString, QgsPoint
-from .CurveParameters import CurveParameters, TurnDirection
+from .CurveParameters import CurveParameters, CurveDirection
 import catmullrom
 import math
 
@@ -49,7 +49,7 @@ def calculate_end_point(start_point: QgsPoint, cd: CurveParameters) -> tuple[Qgs
     float: The new heading after the curve.
     """
     new_heading = cd.heading
-    if cd.direction == TurnDirection.NONE:
+    if cd.direction == CurveDirection.NONE:
         # Straight line
         end_x = start_point.x() + cd.length() * math.cos(new_heading)
         end_y = start_point.y() + cd.length() * math.sin(new_heading)
@@ -57,7 +57,7 @@ def calculate_end_point(start_point: QgsPoint, cd: CurveParameters) -> tuple[Qgs
         radius = cd.radius()  # radius of curvature
         delta_phi = cd.delta_phi()
 
-        if cd.direction == TurnDirection.LEFT:
+        if cd.direction == CurveDirection.LEFT:
             new_heading = cd.heading + delta_phi
             end_x = start_point.x() - radius * (math.sin(cd.heading) + math.sin(new_heading))
             end_y = start_point.y() + radius * (math.cos(cd.heading) - math.cos(new_heading))
@@ -85,7 +85,7 @@ def calculate_curve(start_point: QgsPoint, cd: CurveParameters) -> tuple[QgsCurv
     # Create the curve
     assert cd.speed > 0, "Speed must be positive."
     end_point, new_heading = calculate_end_point(start_point, cd)
-    if cd.direction == TurnDirection.NONE:
+    if cd.direction == CurveDirection.NONE:
         curve = QgsLineString([start_point, end_point])
     else:
         control_point = calculate_control_point(start_point, end_point, cd.banking_angle)

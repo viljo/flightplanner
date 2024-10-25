@@ -1,5 +1,5 @@
 import pytest
-from FlightPath import FlightPath, CurveParameters, TurnDirection
+from FlightPath import FlightPath, CurveParameters, CurveDirection
 from qgis.core import QgsPoint, QgsLineString
 import math
 
@@ -35,7 +35,7 @@ def test_find_point_at_time_on_curve_with_heading():
         start_time=0,
         duration=10,
         banking_angle=0,
-        direction= TurnDirection.NONE,
+        direction= CurveDirection.NONE,
         heading= math.pi / 4
     )
 
@@ -68,7 +68,7 @@ def test_find_point_at_time_on_curve_with_heading_and_speed():
         start_time=0,
         duration=10,
         banking_angle=0,
-        direction= TurnDirection.NONE,
+        direction= CurveDirection.NONE,
         heading= math.pi / 2
     )
 

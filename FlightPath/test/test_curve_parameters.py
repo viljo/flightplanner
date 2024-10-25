@@ -1,5 +1,5 @@
 import pytest
-from FlightPath import LineSegment, FlightPath, CurveParameters, TurnDirection, calculate_curve
+from FlightPath import LineSegment, FlightPath, CurveParameters, CurveDirection, calculate_curve
 from qgis.core import QgsPoint, QgsLineString
 import math
 
@@ -19,7 +19,7 @@ def test_curve_data_on_curve():
         start_time=0,
         duration=10,
         banking_angle=0,
-        direction= TurnDirection.NONE,
+        direction= CurveDirection.NONE,
         heading=0
     )
 
@@ -48,7 +48,7 @@ def test_add_curve_and_find_curve_data():
         start_time=0,
         duration=10,
         banking_angle=0,
-        direction= TurnDirection.NONE,
+        direction= CurveDirection.NONE,
         heading=0
     )
 
@@ -95,7 +95,7 @@ def test_add_curve_and_find_curve_data_multiple_curves():
         start_time=0,
         duration=10,
         banking_angle=0,
-        direction= TurnDirection.NONE,
+        direction= CurveDirection.NONE,
         heading=0
     )
 
@@ -112,7 +112,7 @@ def test_add_curve_and_find_curve_data_multiple_curves():
         start_time=10,
         duration=20,
         banking_angle=0,
-        direction= TurnDirection.NONE,
+        direction= CurveDirection.NONE,
         heading=0
     )
 
@@ -143,7 +143,7 @@ def test_add_curve_and_find_curve_data_with_heading():
         start_time=0,
         duration=10,
         banking_angle=0,
-        direction= TurnDirection.NONE,
+        direction= CurveDirection.NONE,
         heading=math.pi / 4
     )
 
@@ -175,7 +175,7 @@ def test_add_curve_and_find_curve_data_with_heading_and_banking_angle():
         start_time=5,
         duration=15,
         banking_angle=15.0,
-        direction=TurnDirection.LEFT,
+        direction=CurveDirection.LEFT,
         heading=0
     )
 

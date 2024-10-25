@@ -5,7 +5,7 @@ from qgis.PyQt.QtGui import QColor
 from qgis.PyQt.QtWidgets import QDialog
 import os
 import curve_settings_dialog_ui
-from FlightPath import CurveParameters, TurnDirection
+from FlightPath import CurveParameters, CurveDirection
 import math
 # This loads .ui file so that PyQt
 # can populate your plugin with the elements
@@ -60,7 +60,7 @@ class CurveSettings():
         self.start_time: int = 0
         self.duration: int = 0
         self.valid = False
-        self.direction = TurnDirection.NONE
+        self.direction = CurveDirection.NONE
         self.banking_angle = 0.0
 
     def setVelocity(self, input: str) -> bool:
@@ -178,7 +178,7 @@ class CurveSettings():
         self.layerColor = color
         return True
 
-    def setDirection(self, direction: TurnDirection) -> bool:
+    def setDirection(self, direction: CurveDirection) -> bool:
         """
         Set direction of the curve.
 
@@ -212,10 +212,10 @@ class CurveSettingsDialog(QDialog, curve_settings_dialog_ui.Ui_Dialog):
         self.bankingInput.setText("0.0")
         self.velocityInput.setText("1.0")
         self.azimuthInput.setText("0.0")
-        self.buttonGroup.setId(self.noTurn, TurnDirection.NONE)
-        self.buttonGroup.setId(self.leftTurn, TurnDirection.LEFT)
-        self.buttonGroup.setId(self.rightTurn, TurnDirection.RIGHT)
-        self.buttonGroup.button(TurnDirection.NONE).setChecked(True)
+        self.buttonGroup.setId(self.noTurn, CurveDirection.NONE)
+        self.buttonGroup.setId(self.leftTurn, CurveDirection.LEFT)
+        self.buttonGroup.setId(self.rightTurn, CurveDirection.RIGHT)
+        self.buttonGroup.button(CurveDirection.NONE).setChecked(True)
         self.on_button_group_clicked(self.buttonGroup.checkedButton())
         self.layerNameInput.setText("Curve")
 
@@ -265,7 +265,7 @@ class CurveSettingsDialog(QDialog, curve_settings_dialog_ui.Ui_Dialog):
 
     def on_button_group_clicked(self, button):
         """Handle button group clicks."""
-        noTurnChecked = (self.buttonGroup.id(button) == TurnDirection.NONE)
+        noTurnChecked = (self.buttonGroup.id(button) == CurveDirection.NONE)
         self.bankingLabel.setEnabled(not noTurnChecked)
         self.bankingInput.setEnabled(not noTurnChecked)
         if noTurnChecked:
