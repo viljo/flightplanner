@@ -58,7 +58,7 @@ class CurveSettings():
         self.azimuth = 0.0      # angle of attack, from True north
         self.velocity = 0.0     # Mach
         self.start_time: int = 0
-        self.end_time: int = 0
+        self.duration: int = 0
         self.valid = False
         self.direction = TurnDirection.NONE
         self.banking_angle = 0.0
@@ -118,7 +118,7 @@ class CurveSettings():
             return False
         self.banking_angle = f
         return True
-    
+
     def setAzimuth(self, input: str) -> bool:
         """
         Set azimuth from string input.
@@ -145,7 +145,7 @@ class CurveSettings():
         self.start_time = f
         return True
 
-    def setEnd(self, input: str) -> bool:
+    def setDuration(self, input: str) -> bool:
         """
         Set Y coordinate from string input.
 
@@ -154,7 +154,7 @@ class CurveSettings():
         f = strToInt(input)
         if f is None:
             return False
-        self.end_time = f
+        self.duration = f
         return True
 
     def setLayerName(self, name: str) -> bool:
@@ -204,10 +204,10 @@ class CurveSettingsDialog(QDialog, curve_settings_dialog_ui.Ui_Dialog):
         self.bankingInput.setInputMask("00.00")
         self.velocityInput.setInputMask("0.0")
         self.azimuthInput.setInputMask("000.0")
-        self.startInput.setInputMask("0000")
-        self.endInput.setInputMask("0000")
+        self.startInput.setInputMask("000")
+        self.durationInput.setInputMask("000")
         self.startInput.setText("0")
-        self.endInput.setText("100")
+        self.durationInput.setText("100")
         self.colorInput.setColor(QColor("red"))
         self.bankingInput.setText("0.0")
         self.velocityInput.setText("1.0")
@@ -223,7 +223,7 @@ class CurveSettingsDialog(QDialog, curve_settings_dialog_ui.Ui_Dialog):
 
     def on_apply(self):
         """Apply settings to the layer.
-        
+
         Note: This is not the same as accepting the dialog.
         Input is handled here, but the dialog is not closed.
         """
@@ -233,12 +233,12 @@ class CurveSettingsDialog(QDialog, curve_settings_dialog_ui.Ui_Dialog):
             print("start failed")
             return
 
-        if not self.settings.setEnd(self.endInput.text()):
+        if not self.settings.setDuration(self.durationInput.text()):
             print("end failed")
             return
 
-        if self.settings.start_time >= self.settings.end_time:
-            print("start time >= end time")
+        if self.settings.duration <= 0:
+            print("duration failed")
             return
 
         if not self.settings.setBankingAngle(self.bankingInput.text()):
@@ -256,7 +256,7 @@ class CurveSettingsDialog(QDialog, curve_settings_dialog_ui.Ui_Dialog):
         if not self.settings.setDirection(self.buttonGroup.checkedId()):
             print("direction failed")
             return
-        
+
         if not self.settings.setAzimuth(self.azimuthInput.text()):
             print("azimuth failed")
             return
@@ -274,14 +274,14 @@ class CurveSettingsDialog(QDialog, curve_settings_dialog_ui.Ui_Dialog):
     def on_accept(self):
         """
         Accept the dialog.
-        
+
         Note: This is not the same as applying the settings.
         Won't close the dialog if settings are invalid.
         """
         # actually add a layer with the settings read in apply
         if not self.settings.valid:
             return
-        self.cd = CurveData(self.settings.velocity, self.settings.start_time, self.settings.end_time, self.settings.banking_angle, self.settings.direction, self.settings.azimuth)
+        self.cd = CurveData(self.settings.velocity, self.settings.start_time, self.settings.duration, self.settings.banking_angle, self.settings.direction, self.settings.azimuth)
         super().accept()
 
     def on_cancel(self):
@@ -292,7 +292,7 @@ class CurveSettingsDialog(QDialog, curve_settings_dialog_ui.Ui_Dialog):
         self.bankingInput.setText(str(cd.banking_angle))
         self.velocityInput.setText(str(cd.speed))
         self.startInput.setText(str(cd.start_time))
-        self.endInput.setText(str(cd.end_time))
+        self.durationInput.setText(str(cd.duration))
         self.colorInput.setColor(color)
         self.buttonGroup.button(cd.direction).setChecked(True)
         self.azimuthInput.setText(str(math.degrees(cd.heading)))
