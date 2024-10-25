@@ -8,7 +8,7 @@ import math
 import datetime
 from enum import StrEnum
 from curvesettings_dialog import CurveSettingsDialog
-from TimeScaleLine import TimeScaleLine, calculate_curve
+from TimeScaleLine import FlightPath, calculate_curve
 
 class CurveDrawingTool(QgsMapTool):
     """Used to create flight paths."""
@@ -98,7 +98,7 @@ class CurveDrawingTool(QgsMapTool):
                 if self.curve_settings_dialog.isValid():
                     curve, _ = calculate_curve(final_pos, self.curve_settings_dialog.cd)
                     if self.track is None:
-                        self.track = TimeScaleLine(curve, self.curve_settings_dialog.settings.layerColor, self.curve_settings_dialog.settings.velocity )
+                        self.track = FlightPath(curve, self.curve_settings_dialog.settings.layerColor, self.curve_settings_dialog.settings.velocity )
                     else:
                         self.track.add_segment(final_pos, self.curve_settings_dialog.cd)
                     self.points.extend(curve.points())
@@ -123,7 +123,7 @@ class CurveDrawingTool(QgsMapTool):
         distance = p1.distance(p2)
         return distance <= self.tolerance
 
-    def __drawTrack(self, ts: TimeScaleLine):
+    def __drawTrack(self, ts: FlightPath):
         points = []
         for segment in ts.segments:
             points.extend(segment.curve.points())

@@ -36,7 +36,7 @@ class LineSegment():
     def __repr__(self) -> str:
         return f"LineSegment(cd={self.cd}.\ncurve=[{self.curve.startPoint()}, {self.curve.endPoint()}])"
 
-class TimeScaleLine():
+class FlightPath():
     def __init__(self, line: QgsCurve, color: QColor = QColor("blue"), initial_speed: float = 1.0):
         """
         Initialize the TimeScaleLine.

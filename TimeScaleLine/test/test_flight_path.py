@@ -2,7 +2,7 @@
 import pytest
 from qgis.core import QgsPoint, QgsLineString, QgsProject
 from qgis.PyQt.QtGui import QColor
-from TimeScaleLine import LineSegment, TimeScaleLine
+from TimeScaleLine import LineSegment, FlightPath
 from TimeScaleLine.CurveParameters import CurveParameters, TurnDirection
 import math
 
@@ -43,13 +43,13 @@ def test_line_segment_interpolate():
 # Unit tests for TimeScaleLine class
 def test_time_scale_line_initialization():
     line = QgsLineString([QgsPoint(0, 0), QgsPoint(10, 0)])
-    widget = TimeScaleLine(line, QColor("blue"), initial_speed=1.0)
+    widget = FlightPath(line, QColor("blue"), initial_speed=1.0)
     assert len(widget.segments) == 1
     assert widget.segments[0].cd.speed == 1.0
 
 def test_time_scale_line_add_segment():
     line = QgsLineString([QgsPoint(0, 0), QgsPoint(10, 0)])
-    widget = TimeScaleLine(line, QColor("blue"), initial_speed=1.0)
+    widget = FlightPath(line, QColor("blue"), initial_speed=1.0)
     cd = CurveParameters(speed = 15.0, start_time = 10, duration = 20, banking_angle = 0, direction = TurnDirection.NONE, heading = 0)
     widget.add_segment(QgsPoint(10, 0), cd)
     assert len(widget.segments) == 2
@@ -58,7 +58,7 @@ def test_time_scale_line_add_segment():
 
 def test_time_scale_line_modify_segment():
     line = QgsLineString([QgsPoint(0, 0), QgsPoint(10, 0)])
-    widget = TimeScaleLine(line, QColor("blue"), initial_speed=1.0)
+    widget = FlightPath(line, QColor("blue"), initial_speed=1.0)
     cd = CurveParameters(speed = 15.0, start_time = 10, duration = 20, banking_angle = 0, direction = TurnDirection.NONE, heading = 0)
     widget.add_segment(QgsPoint(10, 0), cd)
     widget.modify_segment(1, 10, 25, 30.0, TurnDirection.LEFT)
@@ -67,31 +67,31 @@ def test_time_scale_line_modify_segment():
 
 def test_time_scale_line_time_to_length():
     line = QgsLineString([QgsPoint(0, 0), QgsPoint(10, 0)])
-    widget = TimeScaleLine(line, QColor("blue"), initial_speed=1.0)
+    widget = FlightPath(line, QColor("blue"), initial_speed=1.0)
     assert widget.time_to_length(5) == 5
 
 def test_time_scale_line_get_point_at_time():
     line = QgsLineString([QgsPoint(0, 0), QgsPoint(10, 0)])
-    widget = TimeScaleLine(line, QColor("blue"), initial_speed=1.0)
+    widget = FlightPath(line, QColor("blue"), initial_speed=1.0)
     assert widget.get_point_at_time(5) == QgsPoint(5, 0)
 
 def test_time_scale_line_get_tangent_at_time():
     line = QgsLineString([QgsPoint(0, 0), QgsPoint(10, 0)])
-    widget = TimeScaleLine(line, QColor("blue"), initial_speed=1.0)
+    widget = FlightPath(line, QColor("blue"), initial_speed=1.0)
     dx, dy = widget.get_tangent_at_time(5)
 
     assert math.atan2(dy, dx) == 0 # tangent is horizontal
 
 def test_new_segment_overlaps_with_existing():
     line = QgsLineString([QgsPoint(0, 0), QgsPoint(100, 0)])
-    widget = TimeScaleLine(line, QColor("blue"), initial_speed=10)
+    widget = FlightPath(line, QColor("blue"), initial_speed=10)
     widget.add_curve(0, 10, 15.0, TurnDirection.LEFT)
     assert len(widget.segments) == 1
 
 
 def test_time_scale_line_add_curve():
     line = QgsLineString([QgsPoint(0, 0), QgsPoint(100, 0)])
-    widget = TimeScaleLine(line, QColor("blue"), initial_speed=10)
+    widget = FlightPath(line, QColor("blue"), initial_speed=10)
     widget.add_curve(5, 10, 30, TurnDirection.LEFT)
     assert len(widget.segments) == 2
     assert widget.segments[1].cd.start_time == 5
@@ -100,7 +100,7 @@ def test_time_scale_line_add_curve():
 
 def test_time_scale_line_set_speed():
     line = QgsLineString([QgsPoint(0, 0), QgsPoint(10, 0)])
-    widget = TimeScaleLine(line, QColor("blue"), initial_speed=1.0)
+    widget = FlightPath(line, QColor("blue"), initial_speed=1.0)
     widget.set_speed(2.0)
     cd = CurveParameters(speed = 2.0, start_time = 10, duration = 20, banking_angle = 15.0, direction = TurnDirection.NONE, heading = 0)
     widget.add_segment(QgsPoint(10, 0), cd)
@@ -108,7 +108,7 @@ def test_time_scale_line_set_speed():
 
 def test_time_scale_line_handle_overlapping_segments():
     line = QgsLineString([QgsPoint(0, 0), QgsPoint(100, 0)])
-    widget = TimeScaleLine(line, QColor("blue"), initial_speed=10)
+    widget = FlightPath(line, QColor("blue"), initial_speed=10)
     widget.add_curve(5, 5, 15.0, TurnDirection.LEFT)
     widget.add_curve(8, 7, 15.0, TurnDirection.RIGHT)
     print(widget.segments)
@@ -129,7 +129,7 @@ def test_time_scale_line_handle_overlapping_segments():
 
 def test_time_scale_line_adjust_subsequent_segments():
     line = QgsLineString([QgsPoint(0, 0), QgsPoint(1000, 0)])
-    widget = TimeScaleLine(line, QColor("blue"), initial_speed=100)
+    widget = FlightPath(line, QColor("blue"), initial_speed=100)
     widget.add_curve(10, 10, 15.0, TurnDirection.LEFT)
     assert len(widget.segments) == 2
     widget.add_curve(6, 4, 30, TurnDirection.RIGHT)
@@ -144,7 +144,7 @@ def test_time_scale_line_adjust_subsequent_segments():
 
 def test_time_scale_line_add_ticks_with_labels():
     line = QgsLineString([QgsPoint(0, 0), QgsPoint(10, 0)])
-    widget = TimeScaleLine(line, QColor("blue"), initial_speed=1.0)
+    widget = FlightPath(line, QColor("blue"), initial_speed=1.0)
     widget.add_ticks()
     annotations = QgsProject.instance().annotationManager().annotations()
     assert len(annotations) > 0

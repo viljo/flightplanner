@@ -1,5 +1,5 @@
 import pytest
-from TimeScaleLine import LineSegment, TimeScaleLine, CurveParameters, TurnDirection, calculate_curve
+from TimeScaleLine import LineSegment, FlightPath, CurveParameters, TurnDirection, calculate_curve
 from qgis.core import QgsPoint, QgsLineString
 import math
 
@@ -11,7 +11,7 @@ def test_curve_data_on_curve():
     end_point = QgsPoint(10, 0)
 
     # Create a TimeScaleLine instance
-    time_scale_line = TimeScaleLine(QgsLineString([start_point, end_point]))
+    time_scale_line = FlightPath(QgsLineString([start_point, end_point]))
 
     # Define the curve data
     curve_data = CurveParameters(
@@ -39,7 +39,7 @@ def test_add_curve_and_find_curve_data():
     end_point = QgsPoint(10, 0)
 
     # Create a TimeScaleLine instance
-    time_scale_line = TimeScaleLine(QgsLineString([start_point, end_point]))
+    time_scale_line = FlightPath(QgsLineString([start_point, end_point]))
 
 
     # Define the curve data
@@ -70,7 +70,7 @@ def test_add_curve_and_find_curve_data_no_curve():
     end_point = QgsPoint(10, 0)
 
     # Create a TimeScaleLine instance
-    time_scale_line = TimeScaleLine(QgsLineString([start_point, end_point]))
+    time_scale_line = FlightPath(QgsLineString([start_point, end_point]))
 
     # Define a point not on the curve
     point_not_on_curve = QgsPoint(5, 5)
@@ -87,7 +87,7 @@ def test_add_curve_and_find_curve_data_multiple_curves():
     end_point = QgsPoint(10, 0)
 
     # Create a TimeScaleLine instance
-    time_scale_line = TimeScaleLine(QgsLineString([start_point, end_point]))
+    time_scale_line = FlightPath(QgsLineString([start_point, end_point]))
 
     # Define the curve data
     curve_data = CurveParameters(
@@ -135,7 +135,7 @@ def test_add_curve_and_find_curve_data_with_heading():
     end_point = QgsPoint(10, 0)
 
     # Create a TimeScaleLine instance
-    time_scale_line = TimeScaleLine(QgsLineString([start_point, end_point]))
+    time_scale_line = FlightPath(QgsLineString([start_point, end_point]))
 
     # Define the curve data
     curve_data = CurveParameters(
@@ -167,7 +167,7 @@ def test_add_curve_and_find_curve_data_with_heading_and_banking_angle():
     end_point = QgsPoint(10, 0)
 
     # Create a TimeScaleLine instance
-    time_scale_line = TimeScaleLine(QgsLineString([start_point, end_point]))
+    time_scale_line = FlightPath(QgsLineString([start_point, end_point]))
 
     # Define the curve data
     curve_data = CurveParameters(
