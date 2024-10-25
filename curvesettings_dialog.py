@@ -4,6 +4,9 @@ from qgis.PyQt import QtCore
 from qgis.PyQt.QtGui import QColor
 from qgis.PyQt.QtWidgets import QDialog
 import os
+import curve_settings_dialog_ui
+from TimeScaleLine import CurveData, TurnDirection
+import math
 # This loads .ui file so that PyQt
 # can populate your plugin with the elements
 FORM_CLASS, _ = uic.loadUiType(os.path.join(
@@ -17,11 +20,22 @@ def strToFloat(value: str) -> float | None:
     Returns a float if valid, or None if it isn't.
     """
     try:
-        f = float(value.trim())
+        f = float(value)
         return f
     except ValueError:
         return None
 
+def strToInt(value: str) -> int | None:
+    """
+    Tried to convert a string to an int.
+
+    Returns an int if valid, or None if it isn't.
+    """
+    try:
+        i = int(value)
+        return i
+    except ValueError:
+        return None
 
 def isValidValue(input: float, rangeStart: float, rangeEnd: float) -> bool:
     """Verify wether a float is within a set range."""
@@ -34,17 +48,20 @@ def isValidValue(input: float, rangeStart: float, rangeEnd: float) -> bool:
 class CurveSettings():
     """Manages local layer changes."""
 
-    MASSIVE_VELOCITY = 50.0
+    MASSIVE_VELOCITY = 500.0
     INVALID_AZIMUTH = 400.0
 
     def __init__(self):
-        """Create an empty CurveSettings"""
+        """Create an empty CurveSettings."""
         self.layerName = ""
         self.layerColor = QColor("red")
         self.azimuth = 0.0      # angle of attack, from True north
         self.velocity = 0.0     # Mach
-        self.x = float('nan')
-        self.y = float('nan')
+        self.start_time: int = 0
+        self.end_time: int = 0
+        self.valid = False
+        self.direction = TurnDirection.NONE
+        self.banking_angle = 0.0
 
     def setVelocity(self, input: str) -> bool:
         """
@@ -52,7 +69,7 @@ class CurveSettings():
 
         Returns True if velocity was set, else False
         """
-        f = strToFloat(vel)
+        f = strToFloat(input)
         if f is None:
             return False
         if not isValidValue(f, 0.1, 2.0):
@@ -60,65 +77,118 @@ class CurveSettings():
         self.velocity = f
         return True
 
+    def setStartTime(self, input: str) -> bool:
+        """
+        Set time from string input.
+
+        Returns True if time was set, else False
+        """
+        f = strToFloat(input)
+        if f is None:
+            return False
+        if not isValidValue(f, 0.0, 2000.0):
+            return False
+        self.start_time = int(f)
+        return True
+
+    def setEndTime(self, input: str) -> bool:
+        """
+        Set time from string input.
+
+        Returns True if time was set, else False
+        """
+        f = strToFloat(input)
+        if f is None:
+            return False
+        if not isValidValue(f, 0.0, 2000.0):
+            return False
+        self.end_time = int(f)
+        return True
+
+    def setBankingAngle(self, input: str) -> bool:
+        """
+        Set azimuth from string input.
+
+        Returns True if azimuth was set, else False
+        """
+        f = strToFloat(input)
+        if f is None:
+            return False
+        if not isValidValue(f, 0, 60.0):
+            return False
+        self.banking_angle = f
+        return True
+    
     def setAzimuth(self, input: str) -> bool:
         """
         Set azimuth from string input.
 
         Returns True if azimuth was set, else False
         """
-        f = strToFloat(ainputz)
-        if f is  None:
+        f = strToFloat(input)
+        if f is None:
             return False
-        if not isValidValue(f, -180.0, 180.0):
+        if not isValidValue(f, 0.0, 360.0):
             return False
-        self.azimuth = f
+        self.azimuth = math.radians(f)
         return True
 
-    def setX(self, input: str) -> bool:
+    def setStart(self, input: str) -> bool:
         """
         Set X coordinate from string input.
 
-        Returns True if azimuth was set, else False
+        Returns True if start time was set, else False
         """
-        f = strToFloat(input)
-        if f is  None:
+        f = strToInt(input)
+        if f is None:
             return False
-        if not isValidValue(f, -180.0, 180.0):
-            return False
-        self.x = f
+        self.start_time = f
         return True
 
-    def setY(self, input: str) -> bool:
+    def setEnd(self, input: str) -> bool:
         """
         Set Y coordinate from string input.
 
-        Returns True if azimuth was set, else False
+        Returns True if end time was set, else False
         """
-        f = strToFloat(input)
-        if f is  None:
+        f = strToInt(input)
+        if f is None:
             return False
-        if not isValidValue(f, -180.0, 180.0):
-            return False
-        self.x = f
+        self.end_time = f
         return True
 
     def setLayerName(self, name: str) -> bool:
         """
         Set layer name.
 
-        Returns True if name was set, else False."""
+        Returns True if name was set, else False.
+        """
         if len(name) == 0:
             return False
-        if not isalnmum(name):
+        if not name.isalnum():
             return False
         self.layerName = name
 
-    def isValid(self) -> bool:
-        """Evaluate if current settings are valid."""
-        return self.azimuth != self.INVALID_AZIMUTH and self.velocity != self.MASSIVE_VELOCITY and self.layerName != ""
+    def setColor(self, color: QColor) -> bool:
+        """
+        Set layer color.
+
+        Returns True if color was set, else False.
+        """
+        self.layerColor = color
+        return True
+
+    def setDirection(self, direction: TurnDirection) -> bool:
+        """
+        Set direction of the curve.
+
+        Returns True if direction was set, else False.
+        """
+        self.direction = direction
+        return True
 
 
-class CurveSettingsDialog(QDialog, FORM_CLASS):
+class CurveSettingsDialog(QDialog, curve_settings_dialog_ui.Ui_Dialog):
     """Implements whatver type curve_setttings_dialog.ui extends."""
 
     def __init__(self, canvas, parent=None):
@@ -131,31 +201,102 @@ class CurveSettingsDialog(QDialog, FORM_CLASS):
         self.cancelButton.clicked.connect(self.on_cancel)
         self.applyButton.clicked.connect(self.on_apply)
         self.settings = CurveSettings()
-        self.azimuthInput.setInputMask("00.00")
+        self.bankingInput.setInputMask("00.00")
         self.velocityInput.setInputMask("0.0")
-        self.xInput.setInputMask("00000.0000")
-        self.yInput.setInputMask("00000.0000")
+        self.azimuthInput.setInputMask("000.0")
+        self.startInput.setInputMask("0000")
+        self.endInput.setInputMask("0000")
+        self.startInput.setText("0")
+        self.endInput.setText("100")
+        self.colorInput.setColor(QColor("red"))
+        self.bankingInput.setText("0.0")
+        self.velocityInput.setText("1.0")
+        self.azimuthInput.setText("0.0")
+        self.buttonGroup.setId(self.noTurn, TurnDirection.NONE)
+        self.buttonGroup.setId(self.leftTurn, TurnDirection.LEFT)
+        self.buttonGroup.setId(self.rightTurn, TurnDirection.RIGHT)
+        self.buttonGroup.button(TurnDirection.NONE).setChecked(True)
+        self.on_button_group_clicked(self.buttonGroup.checkedButton())
+        self.layerNameInput.setText("Curve")
+
+        self.buttonGroup.buttonClicked.connect(self.on_button_group_clicked)
 
     def on_apply(self):
+        """Apply settings to the layer.
+        
+        Note: This is not the same as accepting the dialog.
+        Input is handled here, but the dialog is not closed.
+        """
         # handle all input
-        if not self.settings.setX(xInput.getText()):
+        self.settings.valid = False
+        if not self.settings.setStart(self.startInput.text()):
+            print("start failed")
             return
 
-        if not self.settings.setY(yInput.getText()):
+        if not self.settings.setEnd(self.endInput.text()):
+            print("end failed")
             return
 
-        if not self.settings.setAzimuth(azimuthInput.getText()):
+        if self.settings.start_time >= self.settings.end_time:
+            print("start time >= end time")
             return
 
-        if not self.settings.setVelocity(velocityInput.getText()):
+        if not self.settings.setBankingAngle(self.bankingInput.text()):
+            print("banking failed")
             return
 
-        if not self.settings.setColor(colorInput.color()):
+        if not self.settings.setVelocity(self.velocityInput.text()):
+            print("velocity failed")
             return
+
+        if not self.settings.setColor(self.colorInput.color()):
+            print("color failed")
+            return
+
+        if not self.settings.setDirection(self.buttonGroup.checkedId()):
+            print("direction failed")
+            return
+        
+        if not self.settings.setAzimuth(self.azimuthInput.text()):
+            print("azimuth failed")
+            return
+
+        self.settings.valid = True
+
+    def on_button_group_clicked(self, button):
+        """Handle button group clicks."""
+        noTurnChecked = (self.buttonGroup.id(button) == TurnDirection.NONE)
+        self.bankingLabel.setEnabled(not noTurnChecked)
+        self.bankingInput.setEnabled(not noTurnChecked)
+        if noTurnChecked:
+            self.bankingInput.setText("0.0")
 
     def on_accept(self):
+        """
+        Accept the dialog.
+        
+        Note: This is not the same as applying the settings.
+        Won't close the dialog if settings are invalid.
+        """
         # actually add a layer with the settings read in apply
+        if not self.settings.valid:
+            return
+        self.cd = CurveData(self.settings.velocity, self.settings.start_time, self.settings.end_time, self.settings.banking_angle, self.settings.direction, self.settings.azimuth)
         super().accept()
 
     def on_cancel(self):
         super().reject()
+
+    def setCurveData(self, cd: CurveData, color: QColor=QColor("red")):
+        self.cd = cd
+        self.bankingInput.setText(str(cd.banking_angle))
+        self.velocityInput.setText(str(cd.speed))
+        self.startInput.setText(str(cd.start_time))
+        self.endInput.setText(str(cd.end_time))
+        self.colorInput.setColor(color)
+        self.buttonGroup.button(cd.direction).setChecked(True)
+        self.azimuthInput.setText(str(math.degrees(cd.heading)))
+
+    def isValid(self) -> bool:
+        """Check that current settings are valid."""
+        return self.settings.valid
