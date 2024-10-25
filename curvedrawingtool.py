@@ -2,16 +2,17 @@
 
 from qgis.PyQt.QtCore import Qt, QPointF
 from qgis.PyQt.QtWidgets import QDockWidget, QListWidget, QVBoxLayout, QUndoCommand, QUndoStack, QLabel, QDialog
-from qgis.gui import QgsMapTool, QgsRubberBand, QgsDialog
-from qgis.core import QgsPointXY, QgsGeometry
+from qgis.gui import QgsMapTool, QgsRubberBand, QgsDialog, QgsMapMouseEvent
+from qgis.core import QgsPointXY, QgsGeometry, QgsLineString, QgsPoint
 import math
 import datetime
 from enum import StrEnum
-from catmullrom import catmull_rom_spline
 from curvesettings_dialog import CurveSettingsDialog
+from TimeScaleLine import TimeScaleLine, calculate_curve
 
 class CurveDrawingTool(QgsMapTool):
     """Used to create flight paths."""
+
     class PointCommand(QUndoCommand):
         """A PointCommand is used to log commands to an UndoStack."""
 
@@ -21,7 +22,7 @@ class CurveDrawingTool(QgsMapTool):
             Modify = "Modify"
 
 
-        def __init__(self, points, tool: QgsMapTool, type: Type, ts: datetime.time):
+        def __init__(self, points: list[QgsPoint], tool: QgsMapTool, type: Type, ts: datetime.datetime):
             """Create a point command."""
             super().__init__()
             self.points = points
@@ -45,6 +46,7 @@ class CurveDrawingTool(QgsMapTool):
         QgsMapTool.__init__(self, canvas)
         self.canvas = canvas
         self.points = []  # List to store clicked points (control points)
+        self.track = None
         self.rubberBand = QgsRubberBand(canvas)
         self.rubberBand.setColor(Qt.red)
         self.rubberBand.setWidth(2)
@@ -57,35 +59,20 @@ class CurveDrawingTool(QgsMapTool):
         self.angle_dock_widget = self.__createAngleDockWidget()
         self.curve_settings_dialog = CurveSettingsDialog(self.canvas)
 
-    def canvasPressEvent(self, event):
+    def canvasPressEvent(self, e: QgsMapMouseEvent):
         """Override default tool implementation."""
-        point = self.toMapCoordinates(event.pos())
+        point = QgsPoint(e.mapPoint())
         clicked_point_index = self.__findControlPoint(point)
 
-        if event.button == Qt.RightButton:
+        if e.button == Qt.RightButton:
             print("Right mouse")
-        elif event.button == Qt.LeftButton:
+        elif e.button == Qt.LeftButton:
             if clicked_point_index is not None:
                 # Start dragging the selected control point
                 self.dragging_point_index = clicked_point_index
         # select if line clicked?
 
-    def canvasMoveEvent(self, event):
-        """If dragging a point, move it with the mouse."""
-        current_pos = self.toMapCoordinates(event.pos())
-        temp_points = []
-        if self.dragging_point_index != -1:
-            # Move the currently selected point to the new mouse position
-            temp_points = self.points.copy()
-            temp_points[self.dragging_point_index] = current_pos
-        else:
-            temp_points = self.points + [current_pos]
-
-        self.rubberBand.reset()
-        self.__drawCurve(temp_points)
-        self.__updateAngleDock(temp_points)
-
-    def canvasReleaseEvent(self, event):
+    def canvasReleaseEvent(self, e: QgsMapMouseEvent):
         """Stop dragging when the mouse is released."""
         if self.dragging_point_index != -1:
             # Add dragging to the undo stack
@@ -97,59 +84,57 @@ class CurveDrawingTool(QgsMapTool):
                     datetime.datetime.now()))
             self.dragging_point_index = -1
         else:
-            final_pos = self.toMapCoordinates(event.pos())
-            # if len(self.points) == 0:
-            #     if self.curve_settings_dialog.open():
-            #         self.points.append(final_pos)
-            # else:
-            #     self.points.append(final_pos)
-            #     self.__updateAngleDock(self.points)
-            #     command = self.PointCommand(
-            #         self.points,
-            #         self,
-            #         self.PointCommand.Type.Add,
-            #         datetime.datetime.now())
-            #     self.undo_stack.push(command)
 
-            # self.__drawCurve(self.points)
-            # self.__updateHistoryDock()
+            final_pos = QgsPoint(self.toMapCoordinates(e.pos()))
+            if self.points:
+                #show dialog with the curve settings
+                if self.track is not None:
+                    cd = self.track.get_curve_data(final_pos)
+                    if cd is not None:
+                        self.curve_settings_dialog.setCurveData(cd)
 
-            self.points.append(final_pos)
+            self.curve_settings_dialog.show()
+            if self.curve_settings_dialog.exec_() == QDialog.Accepted:
+                if self.curve_settings_dialog.isValid():
+                    curve, _ = calculate_curve(final_pos, self.curve_settings_dialog.cd)
+                    if self.track is None:
+                        self.track = TimeScaleLine(curve, self.curve_settings_dialog.settings.layerColor, self.curve_settings_dialog.settings.velocity )
+                    else:
+                        self.track.add_segment(final_pos, self.curve_settings_dialog.cd)
+                    self.points.extend(curve.points())
+                    self.__drawTrack(self.track)
+                    self.undo_stack.push(
+                        self.PointCommand(
+                            curve.points(),
+                            self,
+                            self.PointCommand.Type.Add,
+                            datetime.datetime.now())
+                    )
 
-                # Redraw the final curve with the added point
-            self.__updateAngleDock(self.points)
-            command = self.PointCommand(
-                self.points,
-                self,
-                self.PointCommand.Type.Add,
-                datetime.datetime.now())
-            self.undo_stack.push(command)
-
-            self.__drawCurve(self.points)
-            self.__updateHistoryDock()
-
-    def __findControlPoint(self, point) -> QgsPointXY | None:
+    def __findControlPoint(self, point: QgsPoint) -> QgsPoint | None:
         """Find the index of the control point near the clicked location (if any)."""
-        for i, control_point in enumerate(self.points):
+        for control_point in self.points:
             if self.__isClose(point, control_point):
-                return i
+                return control_point
         return None
 
-    def __isClose(self, p1: QgsPointXY, p2: QgsPointXY) -> bool:
+    def __isClose(self, p1: QgsPoint, p2: QgsPoint) -> bool:
         """Check if two points  are within a certain tolerance."""
         distance = p1.distance(p2)
         return distance <= self.tolerance
 
+    def __drawTrack(self, ts: TimeScaleLine):
+        points = []
+        for segment in ts.segments:
+            points.extend(segment.curve.points())
+        self.__drawCurve(points)
+
     def __drawCurve(self, points):
-        """Draw a Bezier curve using the points."""
-        if len(points) > 2:
-            # Draw Bezier curve using control points
-            spline_points = catmull_rom_spline(points, 50, 0.3)
-            for point in spline_points:
-                self.rubberBand.addPoint(point)
-        else:
-            for p in points:
-                self.rubberBand.addPoint(p)
+        """Draw a curve using the points."""
+        self.rubberBand.reset()
+        for p in points:
+            self.rubberBand.addPoint(QgsPointXY(p), False)
+        self.rubberBand.show()
 
     def __calculateLastSegmentAngle(self, points) -> float:
         """Calculate the angle of the last curve segment in degrees."""
