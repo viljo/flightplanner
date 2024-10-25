@@ -46,7 +46,7 @@ class CurveDrawingTool(QgsMapTool):
         QgsMapTool.__init__(self, canvas)
         self.canvas = canvas
         self.points = []  # List to store clicked points (control points)
-        self.track = None
+        self.flight_path = None
         self.rubberBand = QgsRubberBand(canvas)
         self.rubberBand.setColor(Qt.red)
         self.rubberBand.setWidth(2)
@@ -88,8 +88,8 @@ class CurveDrawingTool(QgsMapTool):
             final_pos = QgsPoint(self.toMapCoordinates(e.pos()))
             if self.points:
                 #show dialog with the curve settings
-                if self.track is not None:
-                    cd = self.track.get_curve_data(final_pos)
+                if self.flight_path is not None:
+                    cd = self.flight_path.get_curve_data(final_pos)
                     if cd is not None:
                         self.curve_settings_dialog.setCurveData(cd)
 
@@ -97,12 +97,12 @@ class CurveDrawingTool(QgsMapTool):
             if self.curve_settings_dialog.exec_() == QDialog.Accepted:
                 if self.curve_settings_dialog.isValid():
                     curve, _ = calculate_curve(final_pos, self.curve_settings_dialog.cd)
-                    if self.track is None:
-                        self.track = FlightPath(curve, self.curve_settings_dialog.settings.layerColor, self.curve_settings_dialog.settings.velocity )
+                    if self.flight_path is None:
+                        self.flight_path = FlightPath(curve, self.curve_settings_dialog.settings.layerColor, self.curve_settings_dialog.settings.velocity )
                     else:
-                        self.track.add_segment(final_pos, self.curve_settings_dialog.cd)
+                        self.flight_path.add_segment(final_pos, self.curve_settings_dialog.cd)
                     self.points.extend(curve.points())
-                    self.__drawTrack(self.track)
+                    self.__drawTrack(self.flight_path)
                     self.undo_stack.push(
                         self.PointCommand(
                             curve.points(),
