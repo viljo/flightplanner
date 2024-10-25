@@ -1,5 +1,5 @@
 import pytest
-from TimeScaleLine import LineSegment, TimeScaleLine, CurveData, TurnDirection
+from TimeScaleLine import LineSegment, TimeScaleLine, CurveParameters, TurnDirection
 from qgis.core import QgsPoint, QgsLineString
 import math
 
@@ -30,7 +30,7 @@ def test_find_point_at_time_on_curve_with_heading():
     time_scale_line = TimeScaleLine(QgsLineString([start_point, end_point]))
 
     # Define the curve data
-    curve_data = CurveData(
+    curve_data = CurveParameters(
         speed=1,
         start_time=0,
         duration=10,
@@ -63,7 +63,7 @@ def test_find_point_at_time_on_curve_with_heading_and_speed():
     time_scale_line = TimeScaleLine(QgsLineString([start_point, end_point]))
 
     # Define the curve data
-    curve_data = CurveData(
+    curve_data = CurveParameters(
         speed=2,
         start_time=0,
         duration=10,

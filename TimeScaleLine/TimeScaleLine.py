@@ -44,7 +44,7 @@ class TurnDirection(IntEnum):
     LEFT = 1
     RIGHT = 2
 
-class CurveData():
+class CurveParameters():
     """Data class to store curve data."""
     def __init__(self, speed: float, start_time: int, duration:int, banking_angle: float, direction: TurnDirection, heading: float):
         assert 0 <= speed < 150.0, f"Speed ({speed})must be in [0..150.0]"
@@ -83,7 +83,7 @@ class CurveData():
 
     def __eq__(self, other):
         """Check if two CurveData objects are equal."""
-        if not isinstance(other, CurveData):
+        if not isinstance(other, CurveParameters):
             return False
         
         return (self.speed == other.speed and
@@ -98,7 +98,7 @@ class CurveData():
                 f"banking_angle={math.degrees(self.banking_angle)}, dir={self.direction}, heading={math.degrees(self.heading)})")
 
 
-def calculate_end_point(start_point: QgsPoint, cd: CurveData) -> tuple[QgsPoint, float]:
+def calculate_end_point(start_point: QgsPoint, cd: CurveParameters) -> tuple[QgsPoint, float]:
     """
     Calculate the end point of a segment based on the start point and CurveData.
 
@@ -133,7 +133,7 @@ def calculate_end_point(start_point: QgsPoint, cd: CurveData) -> tuple[QgsPoint,
 
     return QgsPoint(end_x, end_y), new_heading
     
-def calculate_curve(start_point: QgsPoint, cd: CurveData) -> tuple[QgsCurve, float]:
+def calculate_curve(start_point: QgsPoint, cd: CurveParameters) -> tuple[QgsCurve, float]:
     """
     Calculate the curve of a segment based on the start point and CurveData.
     Parameters:
@@ -157,7 +157,7 @@ def calculate_curve(start_point: QgsPoint, cd: CurveData) -> tuple[QgsCurve, flo
     return curve, new_heading
 
 class LineSegment():
-    def __init__(self, curve: QgsCurve, cd: CurveData):
+    def __init__(self, curve: QgsCurve, cd: CurveParameters):
         self.curve = curve
         self.cd = cd
 
@@ -205,7 +205,7 @@ class TimeScaleLine():
         # Calculate the initial heading. Is assumed to be a straight line
         self.heading = math.atan2(line.endPoint().y() - line.startPoint().y(), line.endPoint().x() - line.startPoint().x())
         # Initialize with the initial line segment
-        self.add_segment(line.startPoint(), CurveData(initial_speed, 0, int(line.length() / initial_speed), 0.0, TurnDirection.NONE, self.heading))
+        self.add_segment(line.startPoint(), CurveParameters(initial_speed, 0, int(line.length() / initial_speed), 0.0, TurnDirection.NONE, self.heading))
 
         # Create a vector layer to hold the line and ticks
         self.layer = QgsVectorLayer("LineString?crs=EPSG:4326", "TimeScaleLine", "memory")
@@ -220,7 +220,7 @@ class TimeScaleLine():
         # Add the layer to the project
         QgsProject.instance().addMapLayer(self.layer)
     
-    def add_segment(self, start_point: QgsPoint, cd: CurveData):
+    def add_segment(self, start_point: QgsPoint, cd: CurveParameters):
         """
         Add a new segment to the line, ensuring segments are ordered by time and handle overlaps.
 
@@ -242,12 +242,12 @@ class TimeScaleLine():
                     merged_segments.append(segment)
                 else:
                     if cd.start_time > segment.cd.start_time:
-                        new_cd = CurveData(segment.cd.speed, segment.cd.start_time, cd.start_time - segment.cd.start_time, segment.cd.banking_angle, segment.cd.direction, segment.cd.heading)
+                        new_cd = CurveParameters(segment.cd.speed, segment.cd.start_time, cd.start_time - segment.cd.start_time, segment.cd.banking_angle, segment.cd.direction, segment.cd.heading)
                         curve, new_heading = calculate_curve(segment.curve.startPoint(), new_cd)
                         merged_segments.append(LineSegment(curve, new_cd))
 
                     if cd.end_time() < segment.cd.end_time():
-                        new_cd = CurveData(segment.cd.speed, cd.end_time(), segment.cd.duration, segment.cd.banking_angle, segment.cd.direction, segment.cd.heading)
+                        new_cd = CurveParameters(segment.cd.speed, cd.end_time(), segment.cd.duration, segment.cd.banking_angle, segment.cd.direction, segment.cd.heading)
                         new_curve, new_heading = calculate_curve(curve.endPoint(), new_cd)
                         new_segment = LineSegment(new_curve, new_cd)
                         merged_segments.append(new_segment)
@@ -283,7 +283,7 @@ class TimeScaleLine():
         self.segments.pop(index)
 
         # Add the modified segment
-        self.add_segment(start_point, CurveData(self.current_speed, start_time, duration, banking_angle, dir, self.heading))
+        self.add_segment(start_point, CurveParameters(self.current_speed, start_time, duration, banking_angle, dir, self.heading))
 
         # Redraw the line and ticks
         self.provider.deleteFeatures([feature.id() for feature in self.layer.getFeatures()])
@@ -298,7 +298,7 @@ class TimeScaleLine():
 
             if  s0.cd.end_time() <= s1.cd.start_time:
                 print(f"{ s1.cd.start_time -  s0.cd.start_time = } {s1.cd.duration = } {s0.cd.duration = } {s0.cd.end_time() = } {s1.cd.end_time() = }")
-                s1.cd = CurveData(s1.cd.speed, s0.cd.end_time(), s1.cd.start_time - s0.cd.start_time, s1.cd.banking_angle, s1.cd.direction, s1.cd.heading)
+                s1.cd = CurveParameters(s1.cd.speed, s0.cd.end_time(), s1.cd.duration, s1.cd.banking_angle, s1.cd.direction, s1.cd.heading)
                 s1.curve, self.heading = calculate_curve(s0.curve.endPoint(), s1.cd)
 
     def time_to_length(self, t: int) -> float:
@@ -313,7 +313,7 @@ class TimeScaleLine():
         """
         length = 0
         for segment in self.segments:
-            if segment.cd.start_time <= t <= segment.cd.duration:
+            if segment.cd.start_time <= t <= segment.cd.end_time():
                 length += segment.interpolate(t).distance(segment.curve.startPoint())
                 break
             else:
@@ -430,10 +430,10 @@ class TimeScaleLine():
         banking_angle (float): The banking_angle of the curve.
         dir (TurnDirection): The direction of the curve.
         """
-        cd = CurveData(self.current_speed, start_time, duration, banking_angle, dir, self.heading)
+        cd = CurveParameters(self.current_speed, start_time, duration, banking_angle, dir, self.heading)
         self.__add_curve_with_curve_data(cd)
 
-    def __add_curve_with_curve_data(self, cd: CurveData):
+    def __add_curve_with_curve_data(self, cd: CurveParameters):
         """
         Add a curve to the main line based on the curve data.
 
@@ -487,7 +487,7 @@ class TimeScaleLine():
 
         context.mapCanvas().refresh()
 
-    def get_curve_data(self, point: QgsPoint) -> CurveData | None:
+    def get_curve_data(self, point: QgsPoint) -> CurveParameters | None:
         """
         Get the curve data for a point on the line.
 
@@ -499,7 +499,7 @@ class TimeScaleLine():
         Note: the first segment containing the point is returned.
         """
         for segment in self.segments:
-            for t in range(segment.cd.start_time, segment.cd.duration):
+            for t in range(segment.cd.start_time, segment.cd.end_time()):
                 interpolated_point = segment.interpolate(t)
                 if point.distance(interpolated_point) < 5:
                     return segment.cd

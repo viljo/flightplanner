@@ -5,7 +5,7 @@ from qgis.PyQt.QtGui import QColor
 from qgis.PyQt.QtWidgets import QDialog
 import os
 import curve_settings_dialog_ui
-from TimeScaleLine import CurveData, TurnDirection
+from TimeScaleLine import CurveParameters, TurnDirection
 import math
 # This loads .ui file so that PyQt
 # can populate your plugin with the elements
@@ -281,13 +281,13 @@ class CurveSettingsDialog(QDialog, curve_settings_dialog_ui.Ui_Dialog):
         # actually add a layer with the settings read in apply
         if not self.settings.valid:
             return
-        self.cd = CurveData(self.settings.velocity, self.settings.start_time, self.settings.duration, self.settings.banking_angle, self.settings.direction, self.settings.azimuth)
+        self.cd = CurveParameters(self.settings.velocity, self.settings.start_time, self.settings.duration, self.settings.banking_angle, self.settings.direction, self.settings.azimuth)
         super().accept()
 
     def on_cancel(self):
         super().reject()
 
-    def setCurveData(self, cd: CurveData, color: QColor=QColor("red")):
+    def setCurveData(self, cd: CurveParameters, color: QColor=QColor("red")):
         self.cd = cd
         self.bankingInput.setText(str(cd.banking_angle))
         self.velocityInput.setText(str(cd.speed))

@@ -2,7 +2,7 @@
 import pytest
 from qgis.core import QgsPoint, QgsLineString, QgsProject
 from qgis.PyQt.QtGui import QColor
-from TimeScaleLine import LineSegment, TimeScaleLine, CurveData, TurnDirection
+from TimeScaleLine import LineSegment, TimeScaleLine, CurveParameters, TurnDirection
 import math
 
 # Unit tests for LineSegment class
@@ -10,14 +10,14 @@ def test_line_segment_length_straight():
     start_point = QgsPoint(0, 0)
     end_point = QgsPoint(10, 0)
     curve = QgsLineString([start_point, end_point])
-    cd = CurveData(speed = 1, start_time = 0, duration = 10, banking_angle = 0, direction = TurnDirection.NONE, heading = 0)
+    cd = CurveParameters(speed = 1, start_time = 0, duration = 10, banking_angle = 0, direction = TurnDirection.NONE, heading = 0)
     segment = LineSegment(curve, cd)
     assert segment.length() == 10
 
 def test_line_segment_length_curve():
     start_point = QgsPoint(0, 0)
     end_point = QgsPoint(10, 0)
-    cd = CurveData(speed = 1, start_time = 0, duration = 10, banking_angle = 45, direction = TurnDirection.NONE, heading = 0)
+    cd = CurveParameters(speed = 1, start_time = 0, duration = 10, banking_angle = 45, direction = TurnDirection.NONE, heading = 0)
     curve = QgsLineString([start_point, end_point])
     segment = LineSegment(curve, cd)
     # Length of the curve (arc length)
@@ -27,15 +27,15 @@ def test_line_segment_duration():
     start_point = QgsPoint(0, 0)
     end_point = QgsPoint(10, 0)
     curve = QgsLineString([start_point, end_point])
-    cd = CurveData(speed = 1, start_time = 0, duration = 10, banking_angle = 0, direction = TurnDirection.NONE, heading = 0)
+    cd = CurveParameters(speed = 1, start_time = 0, duration = 10, banking_angle = 0, direction = TurnDirection.NONE, heading = 0)
     segment = LineSegment(curve, cd)
-    assert segment.duration() == 10
+    assert segment.cd.end_time() == 10
 
 def test_line_segment_interpolate():
     start_point = QgsPoint(0, 0)
     end_point = QgsPoint(10, 0)
     curve = QgsLineString([start_point, end_point])
-    cd = CurveData(speed = 1, start_time = 0, duration = 10, banking_angle = 0, direction = TurnDirection.NONE, heading = 0)
+    cd = CurveParameters(speed = 1, start_time = 0, duration = 10, banking_angle = 0, direction = TurnDirection.NONE, heading = 0)
     segment = LineSegment(curve, cd)
     assert segment.interpolate(5) == QgsPoint(5, 0)
 
@@ -49,7 +49,7 @@ def test_time_scale_line_initialization():
 def test_time_scale_line_add_segment():
     line = QgsLineString([QgsPoint(0, 0), QgsPoint(10, 0)])
     widget = TimeScaleLine(line, QColor("blue"), initial_speed=1.0)
-    cd = CurveData(speed = 15.0, start_time = 10, duration = 20, banking_angle = 0, direction = TurnDirection.NONE, heading = 0)
+    cd = CurveParameters(speed = 15.0, start_time = 10, duration = 20, banking_angle = 0, direction = TurnDirection.NONE, heading = 0)
     widget.add_segment(QgsPoint(10, 0), cd)
     assert len(widget.segments) == 2
     assert widget.segments[1].cd.start_time == 10
@@ -58,7 +58,7 @@ def test_time_scale_line_add_segment():
 def test_time_scale_line_modify_segment():
     line = QgsLineString([QgsPoint(0, 0), QgsPoint(10, 0)])
     widget = TimeScaleLine(line, QColor("blue"), initial_speed=1.0)
-    cd = CurveData(speed = 15.0, start_time = 10, duration = 20, banking_angle = 0, direction = TurnDirection.NONE, heading = 0)
+    cd = CurveParameters(speed = 15.0, start_time = 10, duration = 20, banking_angle = 0, direction = TurnDirection.NONE, heading = 0)
     widget.add_segment(QgsPoint(10, 0), cd)
     widget.modify_segment(1, 10, 25, 30.0, TurnDirection.LEFT)
     assert widget.segments[1].cd.start_time == 10
@@ -101,7 +101,7 @@ def test_time_scale_line_set_speed():
     line = QgsLineString([QgsPoint(0, 0), QgsPoint(10, 0)])
     widget = TimeScaleLine(line, QColor("blue"), initial_speed=1.0)
     widget.set_speed(2.0)
-    cd = CurveData(speed = 2.0, start_time = 10, duration = 20, banking_angle = 15.0, direction = TurnDirection.NONE, heading = 0)
+    cd = CurveParameters(speed = 2.0, start_time = 10, duration = 20, banking_angle = 15.0, direction = TurnDirection.NONE, heading = 0)
     widget.add_segment(QgsPoint(10, 0), cd)
     assert widget.segments[1].cd.speed == 2.0
 

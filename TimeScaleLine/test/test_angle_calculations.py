@@ -1,11 +1,11 @@
 import pytest
-from TimeScaleLine import calculate_end_point, calculate_curve, CurveData, TurnDirection
+from TimeScaleLine import calculate_end_point, calculate_curve, CurveParameters, TurnDirection
 from qgis.core import QgsPoint
 import math
 
 def test_calculate_end_point_45_degrees_left():
     start_point = QgsPoint(0, 0)
-    cd = CurveData(speed = 50, start_time = 0, duration  = 10, banking_angle = 45, direction = TurnDirection.LEFT, heading = math.pi / 2)
+    cd = CurveParameters(speed = 50, start_time = 0, duration  = 10, banking_angle = 45, direction = TurnDirection.LEFT, heading = math.pi / 2)
     end_point, new_heading = calculate_end_point(start_point, cd)
     assert pytest.approx(end_point.x(), abs = 0.05) == -157.670380
     assert pytest.approx(end_point.y(), abs = 0.05) == 235.588880
@@ -13,18 +13,18 @@ def test_calculate_end_point_45_degrees_left():
 
 def test_calculate_end_point_90_degrees_is_invalid():
     with pytest.raises(AssertionError):
-        _ = CurveData(speed = 50, start_time = 0, duration  = 10, banking_angle = 90, direction = TurnDirection.LEFT, heading = 0)
+        _ = CurveParameters(speed = 50, start_time = 0, duration  = 10, banking_angle = 90, direction = TurnDirection.LEFT, heading = 0)
 
 def test_calculate_end_point_50_degrees_right():
     start_point = QgsPoint(0, 0)
-    cd = CurveData(speed = 50, start_time = 0, duration  = 10, banking_angle = 60,  direction = TurnDirection.RIGHT, heading = 0)
+    cd = CurveParameters(speed = 50, start_time = 0, duration  = 10, banking_angle = 60,  direction = TurnDirection.RIGHT, heading = 0)
     end_point, new_heading = calculate_end_point(start_point, cd)
     assert pytest.approx(end_point.x(), abs = 0.05) == 37.3543557
     assert pytest.approx(end_point.y(), abs = 0.05) == -289.445428
 
 def test_straight_line_east():
     start_point = QgsPoint(0, 0)
-    cd = CurveData(speed = 1, start_time = 0, duration  = 10, banking_angle = 0, direction = TurnDirection.NONE, heading = 0)
+    cd = CurveParameters(speed = 1, start_time = 0, duration  = 10, banking_angle = 0, direction = TurnDirection.NONE, heading = 0)
     end_point, new_heading = calculate_end_point(start_point, cd)
     assert pytest.approx(end_point.x(), abs = 0.05) == 10
     assert pytest.approx(end_point.y(), abs = 0.05) == 0
@@ -32,7 +32,7 @@ def test_straight_line_east():
 
 def test_straight_line_north():
     start_point = QgsPoint(0, 0)
-    cd = CurveData(speed = 1, start_time = 0, duration  = 10, banking_angle = 0, direction = TurnDirection.NONE, heading =  1.571)
+    cd = CurveParameters(speed = 1, start_time = 0, duration  = 10, banking_angle = 0, direction = TurnDirection.NONE, heading =  1.571)
     end_point, new_heading = calculate_end_point(start_point, cd)
     assert pytest.approx(end_point.x(), abs = 0.05) == 0
     assert pytest.approx(end_point.y(), abs = 0.05) == 10
@@ -40,7 +40,7 @@ def test_straight_line_north():
 
 def test_straight_line_west():
     start_point = QgsPoint(0, 0)
-    cd = CurveData(speed = 1, start_time = 0, duration  = 10, banking_angle = 0, direction = TurnDirection.NONE, heading = 3.142)
+    cd = CurveParameters(speed = 1, start_time = 0, duration  = 10, banking_angle = 0, direction = TurnDirection.NONE, heading = 3.142)
     end_point, new_heading = calculate_end_point(start_point, cd)
     assert pytest.approx(end_point.x(), abs = 0.05) == -10
     assert pytest.approx(end_point.y(), abs = 0.05) == 0
@@ -48,7 +48,7 @@ def test_straight_line_west():
 
 def test_straight_line_south():
     start_point = QgsPoint(0, 0)
-    cd = CurveData(speed = 1, start_time = 0, duration  = 10, banking_angle = 0, direction = TurnDirection.NONE, heading =  3 * math.pi / 2)
+    cd = CurveParameters(speed = 1, start_time = 0, duration  = 10, banking_angle = 0, direction = TurnDirection.NONE, heading =  3 * math.pi / 2)
     end_point, new_heading = calculate_end_point(start_point, cd)
     assert pytest.approx(end_point.x(), abs = 0.05) == 0
     assert pytest.approx(end_point.y(), abs = 0.05) == -10
@@ -56,7 +56,7 @@ def test_straight_line_south():
 
 def test_straight_line_ne():
     start_point = QgsPoint(0, 0)
-    cd = CurveData(speed = 1, start_time = 0, duration  = 10, banking_angle = 0, direction = TurnDirection.NONE, heading = math.pi / 4)
+    cd = CurveParameters(speed = 1, start_time = 0, duration  = 10, banking_angle = 0, direction = TurnDirection.NONE, heading = math.pi / 4)
     end_point, new_heading = calculate_end_point(start_point, cd)
     assert pytest.approx(end_point.x(), abs = 0.05) == 7.071
     assert pytest.approx(end_point.y(), abs = 0.05) == 7.071
@@ -64,7 +64,7 @@ def test_straight_line_ne():
 
 def test_straight_line_nw():
     start_point = QgsPoint(0, 0)
-    cd = CurveData(speed = 1, start_time = 0, duration  = 10, banking_angle = 0, direction = TurnDirection.NONE, heading = 3 * math.pi / 4)
+    cd = CurveParameters(speed = 1, start_time = 0, duration  = 10, banking_angle = 0, direction = TurnDirection.NONE, heading = 3 * math.pi / 4)
     end_point, new_heading = calculate_end_point(start_point, cd)
     assert pytest.approx(end_point.x(), abs = 0.05) == -7.071
     assert pytest.approx(end_point.y(), abs = 0.05) == 7.071
@@ -72,7 +72,7 @@ def test_straight_line_nw():
 
 def test_straight_line_sw():
     start_point = QgsPoint(0, 0)
-    cd = CurveData(speed = 1, start_time = 0, duration  = 10, banking_angle = 0, direction = TurnDirection.NONE, heading = 5 * math.pi / 4)
+    cd = CurveParameters(speed = 1, start_time = 0, duration  = 10, banking_angle = 0, direction = TurnDirection.NONE, heading = 5 * math.pi / 4)
     end_point, new_heading = calculate_end_point(start_point, cd)
     assert pytest.approx(end_point.x(), abs = 0.05) == -7.071
     assert pytest.approx(end_point.y(), abs = 0.05) == -7.071
@@ -80,7 +80,7 @@ def test_straight_line_sw():
 
 def test_45degree_south_west():
     start_point = QgsPoint(0, 0)
-    cd = CurveData(speed = 50, start_time = 0, duration  = 10, banking_angle = 45, direction = TurnDirection.RIGHT, heading = 3 * math.pi / 2)
+    cd = CurveParameters(speed = 50, start_time = 0, duration  = 10, banking_angle = 45, direction = TurnDirection.RIGHT, heading = 3 * math.pi / 2)
     end_point, new_heading = calculate_end_point(start_point, cd)
     assert pytest.approx(end_point.x(), abs = 0.05) == -157.670380
     assert pytest.approx(end_point.y(), abs = 0.05) == -235.588880
@@ -88,7 +88,7 @@ def test_45degree_south_west():
 
 def test_calculate_curve_45_left():
     start_point = QgsPoint(0, 0)
-    cd = CurveData(speed = 50, start_time = 0, duration  = 10, banking_angle = 45, direction = TurnDirection.LEFT, heading = 0)
+    cd = CurveParameters(speed = 50, start_time = 0, duration  = 10, banking_angle = 45, direction = TurnDirection.LEFT, heading = 0)
     curve, new_heading = calculate_curve(start_point, cd)
     assert pytest.approx(curve.startPoint().x(), abs = 0.05) == 0
     assert pytest.approx(curve.startPoint().y(), abs = 0.05) == 0
@@ -98,7 +98,7 @@ def test_calculate_curve_45_left():
 
 def test_calculate_curve_50_right():
     start_point = QgsPoint(0, 0)
-    cd = CurveData(speed = 50, start_time = 0, duration  = 10, banking_angle = 60, direction = TurnDirection.RIGHT, heading = 0)
+    cd = CurveParameters(speed = 50, start_time = 0, duration  = 10, banking_angle = 60, direction = TurnDirection.RIGHT, heading = 0)
     curve, new_heading = calculate_curve(start_point, cd)
     assert pytest.approx(curve.startPoint().x(), abs = 0.05) == 0
     assert pytest.approx(curve.startPoint().y(), abs = 0.05) == 0
