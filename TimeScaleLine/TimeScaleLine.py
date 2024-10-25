@@ -46,23 +46,21 @@ class TurnDirection(IntEnum):
 
 class CurveData():
     """Data class to store curve data."""
-    def __init__(self, speed: float, start_time: int, end_time:int, banking_angle: float, dir: TurnDirection, heading: float):
-        assert 0 < speed < 150.0, f"Speed ({speed})must be in [0..5.0]"
+    def __init__(self, speed: float, start_time: int, duration:int, banking_angle: float, direction: TurnDirection, heading: float):
+        assert 0 <= speed < 150.0, f"Speed ({speed})must be in [0..150.0]"
         assert start_time >= 0, "Start time must be grater than, or equal to, zero"
-        assert end_time > start_time, "End time must be after start time"
+        assert duration > 0, "Duration must be greater than zero"
         assert 0 <= banking_angle <= 60, f"banking_angle ({banking_angle}) must be in [0..60]"
-        assert -math.pi < heading <= 2 * math.pi, f"Heading ({heading}) must be in radians"
+        assert 0 <= heading < 2 * math.pi, f"Heading ({heading}) must be in radians"
         self.speed = speed
         self.start_time = start_time
-        self.end_time = end_time
+        self.duration = duration
         self.banking_angle = math.radians(banking_angle)
         self.heading = heading
-        self.direction = dir
+        self.direction = direction
 
-    def duration(self):
-        """Calculate the duration of the segment."""
-        assert self.end_time > self.start_time, "End time must be greater than start time."
-        return self.end_time - self.start_time
+    def end_time(self) -> int:
+        return self.start_time + self.duration
     
     def radius(self):
         """Calculate the radius of curvature of the curve."""
@@ -73,15 +71,32 @@ class CurveData():
     def length(self):
         """Calculate the length of the curve."""
         if self.direction == TurnDirection.NONE:
-            return self.duration() * self.speed
+            return self.duration * self.speed
         else:
-            return self.duration() * self.speed / self.radius()
+            return self.duration * self.speed / self.radius()
         
     def delta_phi(self):
         """Calculate the change in heading after the curve."""
         assert self.direction != TurnDirection.NONE, "Direction must be left or right."
         g = 9.81
-        return g * math.tan(self.banking_angle) * self.duration() / self.speed
+        return g * math.tan(self.banking_angle) * self.duration / self.speed
+
+    def __eq__(self, other):
+        """Check if two CurveData objects are equal."""
+        if not isinstance(other, CurveData):
+            return False
+        
+        return (self.speed == other.speed and
+                self.start_time == other.start_time and
+                self.duration == other.duration and
+                self.banking_angle == other.banking_angle and
+                self.direction == other.direction and
+                self.heading == other.heading)
+
+    def __repr__(self):
+        return (f"CurveData(speed={self.speed}, start_time={self.start_time}, duration={self.duration}, "
+                f"banking_angle={math.degrees(self.banking_angle)}, dir={self.direction}, heading={math.degrees(self.heading)})")
+
 
 def calculate_end_point(start_point: QgsPoint, cd: CurveData) -> tuple[QgsPoint, float]:
     """
@@ -169,7 +184,7 @@ class LineSegment():
         new_end_point (QgsPoint): The new end point of the segment.
         """
         self.end_point = new_end_point
-        self.cd.end_time = int(self.cd.start_time + self.length() / self.cd.speed)
+        self.cd.duration = int(self.length() / self.cd.speed)
 
     def __repr__(self) -> str:
         return (f"LineSegment(start_time={self.cd.start_time}, end_time={self.cd.end_time},\n"
@@ -282,15 +297,15 @@ class TimeScaleLine():
         # Update subsequent segments if needed
         self._update_subsequent_segments()
 
-    def modify_segment(self, index: int, start_time: int, end_time: int, banking_angle: float, dir: TurnDirection):
+    def modify_segment(self, index: int, start_time: int, duration: int, banking_angle: float, dir: TurnDirection):
         """
         Modify an existing segment and adjust subsequent segments.
 
         Parameters:
         index (int): The index of the segment to modify.
         start_time (int): The new start time of the segment.
-        end_time (int): The new end time of the segment.
-        banking_angle (float): The new banking_angle of the curve. If 0, the segment is a straight line.
+        duration (int): The new end time of the segment.
+        banking_angle (float): The new banking_angle of the curve.
         dir (TurnDirection): The new direction of the curve.
         """
         if index < 0 or index >= len(self.segments):
@@ -303,7 +318,7 @@ class TimeScaleLine():
         self.segments.pop(index)
 
         # Add the modified segment
-        self.add_segment(start_point, CurveData(self.current_speed, start_time, end_time, banking_angle, dir, self.heading))
+        self.add_segment(start_point, CurveData(self.current_speed, start_time, duration, banking_angle, dir, self.heading))
 
         # Redraw the line and ticks
         self.provider.deleteFeatures([feature.id() for feature in self.layer.getFeatures()])
@@ -334,7 +349,7 @@ class TimeScaleLine():
         """
         length = 0
         for segment in self.segments:
-            if segment.cd.start_time <= t <= segment.cd.end_time:
+            if segment.cd.start_time <= t <= segment.cd.duration:
                 length += segment.interpolate(t).distance(segment.curve.startPoint())
                 break
             else:
@@ -354,7 +369,7 @@ class TimeScaleLine():
         """
 
         for segment in self.segments:
-            if segment.cd.start_time <= t <= segment.cd.end_time:
+            if segment.cd.start_time <= t <= segment.cd.end_time():
                 return segment.interpolate(t)
         return None
 
@@ -410,7 +425,7 @@ class TimeScaleLine():
     def add_ticks(self):
         """Add tick features to the vector layer."""
         current_time = 0
-        while current_time <= self.segments[-1].cd.end_time:
+        while current_time <= self.segments[-1].cd.duration:
             tick_interval = self.get_tick_interval(current_time)
             point = self.get_point_at_time(current_time)
             if point is None:
@@ -441,13 +456,13 @@ class TimeScaleLine():
 
             current_time += tick_interval
 
-    def add_curve(self, start_time: int, end_time: int, banking_angle: float, dir: TurnDirection):
+    def add_curve(self, start_time: int, duration: int, banking_angle: float, dir: TurnDirection):
         """
         Add a curve to the main line based on the start time, end time banking angle and a direction.
 
         Parameters:
         start_time (int): The start time of the curve.
-        end_time (int): The end time of the curve.
+        duration (int): The end time of the curve.
         banking_angle (float): The banking_angle of the curve.
         dir (TurnDirection): The direction of the curve.
         """
