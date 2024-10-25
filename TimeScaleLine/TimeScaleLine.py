@@ -163,6 +163,7 @@ class LineSegment():
 
     def length(self) -> float:
         """Calculate the length of the segment."""
+        assert self.cd.length() == self.curve.length(), "Curve length and CurveData length must match."
         return self.curve.length()
 
 
@@ -182,8 +183,7 @@ class LineSegment():
         self.cd.duration = int(self.length() / self.cd.speed)
 
     def __repr__(self) -> str:
-        return (f"LineSegment(start_time={self.cd.start_time}, end_time={self.cd.end_time},\n"
-                f"curve={self.curve},\nspeed={self.cd.speed}, banking_angle={self.cd.banking_angle})")
+        return f"LineSegment(cd={self.cd}.\ncurve=[{self.curve.startPoint()}, {self.curve.endPoint()}])"
 
 class TimeScaleLine():
     def __init__(self, line: QgsCurve, color: QColor = QColor("blue"), initial_speed: float = 1.0):
@@ -473,7 +473,6 @@ class TimeScaleLine():
         if start_point is None:
             raise ValueError(f"Could not find a point in the line for time {cd.start_time}")
 
-        cd = CurveData(self.current_speed, start_time, end_time, banking_angle, dir, self.heading)
         self.add_segment(start_point, cd)
 
         self.provider.deleteFeatures([feature.id() for feature in self.layer.getFeatures()])
