@@ -1,5 +1,5 @@
 import pytest
-from TimeScaleLine import calculate_end_point, calculate_curve, CurveParameters, TurnDirection
+from FlightPath import calculate_end_point, calculate_curve, CurveParameters, TurnDirection
 from qgis.core import QgsPoint
 import math
 

@@ -1,6 +1,6 @@
 {
     "python.testing.pytestArgs": [
-        "TimeScaleLine",
+        "FlightPath",
         "OpenInventor"
     ],
     "python.testing.unittestEnabled": false,

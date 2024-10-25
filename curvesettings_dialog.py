@@ -5,7 +5,7 @@ from qgis.PyQt.QtGui import QColor
 from qgis.PyQt.QtWidgets import QDialog
 import os
 import curve_settings_dialog_ui
-from TimeScaleLine import CurveParameters, TurnDirection
+from FlightPath import CurveParameters, TurnDirection
 import math
 # This loads .ui file so that PyQt
 # can populate your plugin with the elements

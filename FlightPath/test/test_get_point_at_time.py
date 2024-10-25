@@ -1,5 +1,5 @@
 import pytest
-from TimeScaleLine import LineSegment, FlightPath, CurveParameters, TurnDirection
+from FlightPath import FlightPath, CurveParameters, TurnDirection
 from qgis.core import QgsPoint, QgsLineString
 import math
 

@@ -8,7 +8,7 @@ import math
 import datetime
 from enum import StrEnum
 from curvesettings_dialog import CurveSettingsDialog
-from TimeScaleLine import FlightPath, calculate_curve
+from FlightPath import FlightPath, calculate_curve
 
 class CurveDrawingTool(QgsMapTool):
     """Used to create flight paths."""
