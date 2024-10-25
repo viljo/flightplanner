@@ -238,50 +238,22 @@ class TimeScaleLine():
             merged_segments.append(new_segment)
         else:
             for segment in self.segments:
-                if cd.start_time >= segment.cd.end_time or cd.end_time <= segment.cd.start_time:
-                    # No overlap
-                    merged_segments.append(new_segment)
+                if cd.start_time >= segment.cd.end_time():
                     merged_segments.append(segment)
-               
-                elif cd.start_time > segment.cd.start_time and cd.end_time < segment.cd.end_time:
-                    # The beginning of the current segment
-                    new_cd = CurveData(segment.cd.speed, segment.cd.start_time, cd.start_time, segment.cd.banking_angle, segment.cd.direction, segment.cd.heading)
-                    new_curve, new_heading = calculate_curve(segment.curve.startPoint(), new_cd)
-                    merged_segments.append(LineSegment(new_curve, new_cd))
-
-                    # the new segment
-                    new_cd = CurveData(cd.speed, cd.start_time, cd.end_time, cd.banking_angle, cd.direction, new_heading)
-                    merged_segments.append(LineSegment(curve, new_cd))
-
-                    # the rest of the current segment
-                    new_cd = CurveData(segment.cd.speed, cd.end_time, segment.cd.end_time, segment.cd.banking_angle, segment.cd.direction, new_heading)
-                    new_curve, new_heading = calculate_curve(new_curve.endPoint(), new_cd)
-                    merged_segments.append(LineSegment(new_curve, new_cd))
-
-                elif cd.start_time > segment.cd.start_time:
-                    # Overwrite the beginning of the current segment
-                    new_cd = CurveData(segment.cd.speed, segment.cd.start_time, cd.start_time, segment.cd.banking_angle, segment.cd.direction, segment.cd.heading)
-                    new_curve, new_heading = calculate_curve(segment.curve.startPoint(), new_cd)
-                    merged_segments.append(LineSegment(new_curve, new_cd))
-                    
-                    # the new segment
-                    new_cd = CurveData(cd.speed, cd.start_time, cd.end_time, cd.banking_angle, cd.direction, new_heading)
-                    new_curve, new_heading = calculate_curve(new_curve.startPoint(), new_cd)
-                    merged_segments.append(LineSegment(new_curve, new_cd))
-
-                elif cd.start_time < segment.cd.end_time and segment.curve.startPoint() != new_segment.curve.startPoint():
-                    # Overwrite end of the current segment
-                    new_cd = CurveData(segment.cd.speed, segment.cd.start_time, cd.start_time, segment.cd.banking_angle, segment.cd.direction, segment.cd.heading)
-                    new_curve, new_heading = calculate_curve(segment.curve.startPoint(), new_cd)
-                    merged_segments.append(LineSegment(new_curve, new_cd))
-
-                    # the new segment
-                    new_cd = CurveData(cd.speed, cd.start_time, cd.end_time, cd.banking_angle, cd.direction, new_heading)
-                    new_curve, new_heading = calculate_curve(new_curve.endPoint(), new_cd)
-                    merged_segments.append(LineSegment(new_curve, new_cd))
                 else:
-                    merged_segments.append(new_segment)
+                    if cd.start_time > segment.cd.start_time:
+                        new_cd = CurveData(segment.cd.speed, segment.cd.start_time, cd.start_time - segment.cd.start_time, segment.cd.banking_angle, segment.cd.direction, segment.cd.heading)
+                        curve, new_heading = calculate_curve(segment.curve.startPoint(), new_cd)
+                        merged_segments.append(LineSegment(curve, new_cd))
+
+                    if cd.end_time() < segment.cd.end_time():
+                        new_cd = CurveData(segment.cd.speed, cd.end_time(), segment.cd.duration, segment.cd.banking_angle, segment.cd.direction, segment.cd.heading)
+                        new_curve, new_heading = calculate_curve(curve.endPoint(), new_cd)
+                        new_segment = LineSegment(new_curve, new_cd)
+                        merged_segments.append(new_segment)
+                        new_segment = segment
                 self.heading = new_heading
+            merged_segments.append(new_segment)
 
         # Insert the new segment and sort by start_time
         self.segments = merged_segments
@@ -324,10 +296,9 @@ class TimeScaleLine():
             s0 = self.segments[i]
             s1 = self.segments[i + 1]
 
-            if s0.curve.endPoint() != s1.curve.startPoint() or s0.cd.end_time != s1.cd.start_time:
-                print(f"Adjusting segment {i + 1} to match segment {i} {s0.curve.endPoint()} != {s1.curve.startPoint()} or {s0.cd.end_time} != {s1.cd.start_time}")
-                s1duration = int(s1.duration())
-                s1.cd = CurveData(s1.cd.speed, s0.cd.end_time, s0.cd.end_time + s1duration, s1.cd.banking_angle, s1.cd.direction, s1.cd.heading)
+            if  s0.cd.end_time() <= s1.cd.start_time:
+                print(f"{ s1.cd.start_time -  s0.cd.start_time = } {s1.cd.duration = } {s0.cd.duration = } {s0.cd.end_time() = } {s1.cd.end_time() = }")
+                s1.cd = CurveData(s1.cd.speed, s0.cd.end_time(), s1.cd.start_time - s0.cd.start_time, s1.cd.banking_angle, s1.cd.direction, s1.cd.heading)
                 s1.curve, self.heading = calculate_curve(s0.curve.endPoint(), s1.cd)
 
     def time_to_length(self, t: int) -> float:
