@@ -114,8 +114,8 @@ def calculate_end_point(start_point: QgsPoint, cd: CurveData) -> tuple[QgsPoint,
     new_heading = cd.heading
     if cd.direction == TurnDirection.NONE:
         # Straight line
-        end_x = start_point.x() + cd.length() * math.cos(cd.heading)
-        end_y = start_point.y() + cd.length() * math.sin(cd.heading)
+        end_x = start_point.x() + cd.length() * math.cos(new_heading)
+        end_y = start_point.y() + cd.length() * math.sin(new_heading)
     else:
         radius = cd.radius()  # radius of curvature
         delta_phi = cd.delta_phi()
@@ -131,7 +131,6 @@ def calculate_end_point(start_point: QgsPoint, cd: CurveData) -> tuple[QgsPoint,
 
     new_heading = (new_heading + 2 * math.pi) % (2 * math.pi)  # Normalize to [0, 2*pi)
 
-    print(f"{end_x = } {end_y = } {math.degrees(new_heading) = } {new_heading = }")
     return QgsPoint(end_x, end_y), new_heading
     
 def calculate_curve(start_point: QgsPoint, cd: CurveData) -> tuple[QgsCurve, float]:
@@ -166,15 +165,11 @@ class LineSegment():
         """Calculate the length of the segment."""
         return self.curve.length()
 
-    def duration(self) -> float:
-        """Calculate the duration of the segment."""
-        return self.cd.duration()
 
-    def interpolate(self, t: int) -> QgsPoint:
+    def interpolate(self, t: int) -> QgsPoint | None:
         """Interpolate a point along the segment based on time."""
         distance = (t - self.cd.start_time)
-        p = self.curve.interpolatePoint(distance)
-        return p
+        return self.curve.interpolatePoint(distance)
 
     def update_end_point(self, new_end_point: QgsPoint):
         """
@@ -234,8 +229,6 @@ class TimeScaleLine():
         cd (CurveData): The curve data for the segment.
         """
         # Calculate the end point and curve of the segment
-        cd.speed = self.current_speed
-        cd.heading = self.heading
         curve, new_heading = calculate_curve(start_point, cd)
         new_segment = LineSegment(curve, cd)
 
@@ -449,7 +442,7 @@ class TimeScaleLine():
             annotation = QgsTextAnnotation()
             text_document = QTextDocument(f'{int(current_time)}s')
             annotation.setDocument(text_document)
-            annotation.setMapPosition(QgsPointXY(point.x(), point.y()))
+            annotation.setMapPosition(QgsPointXY(point))
             annotation.setFrameSizeMm(QSizeF(10, 10))
             annotation.setFrameOffsetFromReferencePointMm(QPointF(0, 10))
             QgsProject.instance().annotationManager().addAnnotation(annotation)
@@ -466,17 +459,26 @@ class TimeScaleLine():
         banking_angle (float): The banking_angle of the curve.
         dir (TurnDirection): The direction of the curve.
         """
+        cd = CurveData(self.current_speed, start_time, duration, banking_angle, dir, self.heading)
+        self.__add_curve_with_curve_data(cd)
 
-        start_point = self.get_point_at_time(start_time)
+    def __add_curve_with_curve_data(self, cd: CurveData):
+        """
+        Add a curve to the main line based on the curve data.
+
+        Parameters:
+        cd (CurveData): The curve data for the curve.
+        """
+        start_point = self.get_point_at_time(cd.start_time)
         if start_point is None:
-            raise ValueError(f"Could not find a point in the line for time {start_time}")
+            raise ValueError(f"Could not find a point in the line for time {cd.start_time}")
 
         cd = CurveData(self.current_speed, start_time, end_time, banking_angle, dir, self.heading)
         self.add_segment(start_point, cd)
 
         self.provider.deleteFeatures([feature.id() for feature in self.layer.getFeatures()])
         self.update_main_line()
-        # self.add_ticks()
+        self.add_ticks()
 
     def set_speed(self, speed: float):
         """
