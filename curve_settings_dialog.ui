@@ -7,7 +7,7 @@
     <x>0</x>
     <y>0</y>
     <width>400</width>
-    <height>300</height>
+    <height>329</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -18,8 +18,8 @@
     <rect>
      <x>20</x>
      <y>20</y>
-     <width>340</width>
-     <height>213</height>
+     <width>361</width>
+     <height>245</height>
     </rect>
    </property>
    <layout class="QFormLayout" name="formLayout">
@@ -34,9 +34,9 @@
      <widget class="QLineEdit" name="layerNameInput"/>
     </item>
     <item row="1" column="0">
-     <widget class="QLabel" name="positionLabel">
+     <widget class="QLabel" name="timeLabel">
       <property name="text">
-       <string>Position</string>
+       <string>Time</string>
       </property>
      </widget>
     </item>
@@ -45,24 +45,24 @@
       <item>
        <layout class="QFormLayout" name="formLayout_2">
         <item row="0" column="1">
-         <widget class="QLineEdit" name="xInput"/>
+         <widget class="QLineEdit" name="startInput"/>
         </item>
         <item row="0" column="0">
-         <widget class="QLabel" name="xLabel">
+         <widget class="QLabel" name="fromLabel">
           <property name="text">
-           <string>X</string>
+           <string>Start</string>
           </property>
          </widget>
         </item>
         <item row="1" column="0">
-         <widget class="QLabel" name="yLabel">
+         <widget class="QLabel" name="toLabel">
           <property name="text">
-           <string>Y</string>
+           <string>End</string>
           </property>
          </widget>
         </item>
         <item row="1" column="1">
-         <widget class="QLineEdit" name="yInput"/>
+         <widget class="QLineEdit" name="endInput"/>
         </item>
        </layout>
       </item>
@@ -82,16 +82,57 @@
      </layout>
     </item>
     <item row="2" column="0">
-     <widget class="QLabel" name="azimuthLabel">
+     <widget class="QLabel" name="directionLabel">
       <property name="text">
-       <string>Azimuth</string>
+       <string>Direction</string>
       </property>
      </widget>
     </item>
     <item row="2" column="1">
+     <layout class="QHBoxLayout" name="horizontalLayout_5">
+      <item>
+       <widget class="QRadioButton" name="leftTurn">
+        <property name="text">
+         <string>Left</string>
+        </property>
+        <attribute name="buttonGroup">
+         <string notr="true">buttonGroup</string>
+        </attribute>
+       </widget>
+      </item>
+      <item>
+       <widget class="QRadioButton" name="noTurn">
+        <property name="text">
+         <string>No change</string>
+        </property>
+        <attribute name="buttonGroup">
+         <string notr="true">buttonGroup</string>
+        </attribute>
+       </widget>
+      </item>
+      <item>
+       <widget class="QRadioButton" name="rightTurn">
+        <property name="text">
+         <string>Right</string>
+        </property>
+        <attribute name="buttonGroup">
+         <string notr="true">buttonGroup</string>
+        </attribute>
+       </widget>
+      </item>
+     </layout>
+    </item>
+    <item row="4" column="0">
+     <widget class="QLabel" name="bankingLabel">
+      <property name="text">
+       <string>Banking angle</string>
+      </property>
+     </widget>
+    </item>
+    <item row="4" column="1">
      <layout class="QHBoxLayout" name="horizontalLayout">
       <item>
-       <widget class="QLineEdit" name="azimuthInput"/>
+       <widget class="QLineEdit" name="bankingInput"/>
       </item>
       <item>
        <spacer name="horizontalSpacer_3">
@@ -109,20 +150,13 @@
      </layout>
     </item>
     <item row="5" column="0">
-     <widget class="QLabel" name="colorToolLabel">
+     <widget class="QLabel" name="velocityLabel">
       <property name="text">
-       <string>Color</string>
+       <string>Velocity</string>
       </property>
      </widget>
     </item>
     <item row="5" column="1">
-     <widget class="QgsColorButton" name="colorInpurt">
-      <property name="text">
-       <string>...</string>
-      </property>
-     </widget>
-    </item>
-    <item row="4" column="1">
      <layout class="QHBoxLayout" name="horizontalLayout_4">
       <item>
        <widget class="QLineEdit" name="velocityInput"/>
@@ -142,12 +176,46 @@
       </item>
      </layout>
     </item>
-    <item row="4" column="0">
-     <widget class="QLabel" name="velocityLabel">
+    <item row="6" column="0">
+     <widget class="QLabel" name="colorToolLabel">
       <property name="text">
-       <string>Velocity</string>
+       <string>Color</string>
       </property>
      </widget>
+    </item>
+    <item row="6" column="1">
+     <widget class="QgsColorButton" name="colorInput">
+      <property name="text">
+       <string>...</string>
+      </property>
+     </widget>
+    </item>
+    <item row="3" column="0">
+     <widget class="QLabel" name="azimuthLabel">
+      <property name="text">
+       <string>Azimuth</string>
+      </property>
+     </widget>
+    </item>
+    <item row="3" column="1">
+     <layout class="QHBoxLayout" name="horizontalLayout_6">
+      <item>
+       <widget class="QLineEdit" name="azimuthInput"/>
+      </item>
+      <item>
+       <spacer name="horizontalSpacer_5">
+        <property name="orientation">
+         <enum>Qt::Orientation::Horizontal</enum>
+        </property>
+        <property name="sizeHint" stdset="0">
+         <size>
+          <width>40</width>
+          <height>20</height>
+         </size>
+        </property>
+       </spacer>
+      </item>
+     </layout>
     </item>
    </layout>
   </widget>
@@ -155,7 +223,7 @@
    <property name="geometry">
     <rect>
      <x>20</x>
-     <y>239</y>
+     <y>270</y>
      <width>361</width>
      <height>41</height>
     </rect>
@@ -207,4 +275,7 @@
  </customwidgets>
  <resources/>
  <connections/>
+ <buttongroups>
+  <buttongroup name="buttonGroup"/>
+ </buttongroups>
 </ui>

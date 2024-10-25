@@ -19,7 +19,7 @@
         "README.txt",
         "__init__.py",
         "catmullrom.py",
-        "curve_setttings_dialog.ui",
+        "curve_settings_dialog.ui",
         "curvedrawingtool.py",
         "curvesettings_dialog.py",
         "help/Makefile",
