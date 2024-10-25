@@ -517,6 +517,24 @@ class TimeScaleLine():
 
         context.mapCanvas().refresh()
 
+    def get_curve_data(self, point: QgsPoint) -> CurveData | None:
+        """
+        Get the curve data for a point on the line.
+
+        Parameters:
+        point (QgsPoint): The point on the line.
+
+        Returns:
+        CurveData: The curve data for the segment at the point.
+        Note: the first segment containing the point is returned.
+        """
+        for segment in self.segments:
+            for t in range(segment.cd.start_time, segment.cd.duration):
+                interpolated_point = segment.interpolate(t)
+                if point.distance(interpolated_point) < 5:
+                    return segment.cd
+        return None
+    
     def __repr__(self) -> str:
         return (f"TimeScaleLine(color={self.color.name()}, initial_speed={self.initial_speed},\n"
                 f"segments={self.segments})")
