@@ -8,19 +8,19 @@ from .curve_calculations import calculate_curve
 from .CurveParameters import CurveParameters, CurveDirection
 
 class LineSegment():
-    def __init__(self, curve: QgsCurve, cd: CurveParameters):
+    def __init__(self, curve: QgsCurve, curve_params: CurveParameters):
         self.curve = curve
-        self.cd = cd
+        self.curve_params = curve_params
 
     def length(self) -> float:
         """Calculate the length of the segment."""
-        assert self.cd.length() == self.curve.length(), "Curve length and CurveData length must match."
+        assert self.curve_params.length() == self.curve.length(), "Curve length and CurveData length must match."
         return self.curve.length()
 
 
     def interpolate(self, t: int) -> QgsPoint | None:
         """Interpolate a point along the segment based on time."""
-        distance = (t - self.cd.start_time)
+        distance = (t - self.curve_params.start_time)
         return self.curve.interpolatePoint(distance)
 
     def update_end_point(self, new_end_point: QgsPoint):
@@ -31,10 +31,10 @@ class LineSegment():
         new_end_point (QgsPoint): The new end point of the segment.
         """
         self.end_point = new_end_point
-        self.cd.duration = int(self.length() / self.cd.speed)
+        self.curve_params.duration = int(self.length() / self.curve_params.speed)
 
     def __repr__(self) -> str:
-        return f"LineSegment(cd={self.cd}.\ncurve=[{self.curve.startPoint()}, {self.curve.endPoint()}])"
+        return f"LineSegment(cd={self.curve_params}.\ncurve=[{self.curve.startPoint()}, {self.curve.endPoint()}])"
 
 class FlightPath():
     def __init__(self, line: QgsCurve, color: QColor = QColor("blue"), initial_speed: float = 1.0):
@@ -58,12 +58,8 @@ class FlightPath():
         # Initialize with the initial line segment
         self.add_segment(line.startPoint(), CurveParameters(initial_speed, 0, int(line.length() / initial_speed), 0.0, CurveDirection.NONE, self.heading))
 
-        crs = QgsProject.instance().crs()
-        assert crs is not None, "CRS is None."
-        assert crs.isValid(), "CRS is not valid."
-
         # Create a vector layer to hold the line and ticks
-        self.layer = QgsVectorLayer(f"LineString?crs={crs.authid()}", "FlightPath", "memory")
+        self.layer = QgsVectorLayer(f"LineString", "FlightPath", "memory")
         self.provider = self.layer.dataProvider()
 
         # Add the main line feature
@@ -93,18 +89,18 @@ class FlightPath():
             merged_segments.append(new_segment)
         else:
             for segment in self.segments:
-                if cd.start_time >= segment.cd.end_time():
+                if cd.start_time >= segment.curve_params.end_time():
                     merged_segments.append(segment)
                 else:
-                    if cd.start_time > segment.cd.start_time:
-                        new_cd = CurveParameters(segment.cd.speed, segment.cd.start_time, cd.start_time - segment.cd.start_time, segment.cd.banking_angle, segment.cd.direction, segment.cd.heading)
-                        curve, new_heading = calculate_curve(segment.curve.startPoint(), new_cd)
-                        merged_segments.append(LineSegment(curve, new_cd))
+                    if cd.start_time > segment.curve_params.start_time:
+                        new_cp = CurveParameters(segment.curve_params.speed, segment.curve_params.start_time, cd.start_time - segment.curve_params.start_time, segment.curve_params.banking_angle, segment.curve_params.direction, segment.curve_params.heading)
+                        curve, new_heading = calculate_curve(segment.curve.startPoint(), new_cp)
+                        merged_segments.append(LineSegment(curve, new_cp))
 
-                    if cd.end_time() < segment.cd.end_time():
-                        new_cd = CurveParameters(segment.cd.speed, cd.end_time(), segment.cd.duration, segment.cd.banking_angle, segment.cd.direction, segment.cd.heading)
-                        new_curve, new_heading = calculate_curve(curve.endPoint(), new_cd)
-                        new_segment = LineSegment(new_curve, new_cd)
+                    if cd.end_time() < segment.curve_params.end_time():
+                        new_cp = CurveParameters(segment.curve_params.speed, cd.end_time(), cd.start_time - cd.end_time(), segment.curve_params.banking_angle, segment.curve_params.direction, segment.curve_params.heading)
+                        new_curve, new_heading = calculate_curve(curve.endPoint(), new_cp)
+                        new_segment = LineSegment(new_curve, new_cp)
                         merged_segments.append(new_segment)
                         new_segment = segment
                 self.heading = new_heading
@@ -112,7 +108,7 @@ class FlightPath():
 
         # Insert the new segment and sort by start_time
         self.segments = merged_segments
-        self.segments.sort(key=lambda seg: seg.cd.start_time)
+        self.segments.sort(key=lambda seg: seg.curve_params.start_time)
 
         # Update subsequent segments if needed
         self._update_subsequent_segments()
@@ -151,10 +147,10 @@ class FlightPath():
             s0 = self.segments[i]
             s1 = self.segments[i + 1]
 
-            if  s0.cd.end_time() <= s1.cd.start_time:
-                print(f"{ s1.cd.start_time -  s0.cd.start_time = } {s1.cd.duration = } {s0.cd.duration = } {s0.cd.end_time() = } {s1.cd.end_time() = }")
-                s1.cd = CurveParameters(s1.cd.speed, s0.cd.end_time(), s1.cd.duration, s1.cd.banking_angle, s1.cd.direction, s1.cd.heading)
-                s1.curve, self.heading = calculate_curve(s0.curve.endPoint(), s1.cd)
+            if  s0.curve_params.end_time() <= s1.curve_params.start_time:
+                print(f"{ s1.curve_params.start_time -  s0.curve_params.start_time = } {s1.curve_params.duration = } {s0.curve_params.duration = } {s0.curve_params.end_time() = } {s1.curve_params.end_time() = }")
+                s1.curve_params = CurveParameters(s1.curve_params.speed, s0.curve_params.end_time(), s1.curve_params.duration, s1.curve_params.banking_angle, s1.curve_params.direction, s1.curve_params.heading)
+                s1.curve, self.heading = calculate_curve(s0.curve.endPoint(), s1.curve_params)
 
     def time_to_length(self, t: int) -> float:
         """
@@ -168,7 +164,7 @@ class FlightPath():
         """
         length = 0
         for segment in self.segments:
-            if segment.cd.start_time <= t <= segment.cd.end_time():
+            if segment.curve_params.start_time <= t <= segment.curve_params.end_time():
                 length += segment.interpolate(t).distance(segment.curve.startPoint())
                 break
             else:
@@ -188,7 +184,7 @@ class FlightPath():
         """
 
         for segment in self.segments:
-            if segment.cd.start_time <= t <= segment.cd.end_time():
+            if segment.curve_params.start_time <= t <= segment.curve_params.end_time():
                 return segment.interpolate(t)
         return None
 
@@ -244,7 +240,7 @@ class FlightPath():
     def add_ticks(self):
         """Add tick features to the vector layer."""
         current_time = 0
-        while current_time <= self.segments[-1].cd.duration:
+        while current_time <= self.segments[-1].curve_params.duration:
             tick_interval = self.get_tick_interval(current_time)
             point = self.get_point_at_time(current_time)
             if point is None:
@@ -354,10 +350,10 @@ class FlightPath():
         Note: the first segment containing the point is returned.
         """
         for segment in self.segments:
-            for t in range(segment.cd.start_time, segment.cd.end_time()):
+            for t in range(segment.curve_params.start_time, segment.curve_params.end_time()):
                 interpolated_point = segment.interpolate(t)
                 if point.distance(interpolated_point) < 5:
-                    return segment.cd
+                    return segment.curve_params
         return None
     
     def __repr__(self) -> str:
