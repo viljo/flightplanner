@@ -2,7 +2,8 @@
 import pytest
 from qgis.core import QgsPoint, QgsLineString, QgsProject
 from qgis.PyQt.QtGui import QColor
-from TimeScaleLine import LineSegment, TimeScaleLine, CurveParameters, TurnDirection
+from TimeScaleLine import LineSegment, TimeScaleLine
+from TimeScaleLine.CurveParameters import CurveParameters, TurnDirection
 import math
 
 # Unit tests for LineSegment class
