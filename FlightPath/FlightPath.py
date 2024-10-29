@@ -20,7 +20,7 @@ class LineSegment():
 
     def interpolate(self, t: int) -> QgsPoint | None:
         """Interpolate a point along the segment based on time."""
-        distance = (t - self.curve_params.start_time)
+        distance = (t - self.curve_params.start_time) / self.curve_params.speed
         return self.curve.interpolatePoint(distance)
 
     def update_end_point(self, new_end_point: QgsPoint):
