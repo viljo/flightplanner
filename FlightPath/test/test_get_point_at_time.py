@@ -30,7 +30,7 @@ def test_find_point_at_time_on_curve_with_heading():
     time_scale_line = FlightPath(QgsLineString([start_point, end_point]))
 
     # Define the curve data
-    curve_data = CurveParameters(
+    curve_params = CurveParameters(
         speed=1,
         start_time=0,
         duration=10,
@@ -40,7 +40,7 @@ def test_find_point_at_time_on_curve_with_heading():
     )
 
     # Overwrite the curve to the TimeScaleLine
-    time_scale_line.add_segment(start_point=start_point, cd=curve_data)
+    time_scale_line.add_segment(start_point=start_point, cp=curve_params)
 
     # Define a time on the curve
     time = 5
@@ -63,7 +63,7 @@ def test_find_point_at_time_on_curve_with_heading_and_speed():
     time_scale_line = FlightPath(QgsLineString([start_point, end_point]))
 
     # Define the curve data
-    curve_data = CurveParameters(
+    curve_params = CurveParameters(
         speed=2,
         start_time=0,
         duration=10,
@@ -73,7 +73,7 @@ def test_find_point_at_time_on_curve_with_heading_and_speed():
     )
 
     # Overwrite the curve in the TimeScaleLine
-    time_scale_line.add_segment(start_point=start_point, cd=curve_data)
+    time_scale_line.add_segment(start_point=start_point, cp=curve_params)
 
     # Define a time on the curve
     time = 5

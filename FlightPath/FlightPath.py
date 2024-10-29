@@ -71,7 +71,7 @@ class FlightPath():
         # Add the layer to the project
         QgsProject.instance().addMapLayer(self.layer)
     
-    def add_segment(self, start_point: QgsPoint, cd: CurveParameters):
+    def add_segment(self, start_point: QgsPoint, cp: CurveParameters):
         """
         Add a new segment to the line, ensuring segments are ordered by time and handle overlaps.
 
@@ -80,8 +80,8 @@ class FlightPath():
         cd (CurveData): The curve data for the segment.
         """
         # Calculate the end point and curve of the segment
-        curve, new_heading = calculate_curve(start_point, cd)
-        new_segment = LineSegment(curve, cd)
+        curve, new_heading = calculate_curve(start_point, cp)
+        new_segment = LineSegment(curve, cp)
 
         # Merge segments if needed
         merged_segments = []
@@ -89,16 +89,16 @@ class FlightPath():
             merged_segments.append(new_segment)
         else:
             for segment in self.segments:
-                if cd.start_time >= segment.curve_params.end_time():
+                if cp.start_time >= segment.curve_params.end_time():
                     merged_segments.append(segment)
                 else:
-                    if cd.start_time > segment.curve_params.start_time:
-                        new_cp = CurveParameters(segment.curve_params.speed, segment.curve_params.start_time, cd.start_time - segment.curve_params.start_time, segment.curve_params.banking_angle, segment.curve_params.direction, segment.curve_params.heading)
+                    if cp.start_time > segment.curve_params.start_time:
+                        new_cp = CurveParameters(segment.curve_params.speed, segment.curve_params.start_time, cp.start_time - segment.curve_params.start_time, segment.curve_params.banking_angle, segment.curve_params.direction, segment.curve_params.heading)
                         curve, new_heading = calculate_curve(segment.curve.startPoint(), new_cp)
                         merged_segments.append(LineSegment(curve, new_cp))
 
-                    if cd.end_time() < segment.curve_params.end_time():
-                        new_cp = CurveParameters(segment.curve_params.speed, cd.end_time(), cd.start_time - cd.end_time(), segment.curve_params.banking_angle, segment.curve_params.direction, segment.curve_params.heading)
+                    if cp.end_time() < segment.curve_params.end_time():
+                        new_cp = CurveParameters(segment.curve_params.speed, cp.end_time(), cp.duration, segment.curve_params.banking_angle, segment.curve_params.direction, segment.curve_params.heading)
                         new_curve, new_heading = calculate_curve(curve.endPoint(), new_cp)
                         new_segment = LineSegment(new_curve, new_cp)
                         merged_segments.append(new_segment)
@@ -148,7 +148,6 @@ class FlightPath():
             s1 = self.segments[i + 1]
 
             if  s0.curve_params.end_time() <= s1.curve_params.start_time:
-                print(f"{ s1.curve_params.start_time -  s0.curve_params.start_time = } {s1.curve_params.duration = } {s0.curve_params.duration = } {s0.curve_params.end_time() = } {s1.curve_params.end_time() = }")
                 s1.curve_params = CurveParameters(s1.curve_params.speed, s0.curve_params.end_time(), s1.curve_params.duration, s1.curve_params.banking_angle, s1.curve_params.direction, s1.curve_params.heading)
                 s1.curve, self.heading = calculate_curve(s0.curve.endPoint(), s1.curve_params)
 

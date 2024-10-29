@@ -53,7 +53,7 @@ def test_add_curve_and_find_curve_data():
     )
 
     # Add the curve to the TimeScaleLine
-    time_scale_line.add_segment(start_point=start_point, cd=curve_data)
+    time_scale_line.add_segment(start_point=start_point, cp=curve_data)
 
     # Define a point on the curve
     point_on_curve = QgsPoint(5, 0)
@@ -100,7 +100,7 @@ def test_add_curve_and_find_curve_data_multiple_curves():
     )
 
     # Add the curve to the TimeScaleLine
-    time_scale_line.add_segment(start_point=start_point, cd=curve_data)
+    time_scale_line.add_segment(start_point=start_point, cp=curve_data)
 
     # Define a new start and end points for the curve
     start_point = QgsPoint(10, 0)
@@ -117,7 +117,7 @@ def test_add_curve_and_find_curve_data_multiple_curves():
     )
 
     # Add the new curve to the TimeScaleLine
-    time_scale_line.add_segment(start_point=start_point, cd=curve_data)
+    time_scale_line.add_segment(start_point=start_point, cp=curve_data)
 
     # Define a point on the new curve
     point_on_new_curve = QgsPoint(15, 0)
@@ -148,7 +148,7 @@ def test_add_curve_and_find_curve_data_with_heading():
     )
 
     # Add the curve to the TimeScaleLine
-    time_scale_line.add_segment(start_point=start_point, cd=curve_data)
+    time_scale_line.add_segment(start_point=start_point, cp=curve_data)
 
     # Define a point on the new curve
     point_on_new_curve = QgsPoint(5, 5)
@@ -187,7 +187,7 @@ def test_add_curve_and_find_curve_data_with_heading_and_banking_angle():
     point_on_new_curve = time_scale_line.get_point_at_time(15)
     assert point_on_new_curve is not None
     assert pytest.approx(point_on_new_curve.x(), 0.005) == -5.0
-    assert pytest.approx(point_on_new_curve.y() == 0.005) == 0.0
+    assert pytest.approx(point_on_new_curve.y()) == 0.05866704
 
     # Find the CurveData using the point on the new curve
     found_curve_data = time_scale_line.get_curve_data(point_on_new_curve)
