@@ -29,10 +29,8 @@ from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtCore import pyqtSignal
 from qgis.PyQt.QtWidgets import QFileDialog
 from qgis.PyQt.QtCore import QSettings
-from qgis.core import (QgsFeature, QgsVectorLayer, QgsProject, QgsLineString, QgsPoint, QgsGeometry, QgsWkbTypes)
+from qgis.core import QgsProject
 from qgis.PyQt.QtGui import QColor
-from qgis.core import QgsSymbol
-from qgis.core import QgsColorEffect
 from qgis.PyQt.QtWidgets import QSizePolicy
 
 

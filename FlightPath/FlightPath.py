@@ -12,6 +12,7 @@ class LineSegment():
         self.curve = curve
         self.curve_params = curve_params
 
+
     def length(self) -> float:
         """Calculate the length of the segment."""
         assert self.curve_params.length() == self.curve.length(), "Curve length and CurveData length must match."
@@ -21,6 +22,7 @@ class LineSegment():
     def interpolate(self, t: int) -> QgsPoint | None:
         """Interpolate a point along the segment based on time."""
         distance = (t - self.curve_params.start_time) / self.curve_params.speed
+        # print(f"{t = }, {self.curve_params.start_time = }, {self.curve_params.speed = }, {distance = } {self.curve =}")
         return self.curve.interpolatePoint(distance)
 
     def update_end_point(self, new_end_point: QgsPoint):
@@ -88,30 +90,46 @@ class FlightPath():
         if not self.segments:
             merged_segments.append(new_segment)
         else:
+            # TODO: start_time of next should depend on current end_time or start_time + duration. __update_subsequent_segments should not be needed. Neither should sorting.
             for segment in self.segments:
-                if cp.start_time >= segment.curve_params.end_time():
-                    merged_segments.append(segment)
-                else:
-                    if cp.start_time > segment.curve_params.start_time:
-                        new_cp = CurveParameters(segment.curve_params.speed, segment.curve_params.start_time, cp.start_time - segment.curve_params.start_time, segment.curve_params.banking_angle, segment.curve_params.direction, segment.curve_params.heading)
-                        curve, new_heading = calculate_curve(segment.curve.startPoint(), new_cp)
-                        merged_segments.append(LineSegment(curve, new_cp))
+                if cp.start_time == segment.curve_params.start_time and cp.end_time() < segment.curve_params.end_time():
+                    new_cp = CurveParameters(segment.curve_params.speed, segment.curve_params.start_time, cp.duration, math.degrees(segment.curve_params.banking_angle), segment.curve_params.direction, segment.curve_params.heading)
+                    curve, new_heading = calculate_curve(segment.curve.startPoint(), new_cp)
+                    merged_segments.append(LineSegment(curve, new_cp))
+                elif cp.start_time == segment.curve_params.start_time and cp.duration == segment.curve_params.duration:
+                    merged_segments.append(new_segment)
 
-                    if cp.end_time() < segment.curve_params.end_time():
-                        new_cp = CurveParameters(segment.curve_params.speed, cp.end_time(), cp.duration, segment.curve_params.banking_angle, segment.curve_params.direction, segment.curve_params.heading)
-                        new_curve, new_heading = calculate_curve(curve.endPoint(), new_cp)
-                        new_segment = LineSegment(new_curve, new_cp)
-                        merged_segments.append(new_segment)
-                        new_segment = segment
+                elif cp.start_time > segment.curve_params.start_time:
+                    new_cp = CurveParameters(segment.curve_params.speed, segment.curve_params.start_time, cp.start_time - segment.curve_params.start_time, math.degrees(segment.curve_params.banking_angle), segment.curve_params.direction, segment.curve_params.heading)
+                    curve, new_heading = calculate_curve(segment.curve.startPoint(), new_cp)
+                    merged_segments.append(LineSegment(curve, new_cp))
+
+                    new_cp = CurveParameters(cp.speed, cp.start_time, cp.duration, math.degrees(cp.banking_angle), cp.direction, new_heading)
+                    curve, new_heading = calculate_curve(curve.endPoint(), new_cp)
+                    merged_segments.append(LineSegment(curve, new_cp))
+
+                
+                if cp.end_time() < segment.curve_params.end_time():
+                    new_cp = CurveParameters(segment.curve_params.speed, segment.curve_params.start_time, cp.duration, math.degrees(segment.curve_params.banking_angle), segment.curve_params.direction, segment.curve_params.heading)
+                    new_curve, new_heading = calculate_curve(curve.endPoint(), new_cp)
+                    new_segment = LineSegment(new_curve, new_cp)
+                    merged_segments.append(new_segment)
+
+                    new_cp = CurveParameters(segment.curve_params.speed, cp.end_time(), segment.curve_params.end_time() - cp.end_time(), math.degrees(cp.banking_angle), cp.direction, new_heading)
+                    new_curve, new_heading = calculate_curve(new_segment.curve.endPoint(), new_cp)
+                    new_segment = LineSegment(new_curve, new_cp)
+                    merged_segments.append(new_segment)
+                
                 self.heading = new_heading
-            merged_segments.append(new_segment)
 
         # Insert the new segment and sort by start_time
         self.segments = merged_segments
         self.segments.sort(key=lambda seg: seg.curve_params.start_time)
 
         # Update subsequent segments if needed
+        # print(f"pre update: {self.segments}")
         self._update_subsequent_segments()
+        print(f"post update: {self.segments}")
 
     def modify_segment(self, index: int, start_time: int, duration: int, banking_angle: float, dir: CurveDirection):
         """
@@ -121,7 +139,7 @@ class FlightPath():
         index (int): The index of the segment to modify.
         start_time (int): The new start time of the segment.
         duration (int): The new end time of the segment.
-        banking_angle (float): The new banking_angle of the curve.
+        banking_angle (float): The new banking_angle of the curve in degrees
         dir (TurnDirection): The new direction of the curve.
         """
         if index < 0 or index >= len(self.segments):
@@ -148,7 +166,7 @@ class FlightPath():
             s1 = self.segments[i + 1]
 
             if  s0.curve_params.end_time() <= s1.curve_params.start_time:
-                s1.curve_params = CurveParameters(s1.curve_params.speed, s0.curve_params.end_time(), s1.curve_params.duration, s1.curve_params.banking_angle, s1.curve_params.direction, s1.curve_params.heading)
+                s1.curve_params = CurveParameters(s1.curve_params.speed, s0.curve_params.end_time(), s1.curve_params.duration, math.degrees(s1.curve_params.banking_angle), s1.curve_params.direction, s1.curve_params.heading)
                 s1.curve, self.heading = calculate_curve(s0.curve.endPoint(), s1.curve_params)
 
     def time_to_length(self, t: int) -> float:
@@ -187,7 +205,7 @@ class FlightPath():
                 return segment.interpolate(t)
         return None
 
-    def get_tangent_at_time(self, t: int, epsilon: float = 1e-6) -> tuple[float, float]:
+    def get_tangent_at_time(self, t: int, epsilon: float = 1e-6) -> tuple[float, float] | None:
         """
         Get the tangent direction at a specific time along the line.
 
@@ -205,7 +223,7 @@ class FlightPath():
             point2 = self.get_point_at_time(t - epsilon)
 
         if point1 is None or point2 is None:
-            return math.nan, math.nan
+            return None
         
         dx = point2.x() - point1.x()
         dy = point2.y() - point1.y()
@@ -239,14 +257,14 @@ class FlightPath():
     def add_ticks(self):
         """Add tick features to the vector layer."""
         current_time = 0
-        while current_time <= self.segments[-1].curve_params.duration:
+        while current_time <= self.segments[-1].curve_params.end_time():
             tick_interval = self.get_tick_interval(current_time)
             point = self.get_point_at_time(current_time)
             if point is None:
                 raise ValueError(f"There is no point at {current_time}")
 
             tangent = self.get_tangent_at_time(current_time)
-            if tangent[0] is math.nan or tangent[1] is math.nan:
+            if tangent is None:
                 raise ValueError(f"Could not find a tangent of time {current_time}")
             perpendicular = (-tangent[1], tangent[0])
             norm = math.sqrt(perpendicular[0]**2 + perpendicular[1]**2)
@@ -261,7 +279,7 @@ class FlightPath():
 
             # Add label as a text annotation
             annotation = QgsTextAnnotation()
-            text_document = QTextDocument(f'{int(current_time)}s')
+            text_document = QTextDocument(f'-{int(current_time)}s')
             annotation.setDocument(text_document)
             annotation.setMapPosition(QgsPointXY(point))
             annotation.setFrameSizeMm(QSizeF(10, 10))
@@ -277,7 +295,7 @@ class FlightPath():
         Parameters:
         start_time (int): The start time of the curve.
         duration (int): The end time of the curve.
-        banking_angle (float): The banking_angle of the curve.
+        banking_angle (float): The banking_angle of the curve in degrees
         dir (TurnDirection): The direction of the curve.
         """
         cd = CurveParameters(self.current_speed, start_time, duration, banking_angle, dir, self.heading)
@@ -337,7 +355,7 @@ class FlightPath():
 
         context.mapCanvas().refresh()
 
-    def get_curve_data(self, point: QgsPoint) -> CurveParameters | None:
+    def get_curve_params(self, point: QgsPoint) -> CurveParameters | None:
         """
         Get the curve data for a point on the line.
 
@@ -345,16 +363,18 @@ class FlightPath():
         point (QgsPoint): The point on the line.
 
         Returns:
-        CurveData: The curve data for the segment at the point.
-        Note: the first segment containing the point is returned.
+        CurveData: The curve data for the segment at the point or None if not found.
+
+        Note:
+        The first segment containing the point is returned.
         """
         for segment in self.segments:
             for t in range(segment.curve_params.start_time, segment.curve_params.end_time()):
                 interpolated_point = segment.interpolate(t)
-                if point.distance(interpolated_point) < 5:
+                if point.distance(interpolated_point) < 1:
                     return segment.curve_params
         return None
-    
+
     def __repr__(self) -> str:
         return (f"TimeScaleLine(color={self.color.name()}, initial_speed={self.initial_speed},\n"
                 f"segments={self.segments})")

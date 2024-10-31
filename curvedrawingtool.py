@@ -2,13 +2,14 @@
 
 from qgis.PyQt.QtCore import Qt, QPointF
 from qgis.PyQt.QtWidgets import QDockWidget, QListWidget, QVBoxLayout, QUndoCommand, QUndoStack, QLabel, QDialog
-from qgis.gui import QgsMapTool, QgsRubberBand, QgsDialog, QgsMapMouseEvent
-from qgis.core import QgsPointXY, QgsGeometry, QgsLineString, QgsPoint
+from qgis.gui import QgsMapTool, QgsRubberBand, QgsMapMouseEvent
+from qgis.core import QgsPointXY, QgsPoint
 import math
 import datetime
 from enum import StrEnum
 from curvesettings_dialog import CurveSettingsDialog
 from FlightPath import FlightPath, calculate_curve
+
 
 class CurveDrawingTool(QgsMapTool):
     """Used to create flight paths."""
@@ -17,13 +18,24 @@ class CurveDrawingTool(QgsMapTool):
         """A PointCommand is used to log commands to an UndoStack."""
 
         class Type(StrEnum):
+            """The type of point command."""
+
             Add = "Add"
             Remove = "Remove"
             Modify = "Modify"
 
 
         def __init__(self, points: list[QgsPoint], tool: QgsMapTool, type: Type, ts: datetime.datetime):
-            """Create a point command."""
+            """
+            Create a point command.
+
+            Parameters:
+            points (list[QgsPoint]): The points to add.
+            tool (QgsMapTool): The tool to apply the command to.
+            type (Type): The type of command.
+            ts (datetime.datetime): The timestamp of the command.
+            """
+
             super().__init__()
             self.points = points
             self.tool = tool
@@ -34,15 +46,18 @@ class CurveDrawingTool(QgsMapTool):
 
         def undo(self):
             """Undo the last added point."""
-            print("undo called")
             self.tool.setPoints(self.old_points)
 
         def redo(self):
             """Redo the addition of the last point."""
-            print("redo called")
             self.tool.setPoints(self.points)
 
     def __init__(self, canvas):
+        """Initialize the curve drawing tool.
+
+        Parameters:
+        canvas (QgsMapCanvas): The map canvas to draw on.
+        """
         QgsMapTool.__init__(self, canvas)
         self.canvas = canvas
         self.points = []  # List to store clicked points (control points)
@@ -87,11 +102,11 @@ class CurveDrawingTool(QgsMapTool):
 
             final_pos = QgsPoint(self.toMapCoordinates(e.pos()))
             if self.points:
-                #show dialog with the curve settings
+                # show dialog with the curve settings
                 if self.flight_path is not None:
-                    cd = self.flight_path.get_curve_data(final_pos)
+                    cd = self.flight_path.get_curve_params(final_pos)
                     if cd is not None:
-                        self.curve_settings_dialog.setCurveData(cd)
+                        self.curve_settings_dialog.setCurveData(cd, self.curve_settings_dialog.settings.layerColor)
 
             self.curve_settings_dialog.show()
             if self.curve_settings_dialog.exec_() == QDialog.Accepted:
@@ -124,6 +139,13 @@ class CurveDrawingTool(QgsMapTool):
         return distance <= self.tolerance
 
     def __drawTrack(self, ts: FlightPath):
+        """
+        Draw the flight path on the map canvas.
+
+        Parameters:
+        ts (FlightPath): The flight path to draw.
+        """
+
         points = []
         for segment in ts.segments:
             points.extend(segment.curve.points())
@@ -136,8 +158,17 @@ class CurveDrawingTool(QgsMapTool):
             self.rubberBand.addPoint(QgsPointXY(p), False)
         self.rubberBand.show()
 
-    def __calculateLastSegmentAngle(self, points) -> float:
-        """Calculate the angle of the last curve segment in degrees."""
+    def __calculateLastSegmentAngle(self, points) -> float | None:
+        """
+        Calculate the angle of the last curve segment in degrees.
+
+        Parameters:
+        points (list[QgsPoint]): The list of points representing the curve.
+        Returns:
+        float: The angle of the last segment in degrees or None if the angle cannot be calculated.
+        """
+
+
         if len(points) < 3:
             return None  # Need at least three points to form two lines
         # Get the last three points

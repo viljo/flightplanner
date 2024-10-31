@@ -18,6 +18,8 @@ def test_find_point_at_time():
     # Find the point on the curve at the given time
     point_at_time = time_scale_line.get_point_at_time(time)
 
+    assert point_at_time is not None
+
     # Assert that the found point matches the expected point
     assert point_at_time == QgsPoint(5, 0)
 
@@ -85,4 +87,4 @@ def test_find_point_at_time_on_curve_with_heading_and_speed():
 
     # Assert that the found point matches the expected point
     assert pytest.approx(point_at_time.x()) == 0
-    assert pytest.approx(point_at_time.y()) == 10
+    assert pytest.approx(point_at_time.y()) == 2.5

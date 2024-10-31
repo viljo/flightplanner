@@ -88,7 +88,7 @@ def calculate_curve(start_point: QgsPoint, cd: CurveParameters) -> tuple[QgsCurv
     if cd.direction == CurveDirection.NONE:
         curve = QgsLineString([start_point, end_point])
     else:
-        control_point = calculate_control_point(start_point, end_point, cd.banking_angle)
+        control_point = calculate_control_point(start_point, end_point, math.degrees(cd.banking_angle))
         curve = QgsLineString(catmullrom.catmull_rom_spline([start_point, control_point, end_point], 5, 0.5))
 
     return curve, new_heading

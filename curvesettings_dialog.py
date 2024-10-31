@@ -285,9 +285,11 @@ class CurveSettingsDialog(QDialog, curve_settings_dialog_ui.Ui_Dialog):
         super().accept()
 
     def on_cancel(self):
+        """Cancel the dialog."""
         super().reject()
 
-    def setCurveData(self, cd: CurveParameters, color: QColor=QColor("red")):
+    def setCurveData(self, cd: CurveParameters, color: QColor = QColor("red")):
+        """Set the dialog to display the given curve data."""
         self.cd = cd
         self.bankingInput.setText(str(cd.banking_angle))
         self.velocityInput.setText(str(cd.speed))

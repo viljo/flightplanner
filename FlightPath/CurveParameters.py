@@ -7,7 +7,17 @@ class CurveDirection(IntEnum):
     RIGHT = 2
 
 class CurveParameters():
-    """Data class to store curve data."""
+    """
+    Store curve data.
+
+    Parameters:
+    speed (float): The speed of the aircraft.
+    start_time (int): The start time of the curve.
+    duration (int): The duration of the curve.
+    banking_angle (float): The banking angle of the curve in degrees, but converted to radians internally.
+    direction (CurveDirection): The direction of the curve.
+    heading (float): The heading of the curve in radians.
+    """
     def __init__(self, speed: float, start_time: int, duration:int, banking_angle: float, direction: CurveDirection, heading: float):
         assert 0 <= speed < 150.0, f"Speed ({speed})must be in [0..150.0]"
         assert start_time >= 0, "Start time must be grater than, or equal to, zero"
@@ -22,6 +32,7 @@ class CurveParameters():
         self.direction = direction
 
     def end_time(self) -> int:
+        """Calculate the end time of the curve."""
         return self.start_time + self.duration
     
     def radius(self):
