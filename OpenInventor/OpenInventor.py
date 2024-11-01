@@ -4,7 +4,7 @@ from typing import List
 from qgis.core import QgsTextFormat, QgsExpression, QgsExpressionContext, QgsAnnotationPointTextItem, QgsAnnotationLayer, QgsGeometryCollection, QgsMapLayer, QgsVectorLayer, QgsRenderContext, QgsLineSymbolLayer, QgsWkbTypes, QgsFeatureRequest
 from qgis.core import QgsLineString, QgsPointXY, QgsPoint, QgsFeature, QgsGeometry, QgsLineSymbol, QgsSingleSymbolRenderer
 from qgis.PyQt.QtWidgets import QWidget
-from qgis.PyQt.QtGui import QColor
+from qgis.PyQt.QtGui import QColor, QFont
 import math
 import os
 
@@ -327,11 +327,14 @@ class Node():
             return root
 
     @staticmethod
-    def fromQGisAnnotations(annotations: list[QgsAnnotationPointTextItem], color: QColor=QColor("black"), linewidth: float=1.0):
+    def fromQGisAnnotations(annotations: list[QgsAnnotationPointTextItem], height:float = 100000):
         """
         Create Node data from a list of annotations.
 
         Returns None if annotations are invalid.
+
+        Note: Annotations are exported using the Open Inventor format.
+        url: https://mevislabdownloads.mevis.de/docs/current/////MeVis/ThirdParty/Documentation/Publish/OpenInventorReference
         """
         if len(annotations) == 0:
             return None
@@ -341,21 +344,37 @@ class Node():
             if t.point().isEmpty():
                 return None
             root = Node("Separator")
+            format = t.format()
+            color: QColor = format.color()
+            font: QFont = format.font()
+            isBold: bool = font.bold()
+            isItalic: bool = font.italic()
+            style = "NONE"
+            if isBold:
+                style = "BOLD"
+            if isItalic:
+                style = "ITALIC"
+            fontSize = font.size()
 
-            drawstyle = Node("DrawStyle")
-            drawstyle.add_property(Property("linewidth", linewidth))
-            rotation = Node("RotationXYZ")
-            rotation.add_property(Property("X", math.cos(t.angle())))
-            rotation.add_property(Property("Y", math.sin(t.angle())))
+            fontStyle = Node("FontStyle")
+            fontStyle.add_property(Property("name", "defaultFont"))
+            fontStyle.add_property(Property("size", fontSize))
+            fontStyle.add_property(Property("style", style))
+
+            root.add_node(fontStyle)
+
+            rotation = Node("Rotation")
+            rotation.add_property(Property("rotation", [math.cos(t.angle()), math.sin(t.angle()), 1, 0]))
+
+            root.add_node(rotation)
 
             colorNode = Node("Material")
             colorNode.add_property(Property("emissiveColor",[color.redF(), color.greenF(), color.blueF()]))
 
-            root.add_node(drawstyle)
             root.add_node(colorNode)
 
             position = Node("Translation")
-            position.add_property(Property("translation", [t.point().x(), t.point().y()]))
+            position.add_property(Property("translation", [t.point().x(), t.point().y(), height]))
 
             root.add_node(position)
 
