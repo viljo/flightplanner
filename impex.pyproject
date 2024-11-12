@@ -18,6 +18,10 @@
         "README.md",
         "README.txt",
         "__init__.py",
+        "catmullrom.py",
+        "curve_settings_dialog.ui",
+        "curvedrawingtool.py",
+        "curvesettings_dialog.py",
         "help/Makefile",
         "help/make.bat",
         "help/source/conf.py",
@@ -30,7 +34,7 @@
         "metadata.txt",
         "pb_tool.cfg",
         "plugin_upload.py",
-        "pylintrc",
+        ".pylintrc",
         "resources.py",
         "resources.qrc",
         "scripts/compile-strings.sh",
@@ -49,6 +53,14 @@
         "test/test_qgis_environment.py",
         "test/test_resources.py",
         "test/test_translations.py",
-        "test/utilities.py"
+        "test/utilities.py",
+        "FlightPath/__init__.py",
+        "FlightPath/curve_calculations.py",
+        "FlightPath/FlightEvent.py",
+        "FlightPath/FlightPath.py",
+        "FlightPath/test/test_angle_calculations.py",
+        "FlightPath/test/test_curve_parameters.py",
+        "FlightPath/test/test_flight_path.py",
+        "FlightPath/test/test_get_point_at_time.py"
     ]
 }
