@@ -41,243 +41,16 @@ if __name__ == '__main__':
     from qgis.PyQt.QtGui import QColor, QAction, QPainter, QDoubleValidator, QIntValidator
     from qgis.PyQt.QtCore import Qt, QRect, pyqtSignal
     from qgis.PyQt.QtWidgets import QMenuBar, QMainWindow, QApplication, QWidget, QLabel, QVBoxLayout, QHBoxLayout, QRadioButton, QHBoxLayout, QPushButton, QFormLayout, QLineEdit, QCheckBox, QDockWidget, QTableWidget, QListWidget, QHeaderView, QAbstractScrollArea, QButtonGroup
-    from qgis.core import QgsApplication, QgsVectorLayer, QgsProject, QgsPoint, QgsLineString, QgsGeometry
-    from qgis.gui import QgsMapCanvas, QgsMapTool, QgsMapToolPan, QgsMapToolZoom
+    from qgis.core import QgsApplication, QgsVectorLayer, QgsProject, QgsPoint, QgsPointXY, QgsLineString, QgsGeometry, QgsFeature, QgsLineSymbol, QgsColorEffect, QgsSingleSymbolRenderer
+    from qgis.gui import QgsMapCanvas, QgsMapTool, QgsRubberBand
     import numpy as np
     # import curvedrawingtool as cdt
     import sys
-    from enum import IntEnum
+    # from enum import IntEnum
+    from FlightPath import FlightEvent
     # import impex_dialog as id
-    # from FlightPath import FlightPath
-    # from curvedrawingtool import FlightChartWidget, FlightPathWidget, FlightEventDockWidget
-    def calculate_rotation_matrix(dt: float, angle:float, velocity: int) -> np.ndarray:
-        """
-        Calculate the rotation matrix for a given duration
-        
-        Args:
-            angle: angle of the event in radians
-            dt: time step in seconds
-            velocity: velocity of the aircraft in m/s
-        Returns:
-            rotation_matrix: 3D array of shape (3, 3)
-        """
-        return np.array([[0, -dt*velocity, 0], [dt*velocity, 0, 0], [0, 0, 1]])
-    # rotation_matrix = np.array([[np.cos(dt*velocity), -np.sin(dt*velocity), 0], [np.sin(dt*velocity), np.cos(dt*velocity), 0], [0, 0, 1]])
-    class FlightEvent:
-        """
-        Represents a flight event, which is a time-based event that affects the rotation and position of a flight path.
-        """
-                
-        class Direction(IntEnum):
-            """
-            An enumeration representing the possible directions for a flight event.
-            
-            LEFT: The flight event is moving to the left.
-            RIGHT: The flight event is moving to the right.
-            NONE: The flight event is not moving in any direction.
-            """
-            LEFT = 0
-            NONE = 1
-            RIGHT = 2
-
-        def __init__(self, start_time: int, end_time: int, dt: float, velocity: int, angle: float, direction: Direction, active: bool=True):
-            """
-            Initializes a FlightEvent instance with the given parameters.
-            
-            Args:
-                start_time (int): The start time of the event, in some arbitrary time unit.
-                end_time (int): The end time of the event, in the same time unit as `start_time`.
-                dt (float): The time step in seconds between the start and end of the event.
-                velocity (int): The velocity of the aircraft during the event, in meters per second.
-                angle (float): The angle of the event in radians.
-                direction (Direction): The direction of the event, represented by the `Direction` enum (LEFT, NONE, or RIGHT).
-                active (bool, optional): Whether this event affects the rendered flight path. Defaults to True.
-            """
-                        
-            self.start_time = start_time
-            self.end_time = end_time
-            self.dt = dt
-            self.rotation_matrix = calculate_rotation_matrix(dt, angle, velocity)
-            self.velocity = velocity
-            self.active = active  # Whether this event affects the rendered path
-            self.direction = direction
-
-        def apply_transformation(self, point: QgsPoint) -> tuple[QgsPoint, np.ndarray]:
-            # Apply the rotation matrix to the point
-            # Assuming rotation_matrix is a 3D array, apply it to point (x, y)
-            transformed_point = QgsPoint(
-                self.rotation_matrix[0][0] * point.x() + self.rotation_matrix[0][1] * point.y(),
-                self.rotation_matrix[1][0] * point.x() + self.rotation_matrix[1][1] * point.y(),
-            )
-            return (transformed_point, self.rotation_matrix)
-
-    class FlightPath:
-        def __init__(self, position: QgsPoint = QgsPoint(), rotation = np.identity(3), events=None):
-            """
-            Initializes a FlightPath instance with an optional starting position, rotation, and list of FlightEvent instances.
-            
-            Args:
-                position (QgsPoint, optional): The starting position of the flight path. Defaults to QgsPoint().
-                rotation (numpy.ndarray, optional): The starting rotation matrix of the flight path. Defaults to numpy.identity(3).
-                events (list[FlightEvent], optional): A list of FlightEvent instances to add to the flight path. Defaults to None.
-            """
-            self.events: list[FlightEvent] = []
-            self.position = position
-            self.rotation = rotation
-            if events:
-                for event in events:
-                    self.add_event(event)
-
-        def __insert_event(self, event: FlightEvent):
-            """
-            Inserts a new FlightEvent into the list of events, handling any overlapping or conflicting events.
-            
-            This function takes a new FlightEvent instance and inserts it into the list of events, ensuring that the events are ordered by start time and that there are no overlapping or conflicting events.
-            
-            The function handles the following cases:
-            - EventCase.EXACT_MATCH: The new event has the same start and end times as an existing event. In this case, the existing event is replaced with the new event.
-            - EventCase.SAME_START: The new event has the same start time as an existing event, but a different end time. In this case, the existing event is split into two events, with the new event inserted in the middle.
-            - EventCase.SPLIT_EVENT: The new event starts after the start time of an existing event and ends before the end time of the existing event. In this case, the existing event is split into three events, with the new event inserted in the middle.
-            - EventCase.DEFAULT: The new event does not fall into any of the above cases. In this case, the new event is simply added to the list of events.
-            
-            The function uses a dictionary of event handling functions to handle the different cases, and a helper function `create_split_event` to create new FlightEvent instances with the appropriate start and end times.
-            """
-            if len(self.events) == 0:
-                # First event in the path
-                self.events.append(event)
-                return
-
-            assert event.end_time <= self.events[-1].end_time, "Event end time must be before the next event"
-            assert event.start_time >= self.events[0].start_time, "Event start time must be after the previous event"
-            class EventCase(IntEnum):
-                EXACT_MATCH = 0
-                SAME_START = 1
-                SPLIT_EVENT = 2
-                DEFAULT = 3
-
-            def create_split_event(start, end, base_event):
-                """
-                Creates a new FlightEvent instance with the specified start and end times, and copies the properties from the base_event.
-                
-                Args:
-                    start (int): The start time of the new event.
-                    end (int): The end time of the new event.
-                    base_event (FlightEvent): The base event to copy properties from.
-                
-                Returns:
-                    FlightEvent: A new FlightEvent instance with the specified start and end times, and properties copied from the base_event.
-                """
-                                
-                return FlightEvent(start, end, base_event.dt, 
-                                base_event.velocity, base_event.direction, 
-                                base_event.direction)
-
-            def get_event_case(existing):
-                """
-                Determines the case for the given existing event based on the provided event.
-                
-                Args:
-                    existing (FlightEvent): The existing event to compare against.
-                
-                Returns:
-                    EventCase: The case for the existing event based on the provided event.
-                """
-                                
-                if event.start_time == existing.start_time and event.end_time == existing.end_time:
-                    return EventCase.EXACT_MATCH
-                if event.start_time == existing.start_time:
-                    return EventCase.SAME_START
-                if event.start_time > existing.start_time and event.end_time < existing.end_time:
-                    return EventCase.SPLIT_EVENT
-                return EventCase.DEFAULT
-
-            """
-            A dictionary of event handling functions for different cases when inserting a new event into a list of existing events.
-            
-            The keys in the dictionary correspond to the different cases that can occur when inserting a new event:
-            - EventCase.EXACT_MATCH: The new event has the same start and end times as an existing event. In this case, the existing event is replaced with the new event.
-            - EventCase.SAME_START: The new event has the same start time as an existing event, but a different end time. In this case, the existing event is split into two events, with the new event inserted in the middle.
-            - EventCase.SPLIT_EVENT: The new event starts after the start time of an existing event and ends before the end time of the existing event. In this case, the existing event is split into three events, with the new event inserted in the middle.
-            - EventCase.DEFAULT: The new event does not fall into any of the above cases. In this case, the new event is simply added to the list of events.
-            
-            The values in the dictionary are lambda functions that take an existing event and return a list of new events that should be added to the merged_events list.
-            """
-            handlers = {
-                EventCase.EXACT_MATCH: lambda e: [event],
-                EventCase.SAME_START: lambda e: [
-                    create_split_event(e.start_time, event.start_time, e),
-                    create_split_event(event.end_time, e.end_time, e)
-                ] if event.end_time < e.end_time else [
-                    create_split_event(event.end_time, e.end_time, e)
-                ],
-                EventCase.SPLIT_EVENT: lambda e: [
-                    create_split_event(e.start_time, event.start_time, e),
-                    event,
-                    create_split_event(event.end_time, e.end_time, e)
-                ],
-                EventCase.DEFAULT: lambda e: [event]
-            }
-
-            merged_events = []
-            for existing_event in self.events:
-                case = get_event_case(existing_event)
-                merged_events.extend(handlers[case](existing_event))
-
-            # merged_events = []
-            # # Insert event in sorted order
-            # for existing_event in self.events:
-            #     # Case 1: Exact time match - replace existing
-            #     if event.start_time == existing_event.start_time and event.end_time == existing_event.end_time:
-            #         merged_events.append(event)
-            #         continue
-                    
-            #     # Case 2: Same start time, different end
-            #     if event.start_time == existing_event.start_time:
-            #         if event.end_time < existing_event.end_time:
-            #             merged_events.extend([
-            #                 FlightEvent(existing_event.start_time, event.start_time, 
-            #                         existing_event.dt, existing_event.velocity,
-            #                         existing_event.direction, existing_event.direction),
-            #                 FlightEvent(event.end_time, existing_event.end_time,
-            #                         existing_event.dt, existing_event.velocity, 
-            #                         existing_event.direction, existing_event.direction)
-            #             ])
-            #         else:
-            #             merged_events.append(FlightEvent(event.end_time, existing_event.end_time,
-            #                                         existing_event.dt, existing_event.velocity,
-            #                                         existing_event.direction, existing_event.direction))
-            #         continue
-                    
-            #     # Case 3: Event splits existing event
-            #     if event.start_time > existing_event.start_time and event.end_time < existing_event.end_time:
-            #         merged_events.extend([
-            #             FlightEvent(existing_event.start_time, event.start_time,
-            #                     existing_event.dt, existing_event.velocity,
-            #                     existing_event.direction, existing_event.direction),
-            #             event,
-            #             FlightEvent(event.end_time, existing_event.end_time,
-            #                     existing_event.dt, existing_event.velocity,
-            #                     existing_event.direction, existing_event.direction)
-            #         ])
-            #         continue
-                    
-            #     merged_events.append(event)
-            self.events = merged_events
-
-        def add_event(self, event: FlightEvent):
-            self.__insert_event(event)
-
-        def get_path(self) -> list[FlightEvent]:
-            """Build the path by applying transformations from each active event"""
-            path = []
-            for event in self.events:
-                if event.active:
-                    # Calculate segment based on event parameters
-                    # This is a placeholder; you would add more complex logic here
-                    path.append(event)
-            return path
-
-
+    from FlightPath import FlightPath
+  
     class FlightEventDockWidget(QDockWidget):
         """
         A dockable widget that provides an editor for creating and modifying FlightEvent objects.
@@ -385,20 +158,26 @@ if __name__ == '__main__':
 
         def toggle_event_active(self):
             if self.current_event:
-                self.current_event.active = self.active_checkbox.isChecked()
+                self.current_event.isActive = self.active_checkbox.isChecked()
                 self.event_modified.emit(self.current_event)
 
-        def load_event(self, event=None):
+        def load_event(self, event: FlightEvent | None = None):
             """Load an existing event into the form for editing, or clear for new event."""
             self.current_event = event
             if event:
                 self.start_time_input.setText(str(event.start_time))
                 self.end_time_input.setText(str(event.end_time))
-                self.dt_input.setText(f"{event.dt:1.4f}")
-                self.active_checkbox.setChecked(event.active)
-                self.velocity.setText(f"{event.velocity:1.4f}")
+                self.dt_input.setText(f"{event.dt:1.5f}")
+                self.active_checkbox.setChecked(event.isActive)
+                v = 0.0
+                if isinstance(event.velocity, np.ndarray):
+                    v = event.velocity[0][0]
+                else:
+                    v = event.velocity
+                self.velocity.setText(f"{v:1.2f}")
+
                 self.radio_buttons.button(event.direction).setChecked(True)
-                self.banking_angle.setText(f"{event.banking_angle:1.4f}")
+                self.banking_angle.setText(f"{event.theta:1.2f}")
 
                 # calculate rotation here?
                 # self.attack_angle_input.setText("something")
@@ -424,27 +203,18 @@ if __name__ == '__main__':
             end_time = int(self.end_time_input.text())
             dt = float(self.dt_input.text().replace(",", "."))
             active = self.active_checkbox.isChecked()
-            velocity = int(self.velocity.text().replace(",", "."))
+            velocity = float(self.velocity.text().replace(",", "."))
             direction = self.radio_buttons.checkedId()
             banking_angle = float(self.banking_angle.text().replace(",", "."))
-            heading = float(self.heading.text().replace(",", "."))
+            new_event =  FlightEvent(start_time, end_time, dt, velocity, direction, banking_angle, active)
             if self.current_event:
                 # Update existing event
-                self.current_event.start_time = start_time
-                self.current_event.end_time = end_time
-                self.current_event.dt = dt
-                self.current_event.active = active
-                self.current_event.banking_angle = banking_angle
-                self.current_event.heading = heading
-                self.current_event.rotation_matrix = calculate_rotation_matrix(dt, banking_angle,velocity)
-                self.current_event.velocity = velocity
-                self.current_event.direction = direction
+                self.current_event = new_event
                 self.event_modified.emit(self.current_event)
                 self.load_event(None)  # Clear the form
             else:
                 # Create a new FlightEvent
-                self.event_saved.emit(FlightEvent(start_time, end_time, dt, velocity, heading, direction, active))
-
+                self.event_saved.emit(new_event)
 
     class FlightChartWidget(QDockWidget):
         """
@@ -460,9 +230,9 @@ if __name__ == '__main__':
         """
         event_hovered = pyqtSignal(object)  # Signal for main window to handle hover
         event_clicked = pyqtSignal(FlightEvent)  # Signal for main window to handle click
-        create_event = pyqtSignal(int) # emit start time of a new event
+        event_created = pyqtSignal(int) # emit start time of a new event
         time_range_changed  = pyqtSignal(int)
-        def __init__(self, flight_paths: list[FlightPath]=[], parent=None):
+        def __init__(self, canvas, flight_paths: list[FlightPath]=[], parent=None):
             """
             This is the constructor for the `FlightChartWidget` class,
             which is a docked panel that displays a table of flight events.
@@ -481,20 +251,16 @@ if __name__ == '__main__':
             self.main_widget = QWidget(self)
             self.setWidget(self.main_widget)
             self.main_layout = QHBoxLayout(self.main_widget)
+            self.rubberband = QgsRubberBand(canvas)
             self.flight_paths = flight_paths  # List of FlightPaths with FlightEvents
-            # self.time_range = 0  # The total timeline range, e.g., start to end time in minutes
             self.time_range_set = False
             self.table = QTableWidget()  # +1 for the merged path
             self.table.setRowCount(1)
             self.main_layout.addWidget(self.table)
-
-            # self.table.setColumnWidth(0, self.width() // self.table.columnCount())
-            # self.table.setColumnCount(time_range)  # One column per time unit for simplicity
             self.table.resizeColumnsToContents()
             self.init_ui()
         
         def resizeEvent(self, event):
-            print("resizeEvent")
             super().resizeEvent(event)
             self.table.resizeColumnsToContents()
             self.table.setColumnWidth(0, self.width() // self.table.columnCount())
@@ -517,30 +283,33 @@ if __name__ == '__main__':
                 for event in flight_path.get_path():
                     self.add_event_rectangle(row, event)
 
-        def add_event(self, event: FlightEvent, qpoint: QgsPoint = QgsPoint()):
+        def add_event(self, event: FlightEvent, point = np.ndarray([3,1])):
             """Add a new event to the table and update the display.
 
             Args:
                 event (FlightEvent): The event to add
-                qpoint (QgsPoint): The point where the event was added
+                point (np.ndarray([3,1])): Optional point where the event was added. Only used as the start point the first flight path
             """
             # Add event to the first FlightPath for simplicity
             if len(self.flight_paths) > 0:
                 self.flight_paths[0].add_event(event)
             else:
-                self.time_range_set = True
                 self.table.setColumnCount(event.end_time - event.start_time)
-                self.time_range_changed.emit(event.end_time - event.start_time)
 
-            self.flight_paths.append(FlightPath(qpoint, events=[event]))
+            self.flight_paths.append(FlightPath(initial_position=point, start_time=event.start_time, end_time=event.end_time, heading=event.theta, flight_events=[event]))
             self.table.setRowCount(self.table.rowCount() + 1)
             # self.add_event_rectangle(1, event)
             for row, flight_path in enumerate(self.flight_paths):
                 if row == 0:
                     continue
-                for event in flight_path.events:
+                for event in flight_path.flight_events:
                     self.add_event_rectangle(row, event)
             self.add_merged_path()
+
+            if not self.time_range_set:
+                # The first path was added. Set the time range
+                self.time_range_set = True
+                self.time_range_changed.emit(event.end_time - event.start_time)
 
         def add_event_rectangle(self, row: int, event: FlightEvent, const: bool = False):
             """
@@ -581,7 +350,7 @@ if __name__ == '__main__':
         
         def refresh_display(self, modified_event: FlightEvent):
             for row, flight_path in enumerate(self.flight_paths):
-                for event in flight_path.events:
+                for event in flight_path.flight_events:
                     if event == modified_event:
                         event = modified_event
                         self.add_event_rectangle(row, event)
@@ -592,34 +361,59 @@ if __name__ == '__main__':
             # self.gantt_chart_widget.refresh_table_display()
             # self.flight_path_renderer.render()
         
-        def render(self, layer):
+        def plot(self):
+            self.flight_paths[0].plot()
+        
+        def render(self, layer: QgsVectorLayer):
             """Render the flight path on the specified layer."""
             # Clear existing features
-            layer.startEditing()
-            layer.dataProvider().truncate()
-            layer.commitChanges()
+            # layer.startEditing()
+            # layer.dataProvider().truncate()
+            # layer.commitChanges()
 
-            points = []
-            R = np.ones((3,3))
-            # Render main flight path a line feature
-            pos = self.flight_paths[0].position
-            for event in self.flight_paths[0].get_path():
-                for t in range(0, event.end_time-event.start_time):
-                    p,R_e = event.apply_transformation(pos)
-                    pos = p
-                    points.append(p)
-                    R = R_e**R
-                # Create a feature for each event
-            line = QgsLineString(points)
+            
+
+            line = QgsLineString()
+            self.rubberband.reset()
+            # self.rubberband = QgsRubberBand(canvas, layer.geometryType())
+            self.rubberband.setColor(QColor("red"))
+            # self.rubberBand.reset()
+        # for p in points:
+            
+
+            # points = []
+            for x, _ in self.flight_paths[0].render():
+                # print(x)
+                for p in x.T:
+                    # self.rubberBand.addPoint(QgsPoint(p[0], p[1], p[2]), False)
+                    line.addVertex(QgsPoint(p[0], p[1], p[2]))
+            # print(line.startPoint(), line.endPoint())
+            self.rubberband.addGeometry(QgsGeometry.fromPolyline(line), layer)
+            # self.rubberband.show()
+            # R = np.ones((3,3))
+            # # Render main flight path a line feature
+            # pos = self.flight_paths[0].initial_position
+            # for event in self.flight_paths[0].get_path():
+            #     for t in range(0, event.end_time-event.start_time):
+            #         p,R_e = event.apply_transformation(pos)
+            #         pos = p
+            #         points.append(p)
+            #         R = R_e**R
+            #   Create a feature for each event
             #         line = QgsLineString()
 #         for segment in self.segments:
+
 #             line.addVertex(segment.curve.startPoint())
 #             line.addVertex(segment.curve.endPoint())
             feature = QgsFeature()
-            feature.setGeometry(line)
-            feature.setAttributes([0])  # Attribute to identify main line
-            layer.dataProvider().addFeatures([feature])
-            # layer.dataPovider().setGeometry(QgsGeometry.fromPolygonXY)
+            feature.setGeometry(QgsGeometry.fromPolyline(line))
+            # # # feature.setAttributes([0])  # Attribute to identify main line
+            # # layer.dataProvider().setGeometry()
+            # layer.dataProvider().addFeatures([feature])
+            # # # layer.triggerRepaint()
+            # layer.updateExtents()
+            # # # layer.commitChanges()
+            # layer.triggerRepaint()
             # pass
 
     class FlightEventWidget(QWidget):
@@ -638,7 +432,7 @@ if __name__ == '__main__':
             self.event = event
             self.const = const
             self.setMinimumHeight(20)  # Adjust height based on visual requirements
-            self.active_color = QColor(100, 150, 255) if event.active else QColor(200, 200, 200)
+            self.active_color = QColor(100, 150, 255) if event.isActive else QColor(200, 200, 200)
             self.update_color()
             # self.setMouseTracking(True)
             # Make widget clickable
@@ -661,7 +455,7 @@ if __name__ == '__main__':
             # Toggle the event's active state and update the color
             if self.const:
                 return
-            self.event.active = not self.event.active
+            self.event.active = not self.event.isActive
             self.update_color()
             self.update()  # Redraw the widget with the new color
 
@@ -670,7 +464,7 @@ if __name__ == '__main__':
 
         def update_color(self):
             # Update color based on active state
-            self.active_color = QColor(100, 150, 255) if self.event.active else QColor(200, 200, 200)
+            self.active_color = QColor(100, 150, 255) if self.event.isActive else QColor(200, 200, 200)
         
         def paintEvent(self, event):
             painter = QPainter(self)
@@ -685,22 +479,6 @@ if __name__ == '__main__':
             painter.setPen(Qt.black)
             painter.drawText(rect, Qt.AlignVCenter, f"Begin: {self.event.start_time} End: {self.event.end_time} Direction: {self.event.direction}")
 
-    # class FlightPathWidget(QDockWidget):
-    #     """A dock widget for displaying flight paths."""
-
-    #     def __init__(self, parent=None):
-    #         """Initialize the flight path widget."""
-    #         super().__init__(parent)
-    #         self.setWindowTitle("Flight Paths")
-    #         self.setAllowedAreas(Qt.LeftDockWidgetArea | Qt.RightDockWidgetArea)
-    #         self.setFeatures(QDockWidget.DockWidgetMovable | QDockWidget.DockWidgetFloatable)
-    #         self.list_widget = QListWidget()
-    #         self.setWidget(self.list_widget)
-
-    #     def addFlightPath(self, flight_path: FlightPath):
-    #         """Add a flight path to the list widget."""
-    #         self.list_widget.addItem(flight_path)
-
     class FirstPathWidget(QDockWidget):
         path_changed = pyqtSignal(FlightPath)
         def __init__(self, point: QgsPoint, parent=None):
@@ -713,49 +491,57 @@ if __name__ == '__main__':
             self.top_layout = QVBoxLayout()
             layout = QFormLayout()
             self.main_widget.setLayout(self.top_layout)
-            # pos_layout = QVBoxLayout()
-            pos_label = QLabel("Position:")
-            layout.addWidget(pos_label)
 
             self.x_input = QLineEdit()
-            self.x_input.setText(str(point.x()))
+            self.x_input.setText(f"{point.x():5.2f}")
             self.x_input.setValidator(QDoubleValidator(0, 10000, 5))
             # x_input.setReadOnly(True)
 
             self.y_input = QLineEdit()
-            self.y_input.setText(str(point.y()))
+            self.y_input.setText(f"{point.y():5.2f}")
             self.y_input.setValidator(QDoubleValidator(0, 10000, 5))
             # y_input.setReadOnly(True)
 
             self.z_input = QLineEdit()
-            self.z_input.setText("0")
+            if point.is3D():
+                self.z_input.setText(f"{point.z():5.2f}")
+            else:
+                self.z_input.setText("0,0")
             self.z_input.setValidator(QDoubleValidator(0, 10000, 5))
             # z_input.setReadOnly(True)
 
             # velocity_layout = QHBoxLayout()
             # velocity_label = QLabel("Velocity:")
             self.velocity_input = QLineEdit()
-            self.velocity_input.setText("0")
+            self.velocity_input.setText("100")
             self.velocity_input.setValidator(QIntValidator(0, 1000))
             # velocity_layout.addWidget(velocity_label)
             # velocity_layout.addWidget(velocity_input)
             layout.addRow("Velocity [m/s]:",self.velocity_input)
             self.duration_input = QLineEdit()
-            self.duration_input.setText("0")
+            self.duration_input.setText("100")
             self.duration_input.setValidator(QIntValidator(1, 1000))
-            # duration_input.setWidth(10)
+
+
+            self.heading = QLineEdit()
+            self.heading.setText("0,0")
+            self.heading.setValidator(QIntValidator(0, 360))
+            layout.addRow("Heading [deg]:", self.heading)
+
+            self.inclination = QLineEdit()
+            self.inclination.setText("0,0")
+            self.inclination.setValidator(QIntValidator(0, 100))
+            layout.addRow("Inclination [deg]:", self.inclination)
 
             layout.addRow("X", self.x_input)
             layout.addRow("Y", self.y_input)
             layout.addRow("Z", self.z_input)
-            # layout.addWidget(pos_layout)
 
             layout.addRow("Duration [s]:", self.duration_input)
 
             self.dt_input = QLineEdit()
-            self.dt_input.setText("0.0")
+            self.dt_input.setText("0,0")
             self.dt_input.setValidator(QDoubleValidator(0, 1, 5))
-            # dt_input.setWidth(10)
             layout.addRow("dt [s]:", self.dt_input)
 
             button_layout = QVBoxLayout()
@@ -771,9 +557,12 @@ if __name__ == '__main__':
             self.top_layout.addLayout(button_layout)
         
         def setPoint(self, point: QgsPoint):
-            self.x_input.setText(f"{point.x():5.5f}")
-            self.y_input.setText(f"{point.y():5.5f}")
-            self.z_input.setText("0.0")
+            self.x_input.setText(f"{point.x():5.2f}")
+            self.y_input.setText(f"{point.y():5.2f}")
+            if point.is3D():
+                self.z_input.setText(f"{point.z():5.2f}")
+            else:
+                self.z_input.setText("0.00")
 
         def __add_path(self):
             self.hide()
@@ -783,9 +572,12 @@ if __name__ == '__main__':
             x = float(self.x_input.text().replace(",", "."))
             y = float(self.y_input.text().replace(",", "."))
             z = float(self.z_input.text().replace(",", "."))
-            point = QgsPoint(x=x, y=y, z=z)
-            event = FlightEvent(start_time=0, end_time=end_time, dt=dt, velocity=velocity, angle = 0, direction=FlightEvent.Direction.NONE)
-            self.path_changed.emit(FlightPath(point, event.rotation_matrix, [event]))
+            heading = np.radians(float(self.heading.text().replace(",", ".")))
+            inclination = np.radians(float(self.inclination.text().replace(",", ".")))
+            
+            point = np.array([[x], [y], [z]])
+            event = FlightEvent(start_time=0, end_time=end_time, dt=dt, velocity=velocity, direction=FlightEvent.Direction.NONE)
+            self.path_changed.emit(FlightPath(initial_position=point, start_time=0, end_time=end_time, heading=heading, inclination=inclination, flight_events=[event]))
 
         def __cancel_path(self):
             self.hide()
@@ -802,11 +594,13 @@ if __name__ == '__main__':
             """
             super().__init__(canvas)
             self.canvas = canvas
-        
-        def canvasReleaseEvent(self, e: QgsMapMouseEvent | None) -> None:
-            if e is None:
-                return
-            self.mouse_event.emit(e)
+
+        def canvasPressEvent(self, e: QgsMapMouseEvent):
+            """
+            Handle mouse press events.
+            """
+            if e.button() == Qt.LeftButton:
+                self.mouse_event.emit(e)
     
     class MainFlightPathWindow(QMainWindow):
         """
@@ -832,18 +626,11 @@ if __name__ == '__main__':
             # flight_paths: list[FlightPath] = [FlightPath(events=[FlightEvent(0, tmax, 1, np.identity(3))])]
 
             # self.flight_paths = flight_paths
-            self.gantt_chart = FlightChartWidget()
-            self.first_path_created = False
-            self.first_path_widget = None
-
+            
             self.canvas = QgsMapCanvas()
             self.canvas.setCanvasColor(QColor('white'))
             self.canvas.setRenderFlag(True)
 
-            self.cdt = CurveDrawingTool(self.canvas)
-            self.canvas.setMapTool(self.cdt)
-
-            # Create a QWidget and set it as the central widget
             central_widget = QWidget()
             self.setCentralWidget(central_widget)
 
@@ -851,25 +638,32 @@ if __name__ == '__main__':
             layout = QVBoxLayout(central_widget)
             layout.addWidget(self.canvas)
 
-            # Add Gantt chart to the main window
-            # layout = QHBoxLayout()
-            # layout.addWidget(self.gantt_chart)
+            self.layer = QgsVectorLayer("LineString", "Layer Name", "memory")
+            assert self.layer.isValid(), "Failed to create layer!"
 
-            # widget = QWidget()
-            # widget.setLayout(layout)
-            # self.setCentralWidget(widget)
+            QgsProject.instance().addMapLayer(self.layer)
+            symbol = QgsLineSymbol.createSimple({'color': 'black', 'width': '1'})  # Simple line symbol
+            assert symbol is not None
+            # symbol.setWidth(2.0)  # Set the line width
 
-            layer = QgsVectorLayer("LineString?EPSG:4378", "Layer Name", "memory")
-            if not layer.isValid():
-                print("Layer failed to load!")
-            else:
-                # Add the layer to the current project
-                QgsProject.instance().addMapLayer(layer)
-                self.canvas.setLayers([layer])
-                self.canvas.zoomToFullExtent()
+            renderer = QgsSingleSymbolRenderer(symbol)
+            self.layer.setRenderer(renderer)
 
-            # Initialize the docked panel for editing/adding events
-            self.event_dock_widget = FlightEventDockWidget(self)
+            ce = QgsColorEffect()
+            color = QColor("red")
+            ce.setColorizeColor(color)
+            assert ce is not None
+            renderer.setPaintEffect(ce)  # Apply the color effect to the symbol
+            self.canvas.setLayers([self.layer])
+            self.canvas.setExtent(self.layer.extent())
+            self.cdt = CurveDrawingTool(self.canvas)
+            self.canvas.setMapTool(self.cdt)
+
+            self.first_path_created = False
+            self.first_path_widget = None
+
+            self.event_dock_widget = FlightEventDockWidget()
+            self.gantt_chart = FlightChartWidget(self.canvas)
 
             self.addDockWidget(Qt.RightDockWidgetArea, self.event_dock_widget)
             # self.addDockWidget(Qt.BottomDockWidgetArea, self.gantt_chart)
@@ -879,10 +673,20 @@ if __name__ == '__main__':
             self.event_dock_widget.event_saved.connect(self.gantt_chart.add_event)
             self.event_dock_widget.event_modified.connect(self.gantt_chart.refresh_display)
 
-            self.cdt.mouse_event.connect(self.__canvas_release_event)
-            # self.event_dock_widget.hide()  # Start hidden
+            self.gantt_chart.time_range_changed.connect(self.__render_path)
+            self.event_dock_widget.event_saved.connect(self.__render_path)
+            self.event_dock_widget.event_modified.connect(self.__render_path)
 
-        # def __show_first_path_widget(self, pos:QgsPoint)
+            self.cdt.mouse_event.connect(self.__canvas_release_event)
+
+        def __render_path(self):
+            """
+            Render a flight path on the map canvas.
+            """
+            self.gantt_chart.render(self.layer)
+            # self.canvas.refresh()
+            # self.canvas.zoomToFullExtent()
+            # self.gantt_chart.plot()
 
         def __canvas_release_event(self, e: QgsMapMouseEvent | None) -> None:
             """Handle mouse release event on the map canvas."""
@@ -893,8 +697,9 @@ if __name__ == '__main__':
                 transformed_point = self.canvas.getCoordinateTransform()
                 if transformed_point is None:
                     return
-                point = transformed_point.toMapCoordinates(e.pos())
-                print(point, e.pos(), e.mapPoint())
+                point = QgsPoint(transformed_point.toMapCoordinates(e.pos()))
+                point.setZ(1000.0)
+                # print(point, e.pos(), e.mapPoint())
                 if not self.first_path_created:
                     if self.first_path_widget is None:
                         self.first_path_widget = FirstPathWidget(point)
@@ -904,9 +709,6 @@ if __name__ == '__main__':
                         self.first_path_widget.setPoint(point)
                         self.first_path_widget.show()
 
-                # if len(self.gantt_chart.flight_paths) == 0:
-                    # self.gantt_chart.a
-                    # pass
         def __add_first_path(self, path: FlightPath) -> None:
             """Add a new FlightPath to the Gantt chart.
 
@@ -917,8 +719,9 @@ if __name__ == '__main__':
             """
             if self.first_path_created:
                 return
-            self.gantt_chart.add_event(path.events[0], path.position)
+            self.gantt_chart.add_event(path.flight_events[0], path.initial_position)
             self.first_path_created = True
+            self.addDockWidget(Qt.BottomDockWidgetArea, self.gantt_chart)
 
         def add_new_event(self, start_time: int, end_time: int, dt: float, velocity:int, angle: float, direction: FlightEvent.Direction, active: bool) -> None:
             """Add a new FlightEvent to the selected FlightPath.
@@ -932,7 +735,7 @@ if __name__ == '__main__':
                 active (bool): Whether the event is active.
             """
             # Example logic to add a new event to the first FlightPath (customize as needed)
-            new_event = FlightEvent(start_time=start_time, end_time=end_time, dt=dt, velocity=velocity, angle=angle, direction=direction, active=active)
+            new_event = FlightEvent(start_time=start_time, end_time=end_time, dt=dt, velocity=velocity, theta=angle, direction=direction, isActive=active)
             self.gantt_chart.add_event(new_event)
 
         def highlight_event_on_map(self, event):
@@ -952,82 +755,6 @@ if __name__ == '__main__':
             self.highlight_band.setColor(QColor(255, 0, 0, 150))  # Change to red for clicked highlight
             self.highlight_band.show()
 
-    # class MainWindow(QMainWindow):
-    #     def __init__(self):
-    #         super().__init__()
-
-    #         # Create a QgsMapCanvas widget
-    #         self.canvas = QgsMapCanvas()
-    #         self.canvas.setCanvasColor(QColor('white'))
-    #         self.canvas.setRenderFlag(True)
-
-    #         # Create a QWidget and set it as the central widget
-    #         central_widget = QWidget()
-    #         self.setCentralWidget(central_widget)
-
-    #         # Create a QVBoxLayout to contain the canvas
-    #         layout = QVBoxLayout(central_widget)
-    #         layout.addWidget(self.canvas)
-
-
-
-    #         # Load a vector layer (add your own data path here)
-    #         layer = QgsVectorLayer("LineString", "Layer Name", "memory")
-    #         if not layer.isValid():
-    #             print("Layer failed to load!")
-    #         else:
-    #             # Add the layer to the current project
-    #             QgsProject.instance().addMapLayer(layer)
-    #             self.canvas.setLayers([layer])
-    #             self.canvas.zoomToFullExtent()
-
-    #         # Add import dialog, but don't show it yet
-    #         self.impex = id.ImpexDialog(self.canvas, self)
-
-    #         # Add zoom and pan functionalities
-    #         self.init_tools()
-
-    #         # Create a menu for zoom/pan actions
-    #         self.create_menu()
-
-
-    #     def init_tools(self):
-    #         # Create the map tools for zoom and pan
-    #         self.pan_tool = QgsMapToolPan(self.canvas)
-    #         self.zoom_in_tool = QgsMapToolZoom(self.canvas, False)  # False means zoom in
-    #         self.zoom_out_tool = QgsMapToolZoom(self.canvas, True)  # True means zoom out
-    #         self.cdt = cdt.CurveDrawingTool(self.canvas)
-
-    #         # Set the initial map tool to pan
-    #         self.canvas.setMapTool(self.cdt)
-
-    #     def create_menu(self):
-    #         # Add a menu to switch between zoom and pan tools
-    #         self.menubar = QMenuBar()
-    #         tool_menu = self.menubar.addMenu("Tools")
-
-    #         # Pan action
-    #         pan_action = QAction("Pan", self)
-    #         pan_action.triggered.connect(lambda: self.canvas.setMapTool(self.pan_tool))
-    #         tool_menu.addAction(pan_action)
-
-    #         # Zoom in action
-    #         zoom_in_action = QAction("Zoom In", self)
-    #         zoom_in_action.triggered.connect(lambda: self.canvas.setMapTool(self.zoom_in_tool))
-    #         tool_menu.addAction(zoom_in_action)
-
-    #         # Zoom out action
-    #         zoom_out_action = QAction("Zoom Out", self)
-    #         zoom_out_action.triggered.connect(lambda: self.canvas.setMapTool(self.zoom_out_tool))
-    #         tool_menu.addAction(zoom_out_action)
-
-    #         cdt_action = QAction("CurveDrawingTool", self)
-    #         cdt_action.triggered.connect(lambda: self.canvas.setMapTool(self.cdt))
-    #         tool_menu.addAction(cdt_action)
-
-    #         import_action = QAction("Import", self)
-    #         import_action.triggered.connect(lambda: self.cdt.show())
-
 
     # Initialize QGIS resources
     QgsApplication.setPrefixPath("/path/to/qgis/installation", True)
@@ -1043,5 +770,5 @@ if __name__ == '__main__':
     # Run the application loop
     app.exec_()
 
-    # Exit QGIS when application closes
+    # Exit QGIS when  application closes
     qgs.exitQgis()
