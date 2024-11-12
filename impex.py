@@ -29,7 +29,7 @@ from qgis.PyQt.QtWidgets import QAction
 from .resources import *
 # Import the code for the dialog
 from .impex_dialog import ImpexDialog
-import curvedrawingtool as cdt
+from FlightPath import CurveDrawingTool as cdt
 import os.path
 
 
@@ -173,18 +173,6 @@ class Impex:
             callback=(lambda : self.iface.mapCanvas().setMapTool(self.curve_tool)),
             parent=self.iface.mainWindow())
 
-        self.add_action(
-            icon_path="",
-            text="Undo",
-            callback=self.curve_tool.undo,
-            parent=self.iface.mainWindow())
-
-        self.add_action(
-            icon_path="",
-            text="Redo",
-            callback=self.curve_tool.redo,
-            parent=self.iface.mainWindow())
-
         # will be set False in run()
         self.first_start = True
 
@@ -204,7 +192,7 @@ class Impex:
         # plugin is started
         if self.first_start is True:
             self.first_start = False
-            self.dlg = ImpexDialog(canvas=self.iface.mapCanvas)
+            self.dlg = ImpexDialog(canvas=self.iface.mapCanvas())
 
         # show the dialog
         self.dlg.show()

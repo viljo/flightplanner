@@ -1,13 +1,6 @@
 
-from qgis.core import QgsCurve, QgsLineString, QgsFeature, QgsVectorLayer, QgsPoint, QgsPointXY, QgsProject, QgsTextAnnotation, QgsRendererCategory, QgsCategorizedSymbolRenderer, QgsSymbol
-from qgis.PyQt.QtGui import QColor
-from qgis.PyQt.QtGui import QTextDocument
-# from qgis.PyQt.QtWidgets import QMenuBar, QMainWindow, QApplication, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QFormLayout, QLineEdit, QCheckBox, QDockWidget, QTableWidget, QListWidget, QHeaderView, QAbstractScrollArea, QButtonGroup
-# from qgis.PyQt.QtCore import Qt, QRect, pyqtSignal
-from qgis.PyQt.QtCore import QPointF, QSizeF                  
 from .curve_calculations import rotationMatixAroundZaxis
 from .FlightEvent import FlightEvent
-import matplotlib.pyplot as plt
 import numpy as np
 
 
@@ -75,28 +68,6 @@ class FlightPath():
 
         return position_and_rotations
 
-        
-    def plot(self):
-        """Runs render and plots the result with pyplot"""
-        position_and_rotations = self.render()
-        ax = plt.figure().add_subplot(projection='3d')
-        ax.scatter(0,0,0)
-        i = 0 
-        for (x, R) in position_and_rotations:
-            ax.plot(x[0,:], x[1,:], x[2,:],label='%s data' % i)
-            ax.legend(['turn %s' %i, ])
-            i = i + 1
-
-        plt.legend()
-
-        ax.set_xlabel('X')
-        ax.set_ylabel('Y')
-        ax.set_zlabel('Z')
-
-        plt.show()
-
-
-    
     def add_event(self, new_event: FlightEvent):
         """
         Adds FlightEvent to FlightPath
