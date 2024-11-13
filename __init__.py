@@ -36,7 +36,7 @@ def classFactory(iface):  # pylint: disable=invalid-name
 if __name__ == '__main__':
     from qgis.PyQt.QtGui import QColor
     from qgis.PyQt.QtWidgets import QMainWindow, QApplication, QWidget, QVBoxLayout
-    from qgis.core import QgsApplication, QgsVectorLayer, QgsProject,QgsLineSymbol, QgsColorEffect, QgsSingleSymbolRenderer
+    from qgis.core import QgsApplication, QgsVectorLayer, QgsProject,QgsLineSymbol, QgsPoint, QgsFeature,QgsGeometry, QgsSingleSymbolRenderer
     from qgis.gui import QgsMapCanvas
     import sys
     from FlightPath import CurveDrawingTool as cdt
@@ -66,6 +66,8 @@ if __name__ == '__main__':
             self.canvas = QgsMapCanvas()
             self.canvas.setCanvasColor(QColor('white'))
             self.canvas.setRenderFlag(True)
+            self.canvas.enableAntiAliasing(True)
+
 
             central_widget = QWidget()
             self.setCentralWidget(central_widget)
@@ -74,24 +76,28 @@ if __name__ == '__main__':
             layout = QVBoxLayout(central_widget)
             layout.addWidget(self.canvas)
 
-            self.layer = QgsVectorLayer("LineString", "Layer Name", "memory")
+            self.layer = QgsVectorLayer("LineString?EPSG:4976", "Layer Name", "memory")
             assert self.layer.isValid(), "Failed to create layer!"
 
             QgsProject.instance().addMapLayer(self.layer)
-            symbol = QgsLineSymbol.createSimple({'color': 'black', 'width': '1'})  # Simple line symbol
+            symbol = QgsLineSymbol.createSimple({'color': 'red', 'width': '1', 'line_style':'solid'})  # Simple line symbol
             assert symbol is not None
-            # symbol.setWidth(2.0)  # Set the line width
 
             renderer = QgsSingleSymbolRenderer(symbol)
             self.layer.setRenderer(renderer)
 
-            ce = QgsColorEffect()
-            color = QColor("red")
-            ce.setColorizeColor(color)
-            assert ce is not None
-            renderer.setPaintEffect(ce)  # Apply the color effect to the symbol
+            provider = self.layer.dataProvider()
+            assert provider is not None
+
+            feature = QgsFeature()
+            line = QgsGeometry.fromPolyline([QgsPoint(0, 0), QgsPoint(0, 1)])
+            feature.setGeometry(line)
+            provider.addFeatures([feature])
+            self.layer.updateExtents()
+
             self.canvas.setLayers([self.layer])
-            self.canvas.setExtent(self.layer.extent())
+            self.canvas.setCurrentLayer(self.layer)
+            self.canvas.setExtent(self.layer.extent().buffered(1))
             self.cdt = cdt.CurveDrawingTool(self.canvas)
             self.canvas.setMapTool(self.cdt)
 
