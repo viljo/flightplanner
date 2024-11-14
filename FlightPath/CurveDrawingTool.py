@@ -13,7 +13,7 @@ class CurveDrawingTool(QgsMapTool):
             canvas (QgsMapCanvas): The map canvas to draw on.
         """
         super().__init__(canvas)
-        self.first_path_created = False
+        self.first_path_created = []
         self.first_path_widget = None
 
         self.event_dock_widget = FlightEventDockWidget()
@@ -44,10 +44,10 @@ class CurveDrawingTool(QgsMapTool):
         Args:
             path (FlightPath): The new FlightPath to add.
         """
-        if self.first_path_created:
+        if self.gantt_chart.currentId in self.first_path_created:
             return
         self.gantt_chart.add_event(path.flight_events[0], path.initial_position)
-        self.first_path_created = True
+        self.first_path_created.append(self.gantt_chart.currentId)
         self.canvas().window().addDockWidget(Qt.BottomDockWidgetArea, self.gantt_chart)
 
     def add_new_event(self, start_time: int, end_time: int, dt: float, velocity:int, angle: float, direction: FlightEvent.Direction, active: bool) -> None:
@@ -87,8 +87,6 @@ class CurveDrawingTool(QgsMapTool):
         """
         Handle mouse press events.
         """
-        if e is None:
-            return
         if e.button() == Qt.LeftButton:
             # Get the clicked position
             transformed_point = self.canvas().getCoordinateTransform()
@@ -97,7 +95,7 @@ class CurveDrawingTool(QgsMapTool):
             point = QgsPoint(transformed_point.toMapCoordinates(e.pos()))
             point.setZ(1000.0)
             # print(point, e.pos(), e.mapPoint())
-            if not self.first_path_created:
+            if self.gantt_chart.currentId not in self.first_path_created:
                 if self.first_path_widget is None:
                     self.first_path_widget = FirstPathWidget(point)
                     self.first_path_widget.path_changed.connect(self.__add_first_path)
