@@ -29,7 +29,7 @@ def test_import_and_export_single_layer():
     assert len(layers) == 1
 
     o_export = oi.OpenInventor.fromQGisLayers(layers)
-    # assert o_export == o_import
+    assert o_export == o_import
     assert f"{o_import}" == f"{o_export}"
 
 def test_import_and_export_multiple_layers():
@@ -39,5 +39,5 @@ def test_import_and_export_multiple_layers():
 
     o_export = oi.OpenInventor.fromQGisLayers(layers)
 
-    # assert o_export == o_import
+    assert o_export == o_import
     assert f"{o_import}" == f"{o_export}"
