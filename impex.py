@@ -26,10 +26,9 @@ from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QAction
 
 # Initialize Qt resources from file resources.py
-from .resources import *
 # Import the code for the dialog
 from .impex_dialog import ImpexDialog
-from FlightPath import CurveDrawingTool as cdt
+from .export_dialog import ExportDialog
 import os.path
 
 
@@ -163,18 +162,19 @@ class Impex:
         self.add_action(
             icon_path,
             text=self.tr(u'Import'),
-            callback=self.run,
+            callback=self.run_import,
             parent=self.iface.mainWindow())
 
-        self.curve_tool = cdt.CurveDrawingTool(self.iface.mapCanvas())
         self.add_action(
-            icon_path="",
-            text="Curve Tool",
-            callback=(lambda : self.iface.mapCanvas().setMapTool(self.curve_tool)),
+            icon_path,
+            text=self.tr(u'Export'),
+            callback=self.run_export,
             parent=self.iface.mainWindow())
+
 
         # will be set False in run()
-        self.first_start = True
+        self.first_start_import = True
+        self.first_start_export = True
 
     def unload(self):
         """Remove the plugin menu item and icon from QGIS GUI."""
@@ -184,20 +184,40 @@ class Impex:
                 action)
             self.iface.removeToolBarIcon(action)
 
-    def run(self):
+    def run_import(self):
         """Run method that performs all the real work."""
         # Create the dialog with elements (after translation)
         # and keep reference
         # Only create GUI ONCE in callback, so that it will only load when the
         # plugin is started
-        if self.first_start is True:
-            self.first_start = False
-            self.dlg = ImpexDialog(canvas=self.iface.mapCanvas())
+        if self.first_start_import is True:
+            self.first_start_import = False
+            self.dlg_import = ImpexDialog(canvas=self.iface.mapCanvas())
 
         # show the dialog
-        self.dlg.show()
+        self.dlg_import.show()
         # Run the dialog event loop
-        result = self.dlg.exec_()
+        result = self.dlg_import.exec_()
+        # See if OK was pressed
+        if result:
+            # Do something useful here - delete the line containing pass and
+            # substitute with your code.
+            pass
+
+    def run_export(self):
+        """Run method that performs all the real work."""
+        # Create the dialog with elements (after translation)
+        # and keep reference
+        # Only create GUI ONCE in callback, so that it will only load when the
+        # plugin is started
+        if self.first_start_export is True:
+            self.first_start_export = False
+            self.dlg_export = ExportDialog(canvas=self.iface.mapCanvas())
+
+        # show the dialog
+        self.dlg_export.show()
+        # Run the dialog event loop
+        result = self.dlg_export.exec_()
         # See if OK was pressed
         if result:
             # Do something useful here - delete the line containing pass and

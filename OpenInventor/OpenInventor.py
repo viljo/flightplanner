@@ -1,12 +1,174 @@
 from .lexer import lexer
 from .parser import parser
-from qgis.core import QgsMapLayer, QgsVectorLayer, QgsRenderContext, QgsLineSymbolLayer, QgsWkbTypes, QgsGeometryCollection
-from qgis.core import QgsLineString, QgsPoint, QgsFeature, QgsGeometry, QgsLineSymbol, QgsSingleSymbolRenderer
+from typing import List
+from qgis.core import QgsTextFormat, QgsExpression, QgsExpressionContext, QgsAnnotationPointTextItem, QgsAnnotationLayer, QgsGeometryCollection, QgsMapLayer, QgsVectorLayer, QgsRenderContext, QgsLineSymbolLayer, QgsWkbTypes, QgsFeatureRequest
+from qgis.core import QgsLineString, QgsPointXY, QgsPoint, QgsFeature, QgsGeometry, QgsLineSymbol, QgsSingleSymbolRenderer
 from qgis.PyQt.QtWidgets import QWidget
-from qgis.PyQt.QtGui import QColor
-from collections.abc import Collection
+from qgis.PyQt.QtGui import QColor, QFont
+import math
+import os
 
 type Value = str | int | float | list[float] | list[int]
+
+
+def get_labels(layer: QgsVectorLayer) -> list[QgsAnnotationPointTextItem]:
+    """
+    Get all labels on current layer.
+
+    Returns a list of QgsAnnotationPointTextItem.
+    """
+    labels = []
+    features = layer.getFeatures()
+    if features is None or not features.isValid():
+        return []
+
+    labeling = layer.labeling()
+    if labeling is None:
+        return []
+
+    settings = labeling.settings()
+    if settings is None:
+        return []
+
+    format = QgsTextFormat(settings.format())
+
+    types = [QgsWkbTypes.Point, QgsWkbTypes.PointZ]
+    for feature in features:
+        geom = feature.geometry()
+        print(f"{geom=}")
+        if geom is None:
+            continue
+        if geom.wkbType() in types:
+            context = QgsExpressionContext()
+            expression = QgsExpression(settings.fieldName)
+            context.setFeature(feature)
+            expression.prepare(context)
+            value = expression.evaluate(context)
+            if value is None or len(value) == 0:
+                continue
+            item = QgsAnnotationPointTextItem(str(value), QgsPointXY(geom.get()))
+            item.setFormat(format)
+            labels.append(item)
+    return labels
+
+
+def get_vertices(layer: QgsVectorLayer) -> tuple[list[QgsPoint], list[int]]:
+    """
+    Get all vertices on current layer.
+
+    Returns a tuple of a list of QgsPoint and a list of integers.
+    """
+    coords = []
+    features = layer.getFeatures()
+    coord_index = []
+    current_index = 0
+    types = [QgsWkbTypes.Point, QgsWkbTypes.PointZ]
+    for feature in features:
+        geom = feature.geometry()
+        current_type = geom.wkbType()
+        if current_type in types:
+            point = geom.get()
+            if point not in coords:
+                coords.append(point)
+                coord_index.append(current_index)
+                current_index += 1
+        else:
+            line = geom.get().points()
+            for point in line:
+                if point not in coords:
+                    coords.append(point)
+                    coord_index.append(current_index)
+                    current_index += 1
+            coord_index.append(-1)  # End of this line segment
+    return coords, coord_index
+
+
+def get_symbols(renderer) -> tuple[QColor, float]:
+    """
+    Get Symbols from renderer.
+
+    Retruns a color and a line width.
+    Default values are empty QColor and 1.0
+    """
+    def should_set_color(current: QColor, other: QColor):
+        """Closure to check wether the symbol color should be used."""
+        return current == QColor() and other != QColor()
+
+    line_width = 1.0
+    color = QColor()
+    if isinstance(renderer, QgsSingleSymbolRenderer):
+        symbols = renderer.symbols(QgsRenderContext())
+
+        # Iterate over the symbols and their layers
+        for symbol in symbols:
+            for symbol_layer in symbol.symbolLayers():
+                # Check if it's a line symbol layer
+                if isinstance(symbol_layer, QgsLineSymbolLayer):
+                    line_width = symbol_layer.width()
+                if should_set_color(color, symbol_layer.color()):
+                    color = symbol_layer.color()
+    return color, line_width
+
+
+class TimeScaleLineWidget(QgsGeometryCollection):
+    """A"""
+
+    def __init__(self, line: QgsLineString, color=QColor("blue")):
+        """Create a TimeScaleLineWidget using a QgsLineString."""
+        super().__init__()
+
+        # Parameters for the time scale
+        self.start_time = 0  # t0, the end of the line
+        self.end_time = 200  # t_end, the start of the line
+        self.line_length = line.length3D()  # Length of the line in pixels
+        self.height = 50  # The vertical height at which the line is drawn
+        self.min_tick_interval = 1  # Minimum tick interval (at t0)
+        self.max_tick_interval = 30  # Maximum tick interval (at the end of the line)
+        self.color = color
+
+        self.setMinimumSize(self.line_length + 50, 100)
+
+    def time_to_pixel(self, t):
+        """Convert a time value (from 0 to max_time) to pixel position along the line."""
+        return self.line_length - (t / self.max_time) * self.line_length
+
+    def get_tick_interval(self, t):
+        """Get the tick interval based on the time, using a progressive scale."""
+        # Use a logarithmic or exponential scale for the tick interval progression
+        scale_factor = 1 + (math.log(1 + t) / math.log(1 + self.max_time)) * (self.max_tick_interval - self.min_tick_interval)
+        return self.min_tick_interval * scale_factor
+
+    def paintEvent(self, event):
+        """Paint the time scale line widget."""
+        painter = QPainter()
+        pen = QPen(self.color, 2)
+        painter.setPen(pen)
+
+        # Draw the base line
+        start_x = 25  # Starting point (leave some margin)
+        end_x = start_x + self.line_length
+        painter.drawLine(start_x, self.height, end_x, self.height)
+
+        # Now draw the time ticks along the line
+        current_time = 0
+        current_pos = end_x  # Start at the end of the line (t0)
+
+        while current_time <= self.max_time:
+            # Calculate the current tick interval
+            tick_interval = self.get_tick_interval(current_time)
+
+            # Convert the current time to a pixel position
+            pixel_pos = self.time_to_pixel(current_time)
+
+            # Draw the tick
+            painter.drawLine(pixel_pos + start_x, self.height - 5, pixel_pos + start_x, self.height + 5)
+
+            # Draw the time label for every tick
+            painter.drawText(pixel_pos + start_x - 10, self.height + 20, f"{int(current_time)}s")
+
+            # Move to the next tick (increased by the current tick interval)
+            current_time += tick_interval
+
 
 class Property:
     """A property is used in the OpenInventor contaxt as a member value."""
@@ -17,46 +179,55 @@ class Property:
         self.value = value
 
     def __eq__(self, other: object) -> bool:
+        """Check if two properties are equal.
+
+        Returns False if the objects are different.
+        """
         if not isinstance(other, Property):
             return NotImplemented
         if self.name != other.name:
             return False
-        if isinstance(self.value, Collection):
-            if not isinstance(other.value, Collection):
+        if isinstance(self.value, list):
+            if not isinstance(other.value, list):
                 return False
             if len(self.value) != len(other.value):
                 return False
             return self.value == other.value
         else:
-            if isinstance(other.value, Collection):
+            if isinstance(other.value, list):
                 return False
             return self.value == other.value
 
     def __lt__(self, other: object) -> bool:
+        """
+        Check if a Property is less than another.
+
+        Returns True if self is considered less than the other.
+        """
         if not isinstance(other, Property):
             return NotImplemented
         return self.name < other.name
 
     def __repr__(self, level=0) -> str:
         """Export a Property as string."""
-        indents = f"{"\t"*level}"
-        if self.name == "points":
+        indents = f"{"\t" * level}"
+        if self.name == "point":
             valuestr = "[\n"
-            if not isinstance(self.value, Collection):
-                return  "invalid"
-            for i,v in enumerate(self.value):
-                if i%3 == 0 and i != 0:
-                    valuestr += f",\n{indents}\t{str(v)}"
+            if not isinstance(self.value, list):
+                return "invalid"
+            for i, v in enumerate(self. value):
+                if i % 3 == 0 and i != 0:
+                    valuestr += f",\n\t{indents}{str(v)}"
                 elif i == 0:
-                    valuestr += f"{indents}\t{str(v)}"
+                    valuestr += f"\t{indents}{str(v)}"
                 else:
                     valuestr += f" {str(v)}"
-            valuestr += f"\n{indents}]\n"
+            valuestr += f"\n{indents}]"
             return f"{indents}{self.name} {valuestr}"
         elif self.name == "coordIndex":
-            if not isinstance(self.value, Collection) or len(self.value) != 3:
+            if not isinstance(self.value, list):
                 return f"{indents}{self.name} [\n{indents} invalid\n{indents}]\n"
-            return f"{indents}{self.name} [\n {indents}\t{self.value[0]}\n {indents}\t{self.value[1]}\n {indents}\t{self.value[2]}\n{indents}]"
+            return f"{indents}{self.name} [\n\t{indents}{f"\n{indents}\t".join([str(v) for v in self.value])}\n{indents}]"
         return f"{indents}{self.name} {self.value if isinstance(self.value, (int, float, str)) else " ".join([str(v) for v in self.value])}"
 
 
@@ -77,8 +248,40 @@ class Node():
             self.nodes = []
         self.properties = []
 
-    def add_node(self, node: 'Node') -> None:
+    def __eq__(self, other: object) -> bool:
+        """
+        Check if two nodes are equal.
+
+        Returns False if the objects are different."""
+        if not isinstance(other, Node):
+            return NotImplemented
+
+        if self.name != other.name:
+            return False
+        if len(self.nodes) != len(other.nodes):
+            return False
+        if len(self.properties) != len(other.properties):
+            return False
+
+        if self.properties.sort() != other.properties.sort():
+            return False
+
+        return self.nodes.sort() == other.nodes.sort()
+
+    def __lt__(self, other: object) -> bool:
+        """
+        Check if this Node is less than the oother.
+
+        Returns True if self is considered less than the other.
+        """
+        if not isinstance(other, Node):
+            return NotImplemented
+        return self.name < other.name
+
+    def add_node(self, node: "Node | None") -> None:
         """Add a node to this node."""
+        if node is None:
+            return
         self.nodes.append(node)
 
     def add_property(self, prop: Property) -> None:
@@ -87,114 +290,110 @@ class Node():
 
     def __repr__(self, level=0) -> str:
         """Export a node as string."""
+        indent = f"{"\t" * level}"
         nodestr = "\n".join([n.__repr__(level+1) for n in self.nodes])
-        propstr = "\n".join([p.__repr__(level+1) for p in self.properties])
         if len(self.properties) == 0:
-            ret = f"{"\t" * level}{self.name} {{\n{nodestr}{"\t" * level}}}\n"
+            ret = f"{indent}{self.name} {{\n{nodestr}{indent}}}\n"
         else:
-            ret = f"{"\t" * level}{self.name} {{\n{propstr}\n{nodestr}{"\t" * level}}}\n"
+            propstr = "\n".join([p.__repr__(level+1) for p in self.properties])
+            ret = f"{indent}{self.name} {{\n{propstr}\n{nodestr}{indent}}}\n"
         return ret
-    
-    def __eq__(self, other: object) -> bool:
-        if not isinstance(other, Node):
-            return NotImplemented
-        if self.name != other.name:
-            return False
-        if len(self.nodes) != len(other.nodes):
-            return False
-        if len(self.properties) != len(other.properties):
-            return False
-        self.nodes.sort()
-        other.nodes.sort()
-        self.properties.sort()
-        other.properties.sort()
-        for i in range(len(self.nodes)):
-            if self.nodes[i] != other.nodes[i]:
-                return False
-        for i in range(len(self.properties)):
-            if self.properties[i] != other.properties[i]:
-                return False
-        return True
-    
-    def __lt__(self, other: object) -> bool:
-        if not isinstance(other, Node):
-            return NotImplemented
-        return self.name < other.name
-    
+
     @staticmethod
-    def fromQGisLayer(layer: QgsVectorLayer):
+    def fromQGisLayer(layer: QgsMapLayer):
         """
         Create OpenInventor from a QGsVectorLayer.
 
         Uses all geometries from all layers.
-        Returns None if 
+        Returns None if
             renderer is invalid
             renderer().paintEffect() isnt a QgsColorEffect
             geometries are invalid
         """
-        def get_verticies(layer: QgsVectorLayer) -> tuple[Collection[QgsPoint], Collection[int]]:
-            """Get all verticies on current layer."""
-            coords = []
-            features = layer.getFeatures()
-            coord_index = []
-            current_index = 0
-            for feature in features:
-                geom = feature.geometry()
-                if geom.type() == QgsWkbTypes.LineGeometry:
-                    line = geom.constGet().points()
-                    print(line)
-                    for point in line:
-                        if point not in coords:
-                            coords.append(point)
-                            coord_index.append(current_index)
-                            current_index += 1
-                    coord_index.append(-1)  # End of this line segment
-            return coords, coord_index
-        
-        def get_symbols(renderer) -> tuple[QColor, float]:
-            """
-            Get Symbols from renderer.
-            
-            Retruns a color and a line width.
-            Default values are empty QColor and 1.0
-            """
-            def should_set_color(current: QColor, other: QColor):
-                """Closure to check wether the symbol color should be used."""
-                return current == QColor() and other != QColor()
-            
-            line_width = 1.0
-            color = QColor()
-            if isinstance(renderer, QgsSingleSymbolRenderer):
-                symbols = renderer.symbols(QgsRenderContext())
+        if isinstance(layer, QgsVectorLayer):
+            coords, coord_index = get_vertices(layer)
+            if len(coords) == 0:
+                return None
+            if len(coord_index) == 0:
+                return None
 
-                # Iterate over the symbols and their layers
-                for symbol in symbols:
-                    for symbol_layer in symbol.symbolLayers():
-                        # Check if it's a line symbol layer
-                        if isinstance(symbol_layer, QgsLineSymbolLayer):
-                            line_width = symbol_layer.width()
-                        if should_set_color(color, symbol_layer.color()):
-                            color = symbol_layer.color()
-            return color, line_width
-        
-        coords, coord_index = get_verticies(layer)
+            renderer = layer.renderer()
+            if renderer is None:
+                return None
 
-        renderer = layer.renderer()
-        if renderer is None:
-            return None
-        
-        color, line_width = get_symbols(renderer)
-        
-
-        return Node.fromQGis(coords, coord_index, color=color, linewidth=line_width)
+            color, line_width = get_symbols(renderer)
+            root = Node.fromQGis(coords, coord_index, color=color, linewidth=line_width)
+            root.add_node(Node.fromQGisAnnotations(get_labels(layer)))
+            return root
 
     @staticmethod
-    def fromQGis(coords: Collection[QgsPoint], coord_index: Collection[int], color: QColor=QColor("red"), linewidth: float=1.0):
+    def fromQGisAnnotations(annotations: list[QgsAnnotationPointTextItem], height:float = 100000):
+        """
+        Create Node data from a list of annotations.
+
+        Returns None if annotations are invalid.
+
+        Note: Annotations are exported using the Open Inventor format.
+        url: https://mevislabdownloads.mevis.de/docs/current/////MeVis/ThirdParty/Documentation/Publish/OpenInventorReference
+        """
+        if len(annotations) == 0:
+            return None
+
+        textNodes = Node("Separator")
+        for t in annotations:
+            if t.point().isEmpty():
+                return None
+            root = Node("Separator")
+            format = t.format()
+            color: QColor = format.color()
+            font: QFont = format.font()
+            isBold: bool = font.bold()
+            isItalic: bool = font.italic()
+            style = "NONE"
+            if isBold:
+                style = "BOLD"
+            if isItalic:
+                style = "ITALIC"
+            fontSize = font.size()
+
+            fontStyle = Node("FontStyle")
+            fontStyle.add_property(Property("name", "defaultFont"))
+            fontStyle.add_property(Property("size", fontSize))
+            fontStyle.add_property(Property("style", style))
+
+            root.add_node(fontStyle)
+
+            rotation = Node("Rotation")
+            rotation.add_property(Property("rotation", [math.cos(t.angle()), math.sin(t.angle()), 1, 0]))
+
+            root.add_node(rotation)
+
+            colorNode = Node("Material")
+            colorNode.add_property(Property("emissiveColor",[color.redF(), color.greenF(), color.blueF()]))
+
+            root.add_node(colorNode)
+
+            position = Node("Translation")
+            position.add_property(Property("translation", [t.point().x(), t.point().y(), height]))
+
+            root.add_node(position)
+
+            textNode = Node("Text3")
+            textNode.add_property(Property("string", t.text()))
+            root.add_node(textNode)
+            textNodes.add_node(root)
+
+        return textNodes
+
+    @staticmethod
+    def fromQGis(coords: list[QgsPoint], coord_index: list[int], color: QColor=QColor("red"), linewidth: float=1.0):
         """
         Create Node data from a geometry collection.
-        
+
         Returns None if collection is invalid.
         """
+        assert len(coords) > 0
+        assert len(coord_index) > 0
         root = Node("Separator")
 
         drawstyle = Node("DrawStyle")
@@ -209,17 +408,22 @@ class Node():
         coordNode = Node("Coordinate3")
         coordList = []
         for c in coords:
-            coordList.extend([c.x(), c.z(), c.y()])
+            coordList.extend([c.y(), c.z(), c.x()])
         coordNode.add_property(Property("point", coordList))
         root.add_node(coordNode)
 
         indexLineSet = Node("IndexLineSet")
         indexLineSet.add_property(Property("coordIndex", coord_index))
-        
+
         root.add_node(indexLineSet)
         return root
 
     def toVectorLayers(self) -> list[QgsVectorLayer]:
+        """
+        Create a list of QgsVectorLayers from a Node.
+
+        Returns a list of QgsVectorLayers.
+        """
         line = QgsLineString()
         layers = []
         layer = QgsVectorLayer("LineString", "ImportedLayer", "memory")
@@ -246,20 +450,18 @@ class Node():
                 for p in n.properties:
                     if p.name == "point":
                         if isinstance(p.value, list):
-                            if len(p.value) % 3 != 0 and  len(p.value) == 0:
+                            if len(p.value) % 3 != 0 and len(p.value) != 0:
                                 continue
-                            # TODO: Fix stride to not use extra variable
-                            index = 0
-                            while index < len(p.value):
-                                line.addVertex(QgsPoint(p.value[index], p.value[index+2], p.value[index+1]))
-                                index += 3
+                            for index in range(0, len(p.value), 3):
+                                line.addVertex(QgsPoint(p.value[index], p.value[index + 1], p.value[index + 2]))
+
                     elif p.name == "emissiveColor":
                         color = QColor.fromRgbF(p.value[0], p.value[1], p.value[2])
                     elif p.name == "linewidth":
                         # parsed value is always a list, even if it's a single value
                         lineWidth = float(p.value[0])
+                    # elif p.name == "coordIndex":
 
-        # ce.setColorizeColor(color)
         symbol.setWidth(lineWidth)  # Set the line width
         symbol.setColor(color)  # Apply the color effect to the symbol
         feature = QgsFeature()
@@ -271,27 +473,42 @@ class Node():
         dp.addFeature(feature)
 
         # Update the layer's extent after adding the feature
-        layer.updateExtents()  
+        layer.updateExtents()
 
         # Set the renderer's symbol with the applied color effect
         layer.triggerRepaint()
         layer.commitChanges()
-     
+
         return layers
+
 
 class OpenInventor():
     """Used to import and export OpenInventor data."""
 
-    def __init__(self, node: Node = Node("Separator")):
+    def __init__(self, node: Node = None):
         """Create an OpenInventor object using an optional root node."""
         self.root = node
+
+    def __eq__(self, other: object) -> bool:
+        """
+        Check if two OpenInventor objects are equal.
+
+        Returns False if the objects are different.
+        """
+        if not isinstance(other, OpenInventor):
+            return NotImplemented
+        return self.root == other.root
 
     def set_root(self, node: Node):
         """Set root node. Over-writes current unconditionally."""
         self.root = node
 
     def toVectorLayers(self) -> list[QgsVectorLayer]:
-        """Generate QgsVectorLayers from nodes."""
+        """
+        Generate QgsVectorLayers from nodes.
+
+        Returns a list of QgsVectorLayers.
+        """
         return self.root.toVectorLayers()
 
     @staticmethod
@@ -321,29 +538,22 @@ class OpenInventor():
         Create OpenInventor from a list of QgsMapLayers.
 
         Will only use vector layers.
-        TODO: Also use sublayers and QgsAnnotationLayers?
+        Returns None if no vector layers are found.
         """
-        vector_layers = [l for l in layers if l.type() == QgsMapLayer.LayerType.Vector]
-        oi = OpenInventor()
+        layertypes = [QgsMapLayer.LayerType.Vector]
+        vector_layers = [layer for layer in layers if l.type() in layertypes]
+        root = Node("Separator")
+        oi = OpenInventor(root)
         if len(vector_layers) == 1:
-            n = Node.fromQGisLayer(vector_layers[0])
-            if n is not None:
-                oi.set_root(n)
+            oi.set_root(Node.fromQGisLayer(vector_layers[0]))
         else:
-            root = Node("Separator")
-            for l in layers:
-                if l.type() == QgsMapLayer.LayerType.Vector:
-                    n = Node.fromQGisLayer(l)
+            for layer in layers:
+                if layer.type() in layertypes:
+                    n = Node.fromQGisLayer(layer)
                     if n is not None:
                         root.add_node(n)
-            oi.set_root(root)
         return oi
 
     def __repr__(self) -> str:
         """Export data as string."""
         return f"{str(self.root)}"
-    
-    def __eq__(self, other: object) -> bool:
-        if not isinstance(other, OpenInventor):
-            return NotImplemented
-        return self.root == other.root
