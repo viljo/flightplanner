@@ -1,5 +1,6 @@
 import numpy as np
-#from qgis.core import QgsCurve, QgsLineString, QgsFeature, QgsVectorLayer, QgsPoint, QgsPointXY, QgsProject, QgsTextAnnotation, QgsRendererCategory, QgsCategorizedSymbolRenderer, QgsSymbol
+from qgis.core import QgsLineString, QgsGeometry
+from qgis.core import Qgis
 import matplotlib.pyplot as plt
 from .curve_calculations import rotationMatixAroundZaxis
 from enum import IntEnum
@@ -26,6 +27,69 @@ class FlightEvent:
         LEFT = 0
         NONE = 1
         RIGHT = 2
+
+    
+    class AddOn:
+        """
+        Represents an add-on option for a flight event.
+        
+        Attributes:
+            count (int): The number of times the add-on option is applied.
+            value (float): The value of the add-on option.
+            type (Option): The type of the add-on option.
+        
+        The `Option` class is an enumeration that represents the possible types of add-on options:
+            NONE: No add-on option.
+            CORRIDOR: A corridor add-on option.
+            SUN_FEATHER: A sun feather add-on option.
+            DELAY_TURN: A delay turn add-on option.
+        """
+                
+        class Option(IntEnum):
+            NONE        = 0
+            CORRIDOR    = 1
+            SUN_FEATHER = 2
+            DELAY_TURN  = 3
+
+        def __init__(self, option: Option, value: float = 0, count: int = 0):
+            self.count = count
+            self.value = value
+            self.option = option
+
+        def apply(self, geo: QgsGeometry) -> QgsGeometry:
+            """
+            Applies the add-on option to the given line.
+            """
+            if self.option == self.Option.NONE:
+                return geo
+
+            geometries = []
+
+            if self.option == self.Option.CORRIDOR:
+                # value is the radius of the corridor
+                for i in range(1, self.count + 1):
+                    offset = i * self.value
+                    # Create right parallel line
+                    right_offset = geo.offsetCurve(offset, 1, Qgis.JoinStyle.Round, 1)
+                    geometries.append(right_offset)
+                    
+                    # Create left parallel line
+                    left_offset = geo.offsetCurve(-offset, 1, Qgis.JoinStyle.Round, 1)
+                    geometries.append(left_offset)
+            elif self.option == self.Option.SUN_FEATHER:
+                # value is the radius of the sun feather
+                for i in range(1, self.count + 1):
+                    offset = i * self.value * (1 + i/self.count)
+                    # Create right parallel line
+                    right_offset = geo.offsetCurve(offset, 1, Qgis.JoinStyle.Round, 1)
+                    geometries.append(right_offset)
+                    # Create left parallel line
+                    left_offset = geo.offsetCurve(-offset, 1, Qgis.JoinStyle.Round, 1)
+                    geometries.append(left_offset)
+
+                                      
+            # Combine all geometries
+            return QgsGeometry.collectGeometry(geometries)
 
 
     def __init__(self, start_time:int, end_time: int, dt: float, velocity: float | np.ndarray, direction: Direction,  theta: float = 0.0, R: np.ndarray | None = None,  isActive: bool = True):
@@ -119,6 +183,7 @@ class FlightEvent:
         self.initial_position = np.zeros((3, 1))
         self.isActive = isActive          # State of FE
         self.direction = direction
+        self.addon = self.AddOn(option=self.AddOn.Option.NONE, value=50, count=3)
 
     def set_initial_position(self, x):
         assert x.shape == (3, 1)

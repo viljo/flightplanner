@@ -1,11 +1,80 @@
 from qgis.PyQt.QtGui import QColor, QPainter, QDoubleValidator, QIntValidator
 from qgis.PyQt.QtCore import Qt, QRect, pyqtSignal
-from qgis.PyQt.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QRadioButton, QHBoxLayout, QPushButton, QFormLayout, QLineEdit, QCheckBox, QDockWidget, QTableWidget, QHeaderView, QAbstractScrollArea, QButtonGroup
-from qgis.core import QgsVectorLayer, QgsPoint, QgsLineString, QgsGeometry, QgsFeature
-from qgis.gui import QgsRubberBand
+from qgis.PyQt.QtWidgets import  QWidget, QVBoxLayout, QHBoxLayout, QRadioButton, QHBoxLayout, QPushButton, QFormLayout, QLineEdit, QCheckBox, QDockWidget, QTableWidget, QHeaderView, QAbstractScrollArea, QButtonGroup
+from qgis.core import QgsVectorLayer, QgsPointXY, QgsPoint, QgsLineString, QgsGeometry, QgsFeature
 import numpy as np
 from FlightPath import FlightPath, FlightEvent
   
+
+class Track(QgsGeometry):
+    """
+    A class representing a track in a flight path.
+
+    This class extends the QgsGeometry class to represent a track in a flight path.
+    It provides methods for adding points to the track, calculating the length of the track,
+    and converting the track to a QgsLineString object.
+    """
+    def __init__(self, event: FlightEvent, geo: QgsGeometry | None = None):
+        """
+        Initialize a new Track object.
+
+        :param points: A list of QgsPoint objects representing the points in the track.
+                       If not provided, an empty track is created.
+        """
+        super().__init__(event.addon.apply(geo))
+        
+        # self.dt = dt
+        self.__add_time_marker(event)
+        # self.__add_labels(event)
+    
+    def __add_labels(self, event:FlightEvent):
+        """
+        Add labels to the track.
+        """
+        points = [self.interpolate(self.length()/event.N * d).asPoint() for d in range(1, int(event.N * event.dt)+1)]
+        for i, point in enumerate(points):
+            text = f"-{i}"
+            label_geometry = QgsGeometry.fromPointXY(QgsPointXY(point.x(), point.y()))
+            label_geometry.addText(text)
+            # Add label to the track geometry
+            self.addGeometry(label_geometry)
+        
+    def __add_time_marker(self, event:FlightEvent):
+        """
+        Add a time marker to the track.
+        """
+        points = [self.interpolate(self.length()/event.N * d).asPoint() for d in range(1, int(event.N * event.dt)+1)]
+        # print(points)
+        next_marker = 0
+        for i in range(0, len(points)-1):
+            # Get direction vector between current and next point
+            d = event.addon.value
+            if i % 10 == 0:
+                d = event.addon.value * 2
+            elif i % 30:
+                # inly print  every 30th point after 10th point
+                continue
+            dx = points[i+1].x() - points[i].x()
+            dy = points[i+1].y() - points[i].y()
+            
+            # Calculate perpendicular vector
+            perp_x = -dy
+            perp_y = dx
+            
+            # Normalize and scale
+            length = (perp_x**2 + perp_y**2)**0.5
+            perp_x = (perp_x/length) * d
+            perp_y = (perp_y/length) * d
+            
+            # Create perpendicular marker line
+            marker_line = QgsLineString([
+                QgsPoint(points[i].x() - perp_x, points[i].y() - perp_y),
+                QgsPoint(points[i].x() + perp_x, points[i].y() + perp_y)
+            ])
+            # Add marker line to the track
+            self.addPartGeometry(QgsGeometry.fromPolyline(marker_line))
+        
+
 
 class FlightEventDockWidget(QDockWidget):
     """
@@ -328,18 +397,25 @@ class FlightChartWidget(QDockWidget):
 
         
 
-        line = QgsLineString()
+        
     # for p in points:
         
 
         # points = []
+        lines = []
+        #QgsLineString()
+        geometries = []
         for x, _ in self.flight_paths[0].render():
             # print(x)
+            line = QgsLineString()
             for p in x.T:
-                # self.rubberBand.addPoint(QgsPoint(p[0], p[1], p[2]), False)
                 line.addVertex(QgsPoint(p[0], p[1], p[2]))
+            lines.append(QgsGeometry.fromPolyline(line))
+        for i, event in enumerate(self.flight_paths[0].get_path()):
+            geometries.append(Track(event, lines[i]))
+
+        geo = QgsGeometry.collectGeometry(geometries)
         # print(line.startPoint(), line.endPoint())
-        geo = QgsGeometry.fromPolyline(line)
         # self.rubberband.show()
         # R = np.ones((3,3))
         # # Render main flight path a line feature
