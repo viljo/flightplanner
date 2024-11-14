@@ -34,41 +34,26 @@ def classFactory(iface):  # pylint: disable=invalid-name
     return Impex(iface)
 
 if __name__ == '__main__':
-    from qgis.PyQt.QtGui import QColor
-    from qgis.PyQt.QtWidgets import QMainWindow, QApplication, QWidget, QVBoxLayout
-    from qgis.core import QgsApplication, QgsVectorLayer, QgsProject,QgsLineSymbol, QgsPoint, QgsFeature,QgsGeometry, QgsSingleSymbolRenderer
-    from qgis.gui import QgsMapCanvas
+    from qgis.PyQt.QtGui import QColor, QAction
+    from qgis.PyQt.QtWidgets import QMenuBar, QMainWindow, QApplication, QWidget, QVBoxLayout
+    from qgis.core import QgsApplication, QgsVectorLayer, QgsProject
+    from qgis.gui import QgsMapCanvas, QgsMapToolPan, QgsMapToolZoom
     import sys
-    from FlightPath import CurveDrawingTool as cdt
-  
-    
-    class MainFlightPathWindow(QMainWindow):
-        """
-        The `MainFlightPathWindow` class is the main window for displaying a flight path timeline.
-        
-        It creates a QgsMapCanvas widget and a FlightChartWidget to display the flight paths.
-        The window also includes a docked panel for editing and adding flight events.
-        
-        The `add_new_event` method allows adding a new `FlightEvent` to the selected `FlightPath`.
-        The `highlight_event_on_map` method highlights a segment on the map canvas when an event is hovered,
-        The `select_event_on_map` method highlights a segment persistently on the map canvas when an event is clicked.
-        """
-        def __init__(self):
-            """
-            Initialize the main flight path window.
+    import impex_dialog as id
+    import export_dialog as ed
 
-            Args:
-                tmax (int): The duration of the flight path timeline.
-            """
+    class MainWindow(QMainWindow):
+        def __init__(self):
             super().__init__()
-            self.setWindowTitle("Flight Path Editor")
-            
+
+            # Create a QgsMapCanvas widget
             self.canvas = QgsMapCanvas()
             self.canvas.setCanvasColor(QColor('white'))
             self.canvas.setRenderFlag(True)
             self.canvas.enableAntiAliasing(True)
 
 
+            # Create a QWidget and set it as the central widget
             central_widget = QWidget()
             self.setCentralWidget(central_widget)
 
@@ -76,6 +61,9 @@ if __name__ == '__main__':
             layout = QVBoxLayout(central_widget)
             layout.addWidget(self.canvas)
 
+
+
+            # Load a vector layer (add your own data path here)
             self.layer = QgsVectorLayer("LineString?EPSG:4976", "Layer Name", "memory")
             assert self.layer.isValid(), "Failed to create layer!"
 
@@ -101,6 +89,51 @@ if __name__ == '__main__':
             self.cdt = cdt.CurveDrawingTool(self.canvas)
             self.canvas.setMapTool(self.cdt)
 
+            # Add import dialog, but don't show it yet
+            self.impex = id.ImpexDialog(self.canvas, self)
+            self.impex.show()
+
+            # Add export dialog, but don't show it yet
+            self.export = ed.ExportDialog(self.canvas, self)
+            self.export.show()
+
+            # Add zoom and pan functionalities
+            self.init_tools()
+
+            # Create a menu for zoom/pan actions
+            self.create_menu()
+
+
+        def init_tools(self):
+            # Create the map tools for zoom and pan
+            self.pan_tool = QgsMapToolPan(self.canvas)
+            self.zoom_in_tool = QgsMapToolZoom(self.canvas, False)  # False means zoom in
+            self.zoom_out_tool = QgsMapToolZoom(self.canvas, True)  # True means zoom out
+
+        def create_menu(self):
+            # Add a menu to switch between zoom and pan tools
+            self.menubar = QMenuBar()
+            tool_menu = self.menubar.addMenu("Tools")
+
+            # Pan action
+            pan_action = QAction("Pan", self)
+            pan_action.triggered.connect(lambda: self.canvas.setMapTool(self.pan_tool))
+            tool_menu.addAction(pan_action)
+
+            # Zoom in action
+            zoom_in_action = QAction("Zoom In", self)
+            zoom_in_action.triggered.connect(lambda: self.canvas.setMapTool(self.zoom_in_tool))
+            tool_menu.addAction(zoom_in_action)
+
+            # Zoom out action
+            zoom_out_action = QAction("Zoom Out", self)
+            zoom_out_action.triggered.connect(lambda: self.canvas.setMapTool(self.zoom_out_tool))
+            tool_menu.addAction(zoom_out_action)
+
+            import_action = QAction("Import", self)
+            import_action.triggered.connect(lambda: self.impex.show())
+
+
     # Initialize QGIS resources
     QgsApplication.setPrefixPath("/path/to/qgis/installation", True)
     qgs = QgsApplication([], False)
@@ -108,11 +141,12 @@ if __name__ == '__main__':
 
     # Create the PyQt application
     app = QApplication(sys.argv)
-    window = MainFlightPathWindow()
+    window = MainWindow()
+    window.setWindowTitle("QGIS Map Canvas Example")
     window.show()
 
     # Run the application loop
     app.exec_()
 
-    # Exit QGIS when  application closes
+    # Exit QGIS when application closes
     qgs.exitQgis()
