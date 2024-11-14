@@ -168,7 +168,7 @@ class Impex:
 
         self.curve_tool = cdt.CurveDrawingTool(self.iface.mapCanvas())
         self.add_action(
-            icon_path="",
+            icon_path,
             text="Curve Tool",
             callback=(lambda : self.iface.mapCanvas().setMapTool(self.curve_tool)),
             parent=self.iface.mainWindow())

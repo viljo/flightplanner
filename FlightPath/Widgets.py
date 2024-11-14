@@ -233,7 +233,6 @@ class FlightChartWidget(QDockWidget):
         self.canvas.currentLayerChanged.connect(self.on_layer_changed)
     
     def on_layer_changed(self, layer_id):
-        print(f"Layer changed to {layer_id}")
         if layer_id == self.currentId:
             return
         
