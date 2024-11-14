@@ -207,7 +207,6 @@ class FlightChartWidget(QDockWidget):
         self.main_widget = QWidget(self)
         self.setWidget(self.main_widget)
         self.main_layout = QHBoxLayout(self.main_widget)
-        self.rubberband = QgsRubberBand(canvas)
         self.flight_paths = flight_paths  # List of FlightPaths with FlightEvents
         self.time_range_set = False
         self.table = QTableWidget()  # +1 for the merged path
@@ -324,16 +323,12 @@ class FlightChartWidget(QDockWidget):
         """Render the flight path on the specified layer."""
         # Clear existing features
         # layer.startEditing()
-        # layer.dataProvider().truncate()
+        layer.dataProvider().truncate()
         # layer.commitChanges()
 
         
 
         line = QgsLineString()
-        self.rubberband.reset()
-        # self.rubberband = QgsRubberBand(canvas, layer.geometryType())
-        self.rubberband.setColor(QColor("red"))
-        # self.rubberBand.reset()
     # for p in points:
         
 
@@ -344,7 +339,7 @@ class FlightChartWidget(QDockWidget):
                 # self.rubberBand.addPoint(QgsPoint(p[0], p[1], p[2]), False)
                 line.addVertex(QgsPoint(p[0], p[1], p[2]))
         # print(line.startPoint(), line.endPoint())
-        self.rubberband.addGeometry(QgsGeometry.fromPolyline(line))
+        geo = QgsGeometry.fromPolyline(line)
         # self.rubberband.show()
         # R = np.ones((3,3))
         # # Render main flight path a line feature
@@ -362,14 +357,14 @@ class FlightChartWidget(QDockWidget):
 #             line.addVertex(segment.curve.startPoint())
 #             line.addVertex(segment.curve.endPoint())
         feature = QgsFeature()
-        feature.setGeometry(QgsGeometry.fromPolyline(line))
+        feature.setGeometry(geo)
         # # # feature.setAttributes([0])  # Attribute to identify main line
         # # layer.dataProvider().setGeometry()
-        # layer.dataProvider().addFeatures([feature])
+        layer.dataProvider().addFeatures([feature])
         # # # layer.triggerRepaint()
-        # layer.updateExtents()
+        layer.updateExtents()
         # # # layer.commitChanges()
-        # layer.triggerRepaint()
+        layer.triggerRepaint()
         # pass
 
 class FlightEventWidget(QWidget):
