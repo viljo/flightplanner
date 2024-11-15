@@ -116,11 +116,9 @@ class FlightPath():
                     new_flight_events.append(event)
                     continue
         self.flight_events = new_flight_events
-    
 
-
-    def changeDuration(self, new_end_time):
-        """ Changes the duration of the flight path by changing the duration of the last event"""
-        self.end_time = new_end_time
-        # FE = self.flight_events.index[-1]
-        #INTE KLAER
+    def __iter__(self):
+        """
+        Returns an iterator object that can be used to iterate over the flight events in the flight path.
+        """
+        return iter(self.flight_events)

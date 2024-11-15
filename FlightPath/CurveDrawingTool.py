@@ -17,7 +17,7 @@ class CurveDrawingTool(QgsMapTool):
         self.first_path_widget = None
 
         self.event_dock_widget = FlightEventDockWidget()
-        self.gantt_chart = FlightChartWidget(self.canvas())
+        self.gantt_chart = FlightChartWidget(self.canvas().currentLayer().id())
 
         self.canvas().window().addDockWidget(Qt.RightDockWidgetArea, self.event_dock_widget)
 
@@ -29,6 +29,10 @@ class CurveDrawingTool(QgsMapTool):
         self.gantt_chart.time_range_changed.connect(self.__render_path)
         self.event_dock_widget.event_saved.connect(self.__render_path)
         self.event_dock_widget.event_modified.connect(self.__render_path)
+        self.gantt_chart.event_created.connect(self.__render_path)
+        self.gantt_chart.path_changed.connect(lambda: self.__render_path)
+        
+        self.canvas().currentLayerChanged.connect(self.gantt_chart.render)
 
     def __render_path(self):
         """
@@ -44,10 +48,10 @@ class CurveDrawingTool(QgsMapTool):
         Args:
             path (FlightPath): The new FlightPath to add.
         """
-        if self.gantt_chart.currentId in self.first_path_created:
+        if self.gantt_chart.currentId() in self.first_path_created:
             return
         self.gantt_chart.add_event(path.flight_events[0], path.initial_position)
-        self.first_path_created.append(self.gantt_chart.currentId)
+        self.first_path_created.append(self.gantt_chart.currentId())
         self.canvas().window().addDockWidget(Qt.BottomDockWidgetArea, self.gantt_chart)
 
     def add_new_event(self, start_time: int, end_time: int, dt: float, velocity:int, angle: float, direction: FlightEvent.Direction, active: bool) -> None:
@@ -95,7 +99,7 @@ class CurveDrawingTool(QgsMapTool):
             point = QgsPoint(transformed_point.toMapCoordinates(e.pos()))
             point.setZ(1000.0)
             # print(point, e.pos(), e.mapPoint())
-            if self.gantt_chart.currentId not in self.first_path_created:
+            if self.gantt_chart.currentId() not in self.first_path_created:
                 if self.first_path_widget is None:
                     self.first_path_widget = FirstPathWidget(point)
                     self.first_path_widget.path_changed.connect(self.__add_first_path)
