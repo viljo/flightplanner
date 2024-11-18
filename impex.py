@@ -30,6 +30,10 @@ from qgis.PyQt.QtWidgets import QAction
 from .impex_dialog import ImpexDialog
 from .export_dialog import ExportDialog
 import os.path
+from FlightPath.CurveDrawingTool import CurveDrawingTool
+
+from qgis.core import QgsProject
+from qgis.gui import QgsLayerTreeMapCanvasBridge
 
 
 class Impex:
@@ -170,8 +174,14 @@ class Impex:
             text=self.tr(u'Export'),
             callback=self.run_export,
             parent=self.iface.mainWindow())
+        
+        self.add_action(
+            icon_path,
+            text=self.tr(u'Add Lantmäteriet Raster Maps'),
+            callback=self.run_map,
+            parent=self.iface.mainWindow())
 
-        self.curve_tool = cdt.CurveDrawingTool(self.iface.mapCanvas())
+        self.curve_tool = CurveDrawingTool(self.iface.mapCanvas())
         self.add_action(
             icon_path,
             text="Curve Tool",
@@ -181,6 +191,7 @@ class Impex:
         # will be set False in run()
         self.first_start_import = True
         self.first_start_export = True
+        self.first_start_map = True
 
     def unload(self):
         """Remove the plugin menu item and icon from QGIS GUI."""
@@ -229,3 +240,33 @@ class Impex:
             # Do something useful here - delete the line containing pass and
             # substitute with your code.
             pass
+        
+    def run_map(self):
+            # Adds raser map layer to project. Path to tif-file (raster file) is predefined.
+            """Run method that performs all the real work."""
+
+            if self.first_start_map is True:
+                self.first_start_map = False
+
+                raster_file_names = ['73_6_00.tif','73_6_05.tif','73_6_50.tif','73_6_55.tif','73_7_00.tif','73_7_05.tif','73_7_50.tif','73_7_55.tif']
+                
+                for file_name in raster_file_names:
+                    path_to_tif = os.path.join(os.path.dirname(__file__), "test", "files", "lantmat_raster_files", file_name)
+                    file_name = file_name[:-4]
+                    result = self.iface.addRasterLayer(path_to_tif, file_name)
+                
+                # Get the root layer tree (this is the structure in the Layers panel)        
+                layer_tree = QgsProject.instance().layerTreeRoot()
+
+                # Function to collapse all layers
+                def collapse_all_layers(tree_node):
+                    for child in tree_node.children():
+                        if hasattr(child, 'setExpanded'):
+                            child.setExpanded(False)  # Collapse the node
+                        if hasattr(child, 'children') and callable(child.children):
+                            collapse_all_layers(child)  # Recursively collapse all children
+
+                # Collapse all layers in the layer tree
+                collapse_all_layers(layer_tree)         
+
+                assert result, "Raster Layer not valid!"
