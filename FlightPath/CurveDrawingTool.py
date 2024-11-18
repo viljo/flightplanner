@@ -50,21 +50,6 @@ class CurveDrawingTool(QgsMapTool):
         self.first_path_created = True
         self.canvas().window().addDockWidget(Qt.BottomDockWidgetArea, self.gantt_chart)
 
-    def add_new_event(self, start_time: int, end_time: int, dt: float, velocity:int, angle: float, direction: FlightEvent.Direction, active: bool) -> None:
-        """Add a new FlightEvent to the selected FlightPath.
-        Args:
-            start_time (int): The start time of the event.
-            end_time (int): The end time of the event.
-            dt (float): The time step of the event.
-            velocity (int): The velocity of the event.
-            angle (float): The angle of the event.
-            direction (FlightEvent.Direction): The direction of the event.
-            active (bool): Whether the event is active.
-        """
-        # Example logic to add a new event to the first FlightPath (customize as needed)
-        new_event = FlightEvent(start_time=start_time, end_time=end_time, dt=dt, velocity=velocity, theta=angle, direction=direction, isActive=active)
-        self.gantt_chart.add_event(new_event)
-
     def highlight_event_on_map(self, event):
         """Highlight a segment on the map canvas when an event is hovered."""
         if event:

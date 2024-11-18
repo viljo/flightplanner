@@ -63,7 +63,7 @@ class FlightEvent:
             if self.option == self.Option.NONE:
                 return geo
 
-            geometries = []
+            geometries = [geo]
 
             if self.option == self.Option.CORRIDOR:
                 # value is the radius of the corridor
@@ -92,7 +92,7 @@ class FlightEvent:
             return QgsGeometry.collectGeometry(geometries)
 
 
-    def __init__(self, start_time:int, end_time: int, dt: float, velocity: float | np.ndarray, direction: Direction,  theta: float = 0.0, R: np.ndarray | None = None,  isActive: bool = True):
+    def __init__(self, start_time:int, end_time: int, dt: float, velocity: float | np.ndarray, direction: Direction,  addon: AddOn, theta: float = 0.0, R: np.ndarray | None = None,  isActive: bool = True):
         """
         Initialize a FlightEvent object with the given parameters.
 
@@ -183,7 +183,7 @@ class FlightEvent:
         self.initial_position = np.zeros((3, 1))
         self.isActive = isActive          # State of FE
         self.direction = direction
-        self.addon = self.AddOn(option=self.AddOn.Option.NONE, value=50, count=3)
+        self.addon = addon
 
     def set_initial_position(self, x):
         assert x.shape == (3, 1)

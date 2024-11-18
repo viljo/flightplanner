@@ -1,6 +1,6 @@
 from qgis.PyQt.QtGui import QColor, QPainter, QDoubleValidator, QIntValidator
 from qgis.PyQt.QtCore import Qt, QRect, pyqtSignal
-from qgis.PyQt.QtWidgets import  QWidget, QVBoxLayout, QHBoxLayout, QRadioButton, QHBoxLayout, QPushButton, QFormLayout, QLineEdit, QCheckBox, QDockWidget, QTableWidget, QHeaderView, QAbstractScrollArea, QButtonGroup
+from qgis.PyQt.QtWidgets import  QWidget, QVBoxLayout, QHBoxLayout, QRadioButton, QHBoxLayout, QPushButton, QFormLayout, QLineEdit, QCheckBox, QDockWidget, QTableWidget, QHeaderView, QAbstractScrollArea, QButtonGroup, QSpinBox, QLabel
 from qgis.core import QgsVectorLayer, QgsPointXY, QgsPoint, QgsLineString, QgsGeometry, QgsFeature
 import numpy as np
 from FlightPath import FlightPath, FlightEvent
@@ -108,21 +108,58 @@ class FlightEventDockWidget(QDockWidget):
         self.dt_input = QLineEdit()
         self.heading = QLineEdit()
         self.active_checkbox = QCheckBox("Active")
-        self.radio_buttons = QButtonGroup()
+        self.event_radio_group = QButtonGroup()
         self.left_turn = QRadioButton("Left")
         self.right_turn = QRadioButton("Right")
         self.no_turn = QRadioButton("No turn")
-        self.radio_buttons.addButton(self.left_turn)
-        self.radio_buttons.addButton(self.right_turn)
-        self.radio_buttons.addButton(self.no_turn)
+        self.event_radio_group.addButton(self.left_turn)
+        self.event_radio_group.addButton(self.right_turn)
+        self.event_radio_group.addButton(self.no_turn)
         self.radio_button_layout = QHBoxLayout()
         self.radio_button_layout.addWidget(self.left_turn)
         self.radio_button_layout.addWidget(self.no_turn)
         self.radio_button_layout.addWidget(self.right_turn)
-        self.radio_buttons.setId(self.left_turn, FlightEvent.Direction.LEFT)
-        self.radio_buttons.setId(self.right_turn, FlightEvent.Direction.RIGHT)
-        self.radio_buttons.setId(self.no_turn, FlightEvent.Direction.NONE)
-        self.radio_buttons.button(FlightEvent.Direction.NONE).setChecked(True)
+        self.event_radio_group.setId(self.left_turn, FlightEvent.Direction.LEFT)
+        self.event_radio_group.setId(self.right_turn, FlightEvent.Direction.RIGHT)
+        self.event_radio_group.setId(self.no_turn, FlightEvent.Direction.NONE)
+        self.event_radio_group.button(FlightEvent.Direction.NONE).setChecked(True)
+
+        self.corridor = QRadioButton("Corridor")
+        self.sun_feather = QRadioButton("Sun feather")
+        self.no_addon = QRadioButton("No addon")
+        self.addon_radio_layout = QHBoxLayout()
+        self.addon_radio_layout.addWidget(self.no_addon)
+        self.addon_radio_layout.addWidget(self.corridor)
+        self.addon_radio_layout.addWidget(self.sun_feather)
+
+        self.addon_radio_group = QButtonGroup()
+        self.addon_radio_group.addButton(self.corridor)
+        self.addon_radio_group.addButton(self.no_addon)
+        self.addon_radio_group.addButton(self.sun_feather)
+        self.addon_radio_group.setId(self.corridor, FlightEvent.AddOn.Option.CORRIDOR)
+        self.addon_radio_group.setId(self.sun_feather, FlightEvent.AddOn.Option.SUN_FEATHER)
+        self.addon_radio_group.setId(self.no_addon, FlightEvent.AddOn.Option.NONE)
+        self.addon_radio_group.button(FlightEvent.AddOn.Option.NONE).setChecked(True)
+
+        self.addon_option_width = QLineEdit()
+        self.addon_option_width.setMaxLength(5)
+        self.addon_option_width.setValidator(QIntValidator(0, 10000))
+        self.addon_option_width.setPlaceholderText("0")
+
+        self.addon_option_count = QSpinBox()
+        self.addon_option_count.setRange(1, 10)
+        self.addon_option_count.setValue(1)
+        self.addon_option_count.setSingleStep(1)
+        self.addon_option_count.setWrapping(True)
+        self.addon_option_count.setAlignment(Qt.AlignCenter)
+
+        self.addon_option_layout = QHBoxLayout()
+        option_width_label = QLabel("Width:")
+        option_count_label = QLabel("Count:")
+        self.addon_option_layout.addWidget(option_width_label)
+        self.addon_option_layout.addWidget(self.addon_option_width)
+        self.addon_option_layout.addWidget(option_count_label)
+        self.addon_option_layout.addWidget(self.addon_option_count)
 
         self.start_time_input.setMaxLength(10)
         self.start_time_input.setValidator(QIntValidator(0,1000))
@@ -145,8 +182,6 @@ class FlightEventDockWidget(QDockWidget):
         self.heading.setMaxLength(5)
         self.heading.setValidator(QDoubleValidator(0, 360, 2))
 
-
-
         form_layout.addRow("Start Time:", self.start_time_input)
         form_layout.addRow("End Time:", self.end_time_input)
         form_layout.addRow("Step (dT):", self.dt_input)
@@ -154,12 +189,14 @@ class FlightEventDockWidget(QDockWidget):
         form_layout.addRow("Heading:", self.heading)
         form_layout.addRow("Direction:", self.radio_button_layout)
         form_layout.addRow("Banking Angle:", self.banking_angle)
+        form_layout.addRow("Addon:", self.addon_radio_layout)
+        form_layout.addRow("Addon options:", self.addon_option_layout)
+        # form_layout.addRow("Addon width:", self.addon_option_width)
         form_layout.addRow("Active:", self.active_checkbox)
-        self.radio_buttons.buttonClicked.connect(self.update_direction)
 
         layout.addLayout(form_layout)
         # Buttons for saving changes
-        self.save_button = QPushButton("Save Flight Event")
+        self.save_button = QPushButton("Create Flight Event")
         self.cancel_button = QPushButton("Cancel")
         layout.addWidget(self.save_button)
         layout.addWidget(self.cancel_button)
@@ -172,11 +209,25 @@ class FlightEventDockWidget(QDockWidget):
         self.cancel_button.clicked.connect(self.load_event)
 
         self.active_checkbox.stateChanged.connect(self.toggle_event_active)
+
+        self.event_radio_group.buttonClicked.connect(self.__update_direction)
+        self.addon_radio_group.buttonClicked.connect(self.__update_addon)
+
         self.__clear()
+        self.__update_direction(self.no_turn)
+        self.__update_addon(self.no_addon)
+
+    def __update_addon(self, button):
+        addon_selected = self.addon_radio_group.id(button) != FlightEvent.AddOn.Option.NONE
+        self.addon_option_count.setEnabled(addon_selected)
+        self.addon_option_width.setEnabled(addon_selected)
+        if not addon_selected:
+            self.addon_option_width.setText("0")
+            self.addon_option_count.setValue(0)
     
-    def update_direction(self, button):
+    def __update_direction(self, button):
         """Handle button group clicks."""
-        turnChecked = (self.radio_buttons.id(button) != FlightEvent.Direction.NONE)
+        turnChecked = (self.event_radio_group.id(button) != FlightEvent.Direction.NONE)
         self.banking_angle.setEnabled(turnChecked)
         if not turnChecked:
             self.banking_angle.setText("0.0")
@@ -201,13 +252,16 @@ class FlightEventDockWidget(QDockWidget):
                 v = event.velocity
             self.velocity.setText(f"{v:1.2f}")
 
-            self.radio_buttons.button(event.direction).setChecked(True)
+            self.event_radio_group.button(event.direction).setChecked(True)
+            self.addon_radio_group.button(event.addon.option).setChecked(True)
             self.banking_angle.setText(f"{event.theta:1.2f}")
+            self.save_button.setText("Update Flight Event")
 
             # calculate rotation here?
             # self.attack_angle_input.setText("something")
         else:
             self.__clear()
+
 
     def __clear(self):
         self.start_time_input.setText("0")
@@ -216,11 +270,13 @@ class FlightEventDockWidget(QDockWidget):
         self.heading.setText("0")
         self.active_checkbox.setChecked(True)
         self.velocity.setText("0")
-        self.radio_buttons.button(FlightEvent.Direction.NONE).setChecked(True)
+        self.event_radio_group.button(FlightEvent.Direction.NONE).setChecked(True)
+        self.addon_radio_group.button(FlightEvent.AddOn.Option.NONE).setChecked(True)
         self.banking_angle.setText("0")
         self.banking_angle.setEnabled(False)
         self.heading.setText("0")
         self.heading.setEnabled(False)
+        self.save_button.setText("Create Flight Event")
 
     def save_event(self):
         """Save the current form data back to the event or create a new one."""
@@ -229,9 +285,13 @@ class FlightEventDockWidget(QDockWidget):
         dt = float(self.dt_input.text().replace(",", "."))
         active = self.active_checkbox.isChecked()
         velocity = float(self.velocity.text().replace(",", "."))
-        direction = self.radio_buttons.checkedId()
+        direction = self.event_radio_group.checkedId()
         banking_angle = float(self.banking_angle.text().replace(",", "."))
-        new_event =  FlightEvent(start_time, end_time, dt, velocity, direction, banking_angle, active)
+        addon_type = self.addon_radio_group.checkedId()
+        addon_count = int(self.addon_option_count.text())
+        addon_width = float(self.addon_option_width.text())
+        addon = FlightEvent.AddOn(addon_type,addon_width, addon_count)
+        new_event =  FlightEvent(start_time, end_time, dt, velocity, direction, addon, banking_angle, active)
         if self.current_event:
             # Update existing event
             self.current_event = new_event
@@ -504,7 +564,7 @@ class FlightEventWidget(QWidget):
         
         # Optional: add text label for event details (start time or duration)
         painter.setPen(Qt.black)
-        painter.drawText(rect, Qt.AlignVCenter, f"Begin: {self.event.start_time} End: {self.event.end_time} Direction: {self.event.direction}")
+        painter.drawText(rect, Qt.AlignVCenter, f"Begin: {self.event.start_time} End: {self.event.end_time} Direction: {self.event.direction}, Addon: {self.event.addon.option}")
 
 class FirstPathWidget(QDockWidget):
     path_changed = pyqtSignal(FlightPath)
@@ -603,7 +663,7 @@ class FirstPathWidget(QDockWidget):
         inclination = np.radians(float(self.inclination.text().replace(",", ".")))
         
         point = np.array([[x], [y], [z]])
-        event = FlightEvent(start_time=0, end_time=end_time, dt=dt, velocity=velocity, direction=FlightEvent.Direction.NONE)
+        event = FlightEvent(start_time=0, end_time=end_time, dt=dt, velocity=velocity, direction=FlightEvent.Direction.NONE, addon=FlightEvent.AddOn(FlightEvent.AddOn.Option.NONE, 0,0))
         self.path_changed.emit(FlightPath(initial_position=point, start_time=0, end_time=end_time, heading=heading, inclination=inclination, flight_events=[event]))
 
     def __cancel_path(self):

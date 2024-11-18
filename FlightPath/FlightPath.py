@@ -96,19 +96,19 @@ class FlightPath():
                 elif new_event.start_time >= event.start_time and new_event.end_time <= event.end_time:
                     # New event is inside of events time domain
                     if new_event.start_time > event.start_time and new_event.end_time < event.end_time:
-                        new_flight_events.append(FlightEvent(event.start_time, new_event.start_time, event.dt, event.velocity, event.direction))
+                        new_flight_events.append(FlightEvent(event.start_time, new_event.start_time, event.dt, event.velocity, event.direction, event.addon))
                         new_flight_events.append(new_event)
-                        new_flight_events.append(FlightEvent(new_event.end_time, event.end_time, event.dt,  event.velocity, event.direction))
+                        new_flight_events.append(FlightEvent(new_event.end_time, event.end_time, event.dt,  event.velocity, event.direction, event.addon))
                     # New event replaces exiting event
                     elif new_event.start_time == event.start_time and new_event.end_time == event.end_time:
                         new_flight_events.append(new_event)
                     # New event modifies begining of event
                     elif new_event.start_time == event.start_time:
                         new_flight_events.append(new_event)
-                        new_flight_events.append(FlightEvent(new_event.end_time, event.end_time, event.dt, event.velocity, event.direction))
+                        new_flight_events.append(FlightEvent(new_event.end_time, event.end_time, event.dt, event.velocity, event.direction, event.addon))
                     # New event modifies end of event
                     elif new_event.end_time == event.end_time:
-                        new_flight_events.append(FlightEvent(event.start_time, new_event.start_time, event.dt, event.velocity, event.direction))
+                        new_flight_events.append(FlightEvent(event.start_time, new_event.start_time, event.dt, event.velocity, event.direction, event.addon))
                         new_flight_events.append(new_event)
                 
                 # Passed event to place new event into
