@@ -189,6 +189,17 @@ class FlightEvent:
         assert x.shape == (3, 1)
         self.initial_position = x
 
+    def duration(self):
+        """
+        Returns the duration of the flight event.
+        Returns:
+            The duration of the flight event.
+        """
+        if self.start_time < self.end_time:
+            return self.end_time - self.start_time
+        else:
+            return self.start_time - self.end_time
+
     def render_function(self):
         return self.generator(self)
 
