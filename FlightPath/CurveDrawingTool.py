@@ -18,8 +18,10 @@ class CurveDrawingTool(QgsMapTool):
 
         self.event_dock_widget = FlightEventDockWidget()
         self.gantt_chart = FlightChartWidget(self.canvas())
+        self.highlight_band = QgsRubberBand(self.canvas())
+        self.highlight_band.setColor(QColor("green"))  # Change to red for clicked highlight
+        self.highlight_band.setWidth(5)
 
-        self.canvas().window().addDockWidget(Qt.RightDockWidgetArea, self.event_dock_widget)
 
         # Connect signals
         self.gantt_chart.event_clicked.connect(self.event_dock_widget.load_event)  # From Gantt chart widget
