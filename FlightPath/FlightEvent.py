@@ -164,10 +164,7 @@ class FlightEvent:
         self.start_time = start_time
         self.end_time = end_time
         self.dt = dt
-        if start_time < end_time:
-            self.N = int((end_time-start_time)/dt)
-        else:
-            self.N = int((start_time-end_time)/dt)
+        self.N = int((self.duration()/self.dt))
         # Generator can set a action for the flight path
         #   ex: straight flight, curve by banking angle, velocity change
         self.velocity = np.zeros((3, 1))
