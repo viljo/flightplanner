@@ -14,46 +14,69 @@ class Track(QgsGeometry):
     It provides methods for adding points to the track, calculating the length of the track,
     and converting the track to a QgsLineString object.
     """
-    def __init__(self, event: FlightEvent, geo: QgsGeometry | None = None):
+    def __init__(self, events: list[FlightEvent], geo: QgsGeometry):
         """
         Initialize a new Track object.
 
         :param points: A list of QgsPoint objects representing the points in the track.
                        If not provided, an empty track is created.
         """
-        super().__init__(event.addon.apply(geo))
-        
-        # self.dt = dt
-        self.__add_time_marker(event)
+        assert geo is not None
+        super().__init__(geo)
+        assert len(events) > 0
+
+        self.__apply_events(events)
+        self.__add_time_marker(events[-1].end_time - events[0].start_time, events[0].addon.value)
         # self.__add_labels(event)
     
     def __add_labels(self, event:FlightEvent):
         """
         Add labels to the track.
         """
-        points = [self.interpolate(self.length()/event.N * d).asPoint() for d in range(1, int(event.N * event.dt)+1)]
+        duration = event.duration()
+        length = self.length()
+        points = [self.interpolate(length * (d/duration)).asPoint() for d in range(1, duration + 1)]
         for i, point in enumerate(points):
             text = f"-{i}"
             label_geometry = QgsGeometry.fromPointXY(QgsPointXY(point.x(), point.y()))
             label_geometry.addText(text)
             # Add label to the track geometry
             self.addGeometry(label_geometry)
+
+    def __apply_events(self, events: list[FlightEvent]):
+        """
+        Apply events to the track.
+        """
+        total_length = self.length()
+        for event in events:
+            # Calculate exact proportions based on time segments
+            start_proportion = event.start_time / event.N * event.dt
+            end_proportion = event.end_time / event.N * event.dt
+            
+            # Convert proportions to distances along geometry
+            start_distance = total_length * start_proportion
+            end_distance = total_length * end_proportion
+
+            start_point = self.interpolate(start_distance).asPoint()
+            end_point = self.interpolate(end_distance).asPoint()
+            _, parts, _ = self.splitGeometry([start_point,end_point], False)
+    
+            self.addPartGeometry(event.addon.apply(QgsGeometry.collectGeometry(parts)))
         
-    def __add_time_marker(self, event:FlightEvent):
+    def __add_time_marker(self, duration: int, width:float):
         """
         Add a time marker to the track.
         """
-        points = [self.interpolate(self.length()/event.N * d).asPoint() for d in range(1, int(event.N * event.dt)+1)]
-        # print(points)
-        next_marker = 0
+        length = self.length()
+        points = [self.interpolate(length * (d/duration)).asPoint() for d in range(1, duration + 1)]
         for i in range(0, len(points)-1):
             # Get direction vector between current and next point
-            d = event.addon.value
-            if i % 10 == 0:
-                d = event.addon.value * 2
-            elif i % 30:
-                # inly print  every 30th point after 10th point
-                continue
+            d = width
+            if i > 10:
+                if i % 30 != 0:
+                    continue
+                d = width * 4
+
             dx = points[i+1].x() - points[i].x()
             dy = points[i+1].y() - points[i].y()
             
@@ -463,35 +486,14 @@ class FlightChartWidget(QDockWidget):
 
         # points = []
         lines = []
-        #QgsLineString()
-        geometries = []
         for x, _ in self.flight_paths[0].render():
             # print(x)
             line = QgsLineString()
             for p in x.T:
                 line.addVertex(QgsPoint(p[0], p[1], p[2]))
             lines.append(QgsGeometry.fromPolyline(line))
-        for i, event in enumerate(self.flight_paths[0].get_path()):
-            geometries.append(Track(event, lines[i]))
 
-        geo = QgsGeometry.collectGeometry(geometries)
-        # print(line.startPoint(), line.endPoint())
-        # self.rubberband.show()
-        # R = np.ones((3,3))
-        # # Render main flight path a line feature
-        # pos = self.flight_paths[0].initial_position
-        # for event in self.flight_paths[0].get_path():
-        #     for t in range(0, event.end_time-event.start_time):
-        #         p,R_e = event.apply_transformation(pos)
-        #         pos = p
-        #         points.append(p)
-        #         R = R_e**R
-        #   Create a feature for each event
-        #         line = QgsLineString()
-#         for segment in self.segments:
-
-#             line.addVertex(segment.curve.startPoint())
-#             line.addVertex(segment.curve.endPoint())
+        track = Track(self.flight_paths[0].get_path(), QgsGeometry.collectGeometry(lines))
         feature = QgsFeature()
         feature.setGeometry(geo)
         # # # feature.setAttributes([0])  # Attribute to identify main line
