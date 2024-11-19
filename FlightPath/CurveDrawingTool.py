@@ -24,13 +24,22 @@ class CurveDrawingTool(QgsMapTool):
 
 
         # Connect signals
-        self.gantt_chart.event_clicked.connect(self.event_dock_widget.load_event)  # From Gantt chart widget
+        self.gantt_chart.event_clicked.connect(self.__event_clicked)  # From Gantt chart widget
         self.event_dock_widget.event_saved.connect(self.gantt_chart.add_event)
         self.event_dock_widget.event_modified.connect(self.gantt_chart.refresh_display)
 
         self.gantt_chart.time_range_changed.connect(self.__render_path)
         self.event_dock_widget.event_saved.connect(self.__render_path)
         self.event_dock_widget.event_modified.connect(self.__render_path)
+
+    def __event_clicked(self, event: FlightEvent):
+        """
+        Handle a click on a flight event.
+        Args:
+            event (FlightEvent): The clicked flight event.
+        """
+        self.event_dock_widget.load_event(event)
+        self.__highlight_event_on_map(event)
 
     def __render_path(self):
         """
@@ -52,15 +61,29 @@ class CurveDrawingTool(QgsMapTool):
         self.first_path_created = True
         self.canvas().window().addDockWidget(Qt.BottomDockWidgetArea, self.gantt_chart)
 
-    def highlight_event_on_map(self, event):
-        """Highlight a segment on the map canvas when an event is hovered."""
-        if event:
-            # Define geometry based on event's position data
-            self.highlight_band.setToGeometry(QgsGeometry.fromPolylineXY(event.path_segment), None)
-            self.highlight_band.show()
-        else:
-            # Clear highlight when mouse leaves event area
+    def __highlight_event_on_map(self, event: FlightEvent):
+        """Highlight a segment on the map canvas when an event is selected."""
+        if not event or not event.isActive:
+            self.highlight_band.reset()
             self.highlight_band.hide()
+            self.canvas().refresh()
+            return
+        
+        # Define geometry based on event's position data
+        path = self.gantt_chart.flight_paths[0].get_path()
+        start_point = QgsPointXY(event.initial_position[0], event.initial_position[1])
+        if event not in path:
+            print("Event not in path")
+            return
+        for e in path:
+            if e == event:
+                self.highlight_band.reset()
+                x, _ = e.render_function()
+                self.highlight_band.addPoint(start_point)
+                for p in x.T:
+                    self.highlight_band.addPoint(QgsPointXY(p[0], p[1]), False)
+        # self.highlight_band.setToGeometry(QgsGeometry.fromPolylineXY(event.path_segment), self.canvas().currentLayer())
+        self.highlight_band.show()
 
     def select_event_on_map(self, event):
         """Highlight a segment persistently on the map canvas when an event is clicked."""
