@@ -57,14 +57,13 @@ class FlightPath():
         previous_event_rotation = self.R
 
         for event in self.get_path():
-            if event.isActive:
-                event.set_initial_position(previous_event_last_position)
-                event.R = previous_event_rotation
-                x, R = event.render_function()
-                previous_event_rotation = R
-                previous_event_last_position = x[:,-1].reshape((3,1))
-                #Make list
-                position_and_rotations.append((x,R))
+            event.set_initial_position(previous_event_last_position)
+            event.R = previous_event_rotation
+            x, R = event.render_function()
+            previous_event_rotation = R
+            previous_event_last_position = x[:,-1].reshape((3,1))
+            #Make list
+            position_and_rotations.append((x,R))
 
         return position_and_rotations
 

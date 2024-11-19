@@ -279,9 +279,6 @@ class FlightEventDockWidget(QDockWidget):
             self.addon_radio_group.button(event.addon.option).setChecked(True)
             self.banking_angle.setText(f"{event.theta:1.2f}")
             self.save_button.setText("Update Flight Event")
-
-            # calculate rotation here?
-            # self.attack_angle_input.setText("something")
         else:
             self.__clear()
 
@@ -352,6 +349,10 @@ class FlightChartWidget(QDockWidget):
         and calls the `init_ui()` method to initialize the UI elements.
         The table is configured to have one column per time unit and a row for each flight path,
         plus an extra row for a merged path.
+
+        Args:
+            time_range (int): The total timeline range (e.g. start to end time in minutes).
+            flight_paths (list[FlightPath], optional): A list of `FlightPath` objects, which represent the flight paths with their associated events. Defaults to an empty list.
         """
         super().__init__("Flight Events", parent)
 
@@ -405,7 +406,6 @@ class FlightChartWidget(QDockWidget):
 
         self.flight_paths.append(FlightPath(initial_position=point, start_time=event.start_time, end_time=event.end_time, heading=event.theta, flight_events=[event]))
         self.table.setRowCount(self.table.rowCount() + 1)
-        # self.add_event_rectangle(1, event)
         for row, flight_path in enumerate(self.flight_paths):
             if row == 0:
                 continue
@@ -461,30 +461,14 @@ class FlightChartWidget(QDockWidget):
                 if event == modified_event:
                     event = modified_event
                     self.add_event_rectangle(row, event)
-            # self.add_merged_path()
         self.add_merged_path()
-                # self.add_event_rectangle(row, event)
-        # Update the Gantt chart view and re-render the flight path
-        # self.gantt_chart_widget.refresh_table_display()
-        # self.flight_path_renderer.render()
     
     def plot(self):
         self.flight_paths[0].plot()
     
     def render(self, layer: QgsVectorLayer):
         """Render the flight path on the specified layer."""
-        # Clear existing features
-        # layer.startEditing()
         layer.dataProvider().truncate()
-        # layer.commitChanges()
-
-        
-
-        
-    # for p in points:
-        
-
-        # points = []
         lines = []
         for x, _ in self.flight_paths[0].render():
             # print(x)
@@ -495,15 +479,10 @@ class FlightChartWidget(QDockWidget):
 
         track = Track(self.flight_paths[0].get_path(), QgsGeometry.collectGeometry(lines))
         feature = QgsFeature()
-        feature.setGeometry(geo)
-        # # # feature.setAttributes([0])  # Attribute to identify main line
-        # # layer.dataProvider().setGeometry()
+        feature.setGeometry(track)
         layer.dataProvider().addFeatures([feature])
-        # # # layer.triggerRepaint()
         layer.updateExtents()
-        # # # layer.commitChanges()
         layer.triggerRepaint()
-        # pass
 
 class FlightEventWidget(QWidget):
     """
@@ -584,12 +563,10 @@ class FirstPathWidget(QDockWidget):
         self.x_input = QLineEdit()
         self.x_input.setText(f"{point.x():5.2f}")
         self.x_input.setValidator(QDoubleValidator(0, 10000, 5))
-        # x_input.setReadOnly(True)
 
         self.y_input = QLineEdit()
         self.y_input.setText(f"{point.y():5.2f}")
         self.y_input.setValidator(QDoubleValidator(0, 10000, 5))
-        # y_input.setReadOnly(True)
 
         self.z_input = QLineEdit()
         if point.is3D():
@@ -597,15 +574,11 @@ class FirstPathWidget(QDockWidget):
         else:
             self.z_input.setText("0,0")
         self.z_input.setValidator(QDoubleValidator(0, 10000, 5))
-        # z_input.setReadOnly(True)
 
-        # velocity_layout = QHBoxLayout()
-        # velocity_label = QLabel("Velocity:")
         self.velocity_input = QLineEdit()
         self.velocity_input.setText("100")
         self.velocity_input.setValidator(QIntValidator(0, 1000))
-        # velocity_layout.addWidget(velocity_label)
-        # velocity_layout.addWidget(velocity_input)
+
         layout.addRow("Velocity [m/s]:",self.velocity_input)
         self.duration_input = QLineEdit()
         self.duration_input.setText("100")
@@ -629,7 +602,7 @@ class FirstPathWidget(QDockWidget):
         layout.addRow("Duration [s]:", self.duration_input)
 
         self.dt_input = QLineEdit()
-        self.dt_input.setText("0,0")
+        self.dt_input.setText("0,1")
         self.dt_input.setValidator(QDoubleValidator(0, 1, 5))
         layout.addRow("dt [s]:", self.dt_input)
 
@@ -665,7 +638,7 @@ class FirstPathWidget(QDockWidget):
         inclination = np.radians(float(self.inclination.text().replace(",", ".")))
         
         point = np.array([[x], [y], [z]])
-        event = FlightEvent(start_time=0, end_time=end_time, dt=dt, velocity=velocity, direction=FlightEvent.Direction.NONE, addon=FlightEvent.AddOn(FlightEvent.AddOn.Option.NONE, 0,0))
+        event = FlightEvent(start_time=0, end_time=end_time, dt=dt, velocity=velocity, direction=FlightEvent.Direction.NONE, addon=FlightEvent.AddOn(FlightEvent.AddOn.Option.NONE, 100, 1))
         self.path_changed.emit(FlightPath(initial_position=point, start_time=0, end_time=end_time, heading=heading, inclination=inclination, flight_events=[event]))
 
     def __cancel_path(self):

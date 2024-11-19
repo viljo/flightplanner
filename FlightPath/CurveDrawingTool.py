@@ -1,6 +1,8 @@
 from qgis.PyQt.QtCore import Qt, pyqtSignal
+from qgis.PyQt.QtGui import QColor
+from qgis._gui import QgsRubberBand
 from qgis.gui import QgsMapCanvas, QgsMapTool, QgsMapMouseEvent
-from qgis.core import QgsGeometry, QgsPoint,QgsVectorLayer, QgsProject
+from qgis.core import QgsGeometry, QgsPoint, QgsPointXY, QgsVectorLayer, QgsProject
 from FlightPath import FlightPath, FlightEvent
 from .Widgets import FlightChartWidget, FlightEventDockWidget, FirstPathWidget
 class CurveDrawingTool(QgsMapTool):
@@ -59,6 +61,7 @@ class CurveDrawingTool(QgsMapTool):
             return
         self.gantt_chart.add_event(path.flight_events[0], path.initial_position)
         self.first_path_created = True
+        self.canvas().window().addDockWidget(Qt.RightDockWidgetArea, self.event_dock_widget)
         self.canvas().window().addDockWidget(Qt.BottomDockWidgetArea, self.gantt_chart)
 
     def __highlight_event_on_map(self, event: FlightEvent):
@@ -82,14 +85,6 @@ class CurveDrawingTool(QgsMapTool):
                 self.highlight_band.addPoint(start_point)
                 for p in x.T:
                     self.highlight_band.addPoint(QgsPointXY(p[0], p[1]), False)
-        # self.highlight_band.setToGeometry(QgsGeometry.fromPolylineXY(event.path_segment), self.canvas().currentLayer())
-        self.highlight_band.show()
-
-    def select_event_on_map(self, event):
-        """Highlight a segment persistently on the map canvas when an event is clicked."""
-        # Clear previous highlights and reapply for clicked event
-        self.highlight_band.setToGeometry(QgsGeometry.fromPolylineXY(event.path_segment), None)
-        self.highlight_band.setColor(QColor(255, 0, 0, 150))  # Change to red for clicked highlight
         self.highlight_band.show()
 
 
