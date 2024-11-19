@@ -198,6 +198,13 @@ class FlightEvent:
             return self.start_time - self.end_time
 
     def render_function(self):
+        """
+        Renders the flight event using the specified generator function.
+        
+        Returns:
+            The result of calling the generator function with the current FlightEvent instance.
+        """
+                
         return self.generator(self)
 
 
