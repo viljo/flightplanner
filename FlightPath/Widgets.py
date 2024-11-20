@@ -2,6 +2,7 @@ from qgis.PyQt.QtGui import QColor, QPainter, QDoubleValidator, QIntValidator
 from qgis.PyQt.QtCore import Qt, QRect, pyqtSignal
 from qgis.PyQt.QtWidgets import  QWidget, QVBoxLayout, QHBoxLayout, QRadioButton, QHBoxLayout, QPushButton, QFormLayout, QLineEdit, QCheckBox, QDockWidget, QTableWidget, QHeaderView, QAbstractScrollArea, QButtonGroup, QSpinBox, QLabel
 from qgis.core import QgsVectorLayer, QgsPointXY, QgsPoint, QgsLineString, QgsGeometry, QgsFeature
+from qgis.gui import QgsDockWidget
 import numpy as np
 from FlightPath import FlightPath, FlightEvent
   
@@ -99,7 +100,7 @@ class Track(QgsGeometry):
         
 
 
-class FlightEventDockWidget(QDockWidget):
+class FlightEventDockWidget(QgsDockWidget):
     """
     A dockable widget that provides an editor for creating and modifying FlightEvent objects.
     
@@ -149,6 +150,7 @@ class FlightEventDockWidget(QDockWidget):
 
         self.corridor = QRadioButton("Corridor")
         self.sun_feather = QRadioButton("Sun feather")
+        self.sun_feather.setEnabled(False)
         self.no_addon = QRadioButton("No addon")
         self.addon_radio_layout = QHBoxLayout()
         self.addon_radio_layout.addWidget(self.no_addon)
@@ -219,10 +221,12 @@ class FlightEventDockWidget(QDockWidget):
 
         layout.addLayout(form_layout)
         # Buttons for saving changes
+        save_cancel_layout = QHBoxLayout()
         self.save_button = QPushButton("Create Flight Event")
         self.cancel_button = QPushButton("Cancel")
-        layout.addWidget(self.save_button)
-        layout.addWidget(self.cancel_button)
+        save_cancel_layout.addWidget(self.save_button)
+        save_cancel_layout.addWidget(self.cancel_button)
+        layout.addLayout(save_cancel_layout)
 
         # Initialize event placeholder
         self.current_event = None  # Holds the current event being edited
@@ -292,6 +296,10 @@ class FlightEventDockWidget(QDockWidget):
         self.velocity.setText("0")
         self.event_radio_group.button(FlightEvent.Direction.NONE).setChecked(True)
         self.addon_radio_group.button(FlightEvent.AddOn.Option.NONE).setChecked(True)
+        self.addon_option_width.setText("0")
+        self.addon_option_width.setEnabled(False)
+        self.addon_option_count.setValue(0)
+        self.addon_option_count.setEnabled(False)
         self.banking_angle.setText("0")
         self.banking_angle.setEnabled(False)
         self.heading.setText("0")
@@ -310,7 +318,7 @@ class FlightEventDockWidget(QDockWidget):
         addon_type = self.addon_radio_group.checkedId()
         addon_count = int(self.addon_option_count.text())
         addon_width = float(self.addon_option_width.text())
-        addon = FlightEvent.AddOn(addon_type,addon_width, addon_count)
+        addon = FlightEvent.AddOn(addon_type, addon_width, addon_count)
         new_event =  FlightEvent(start_time, end_time, dt, velocity, direction, addon, banking_angle, active)
         if self.current_event:
             # Update existing event
@@ -321,7 +329,7 @@ class FlightEventDockWidget(QDockWidget):
             # Create a new FlightEvent
             self.event_saved.emit(new_event)
 
-class FlightChartWidget(QDockWidget):
+class FlightChartWidget(QgsDockWidget):
     """
     The `FlightChartWidget` class is a docked panel that displays a table of flight events. It provides the following functionality:
     
@@ -334,7 +342,8 @@ class FlightChartWidget(QDockWidget):
     - Renders the flight path on a specified layer.
     """
     event_hovered = pyqtSignal(object)  # Signal for main window to handle hover
-    event_clicked = pyqtSignal(FlightEvent)  # Signal for main window to handle click
+    event_selected = pyqtSignal(FlightEvent)  # Signal for main window to handle click
+    event_deselected = pyqtSignal(object)  # Signal for main window to handle click
     event_created = pyqtSignal(int) # emit start time of a new event
     time_range_changed  = pyqtSignal(int)
     def __init__(self, canvas, flight_paths: list[FlightPath]=[], parent=None):
@@ -438,7 +447,8 @@ class FlightChartWidget(QDockWidget):
 
         # Connect signals for hover and click actions
         event_widget.hovered.connect(self.event_hovered)
-        event_widget.clicked.connect(self.event_clicked)
+        event_widget.selected.connect(self.event_selected)
+        event_widget.deselected.connect(self.event_deselected)
     
     
     def add_merged_path(self):
@@ -494,7 +504,8 @@ class FlightEventWidget(QWidget):
     - Updates the color of the widget based on the active state of the flight event.
     """
     hovered = pyqtSignal(object)
-    clicked = pyqtSignal(FlightEvent)
+    selected = pyqtSignal(FlightEvent)
+    deselected = pyqtSignal(object)
     def __init__(self, event, const: bool = True, parent=None):
         super().__init__(parent)
         self.event = event
@@ -502,6 +513,7 @@ class FlightEventWidget(QWidget):
         self.setMinimumHeight(20)  # Adjust height based on visual requirements
         self.active_color = QColor(100, 150, 255) if event.isActive else QColor(200, 200, 200)
         self.update_color()
+        self.highlighted = False
         # self.setMouseTracking(True)
         # Make widget clickable
         self.setAttribute(Qt.WA_StyledBackground, True)
@@ -517,18 +529,23 @@ class FlightEventWidget(QWidget):
 
     def mousePressEvent(self, event):
         """Emit clicked signal when the event widget is clicked."""
-        self.clicked.emit(self.event)
+        self.highlighted = not self.highlighted
+        self.update_color()
+        self.update()  # Redraw the widget with the new color
+        if self.highlighted:
+            self.selected.emit(self.event)
+        else:
+            self.deselected.emit(None)
+        # self.clicked.emit(self.highlighted self.event else None)
 
     def toggle_active_status(self, event):
         # Toggle the event's active state and update the color
         if self.const:
             return
         self.event.active = not self.event.isActive
+
         self.update_color()
         self.update()  # Redraw the widget with the new color
-
-        # Signal to the main Gantt chart to refresh merged path
-        # self.clicked.emit(self.event)  # Recalculate and redraw the merged path
 
     def update_color(self):
         # Update color based on active state
@@ -541,8 +558,9 @@ class FlightEventWidget(QWidget):
         # Draw rectangle to represent the FlightEvent duration
         rect = QRect(0, 0, self.width(), self.height())
         painter.setBrush(self.active_color)
-        painter.drawRect(rect)
-        
+        if self.highlighted:
+             painter.setBrush(self.active_color.darker(120))
+        painter.drawRoundedRect(rect, 2, 2)
         # Optional: add text label for event details (start time or duration)
         painter.setPen(Qt.black)
         painter.drawText(rect, Qt.AlignVCenter, f"Begin: {self.event.start_time} End: {self.event.end_time} Direction: {self.event.direction}, Addon: {self.event.addon.option}")

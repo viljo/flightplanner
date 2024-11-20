@@ -26,15 +26,15 @@ class CurveDrawingTool(QgsMapTool):
 
 
         # Connect signals
-        self.gantt_chart.event_clicked.connect(self.__event_clicked)  # From Gantt chart widget
-        self.event_dock_widget.event_saved.connect(self.gantt_chart.add_event)
-        self.event_dock_widget.event_modified.connect(self.gantt_chart.refresh_display)
-
+        self.gantt_chart.event_selected.connect(self.__event_clicked)  # From Gantt chart widget
+        self.gantt_chart.event_deselected.connect(self.__event_clicked)  # From Gantt chart widget
         self.gantt_chart.time_range_changed.connect(self.__render_path)
+
+        self.event_dock_widget.event_saved.connect(self.gantt_chart.add_event)
         self.event_dock_widget.event_saved.connect(self.__render_path)
         self.event_dock_widget.event_modified.connect(self.__render_path)
 
-    def __event_clicked(self, event: FlightEvent):
+    def __event_clicked(self, event: FlightEvent | None):
         """
         Handle a click on a flight event.
         Args:
@@ -64,7 +64,7 @@ class CurveDrawingTool(QgsMapTool):
         self.canvas().window().addDockWidget(Qt.RightDockWidgetArea, self.event_dock_widget)
         self.canvas().window().addDockWidget(Qt.BottomDockWidgetArea, self.gantt_chart)
 
-    def __highlight_event_on_map(self, event: FlightEvent):
+    def __highlight_event_on_map(self, event: FlightEvent | None):
         """Highlight a segment on the map canvas when an event is selected."""
         if not event or not event.isActive:
             self.highlight_band.reset()
