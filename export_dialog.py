@@ -73,6 +73,7 @@ class ExportDialog(QtWidgets.QDialog, FORM_CLASS):
         self.setupUi(self)
         self.canvas = canvas
         self.settings = QSettings("export")
+        self.setWindowTitle("Export")
 
         exportSelection = ""
 

@@ -17,7 +17,7 @@ def test_fromQGisAnnotations_single():
     annotations = [
         a
     ]
-    result = Node.fromQGisAnnotations(annotations)
+    result = Node.fromQGisAnnotations(annotations, 100)
     assert result != None
 
     assert len(result.nodes) == 1
@@ -31,7 +31,7 @@ def test_fromQGisAnnotations_single():
         elif n.name == "Translation":
             assert len(n.properties) == 1
             assert n.properties[0].name == "translation"
-            assert n.properties[0].value == [1, 1]
+            assert n.properties[0].value == [1, 1, 100]
         elif n.name == "RotationXYZ":
             assert len(n.properties) == 2
             assert n.properties[0].name == "x"

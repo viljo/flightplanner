@@ -41,6 +41,7 @@ if __name__ == '__main__':
     import sys
     import impex_dialog as id
     import export_dialog as ed
+    import FlightPath.CurveDrawingTool as cdt
 
     class MainWindow(QMainWindow):
         def __init__(self):
@@ -50,6 +51,7 @@ if __name__ == '__main__':
             self.canvas = QgsMapCanvas()
             self.canvas.setCanvasColor(QColor('white'))
             self.canvas.setRenderFlag(True)
+            self.canvas.enableAntiAliasing(True)
 
             # Create a QWidget and set it as the central widget
             central_widget = QWidget()
@@ -62,6 +64,14 @@ if __name__ == '__main__':
 
 
             # Load a vector layer (add your own data path here)
+            self.layer = QgsVectorLayer("LineString?EPSG:4976", "Layer Name", "memory")
+            assert self.layer.isValid(), "Failed to create layer!"
+
+            QgsProject.instance().addMapLayer(self.layer)
+            symbol = QgsLineSymbol.createSimple({'color': 'red', 'width': '1', 'line_style':'solid'})  # Simple line symbol
+            assert symbol is not None
+
+            # Load a vector layer (add your own data path here)
             layer = QgsVectorLayer("LineString", "Layer Name", "memory")
             if not layer.isValid():
                 print("Layer failed to load!")
@@ -70,6 +80,65 @@ if __name__ == '__main__':
                 QgsProject.instance().addMapLayer(layer)
                 self.canvas.setLayers([layer])
                 self.canvas.zoomToFullExtent()
+
+            # Add import dialog, but don't show it yet
+            self.impex = id.ImpexDialog(self.canvas, self)
+            self.impex.show()
+
+            # Add export dialog, but don't show it yet
+            self.export = ed.ExportDialog(self.canvas, self)
+            self.export.show()
+
+            # Add zoom and pan functionalities
+            self.init_tools()
+
+            # Create a menu for zoom/pan actions
+            self.create_menu()
+
+
+        def init_tools(self):
+            # Create the map tools for zoom and pan
+            self.pan_tool = QgsMapToolPan(self.canvas)
+            self.zoom_in_tool = QgsMapToolZoom(self.canvas, False)  # False means zoom in
+            self.zoom_out_tool = QgsMapToolZoom(self.canvas, True)  # True means zoom out
+
+        def create_menu(self):
+            # Add a menu to switch between zoom and pan tools
+            self.menubar = QMenuBar()
+            tool_menu = self.menubar.addMenu("Tools")
+
+            # Pan action
+            pan_action = QAction("Pan", self)
+            pan_action.triggered.connect(lambda: self.canvas.setMapTool(self.pan_tool))
+            tool_menu.addAction(pan_action)
+
+            # Zoom in action
+            zoom_in_action = QAction("Zoom In", self)
+            zoom_in_action.triggered.connect(lambda: self.canvas.setMapTool(self.zoom_in_tool))
+            tool_menu.addAction(zoom_in_action)
+
+            # Zoom out action
+            zoom_out_action = QAction("Zoom Out", self)
+            zoom_out_action.triggered.connect(lambda: self.canvas.setMapTool(self.zoom_out_tool))
+            tool_menu.addAction(zoom_out_action)
+
+            import_action = QAction("Import", self)
+            import_action.triggered.connect(lambda: self.impex.show())
+
+            provider = self.layer.dataProvider()
+            assert provider is not None
+
+            feature = QgsFeature()
+            line = QgsGeometry.fromPolyline([QgsPoint(0, 0), QgsPoint(0, 1)])
+            feature.setGeometry(line)
+            provider.addFeatures([feature])
+            self.layer.updateExtents()
+
+            self.canvas.setLayers([self.layer])
+            self.canvas.setCurrentLayer(self.layer)
+            self.canvas.setExtent(self.layer.extent().buffered(1))
+            self.cdt = cdt.CurveDrawingTool(self.canvas)
+            self.canvas.setMapTool(self.cdt)
 
             # Add import dialog, but don't show it yet
             self.impex = id.ImpexDialog(self.canvas, self)

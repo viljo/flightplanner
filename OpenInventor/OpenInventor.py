@@ -354,7 +354,7 @@ class Node():
                 style = "BOLD"
             if isItalic:
                 style = "ITALIC"
-            fontSize = font.size()
+            fontSize = font.pointSize()
 
             fontStyle = Node("FontStyle")
             fontStyle.add_property(Property("name", "defaultFont"))

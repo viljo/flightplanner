@@ -1,6 +1,6 @@
 from qgis.PyQt.QtCore import Qt, pyqtSignal
 from qgis.gui import QgsMapCanvas, QgsMapTool, QgsMapMouseEvent
-from qgis.core import QgsGeometry, QgsPoint,QgsVectorLayer
+from qgis.core import QgsGeometry, QgsPoint,QgsVectorLayer, QgsProject
 from FlightPath import FlightPath, FlightEvent
 from .Widgets import FlightChartWidget, FlightEventDockWidget, FirstPathWidget
 class CurveDrawingTool(QgsMapTool):
@@ -13,14 +13,13 @@ class CurveDrawingTool(QgsMapTool):
             canvas (QgsMapCanvas): The map canvas to draw on.
         """
         super().__init__(canvas)
-        self.canvas = canvas
         self.first_path_created = False
         self.first_path_widget = None
 
         self.event_dock_widget = FlightEventDockWidget()
-        self.gantt_chart = FlightChartWidget(self.canvas)
+        self.gantt_chart = FlightChartWidget(self.canvas())
 
-        self.canvas.window().addDockWidget(Qt.RightDockWidgetArea, self.event_dock_widget)
+        self.canvas().window().addDockWidget(Qt.RightDockWidgetArea, self.event_dock_widget)
 
         # Connect signals
         self.gantt_chart.event_clicked.connect(self.event_dock_widget.load_event)  # From Gantt chart widget
@@ -35,7 +34,7 @@ class CurveDrawingTool(QgsMapTool):
         """
         Render a flight path on the map canvas.
         """
-        self.gantt_chart.render(self.layer)
+        self.gantt_chart.render(self.canvas().currentLayer())
 
     def __add_first_path(self, path: FlightPath) -> None:
         """Add a new FlightPath to the Gantt chart.
@@ -49,7 +48,7 @@ class CurveDrawingTool(QgsMapTool):
             return
         self.gantt_chart.add_event(path.flight_events[0], path.initial_position)
         self.first_path_created = True
-        self.canvas.window().addDockWidget(Qt.BottomDockWidgetArea, self.gantt_chart)
+        self.canvas().window().addDockWidget(Qt.BottomDockWidgetArea, self.gantt_chart)
 
     def add_new_event(self, start_time: int, end_time: int, dt: float, velocity:int, angle: float, direction: FlightEvent.Direction, active: bool) -> None:
         """Add a new FlightEvent to the selected FlightPath.
@@ -92,7 +91,7 @@ class CurveDrawingTool(QgsMapTool):
             return
         if e.button() == Qt.LeftButton:
             # Get the clicked position
-            transformed_point = self.canvas.getCoordinateTransform()
+            transformed_point = self.canvas().getCoordinateTransform()
             if transformed_point is None:
                 return
             point = QgsPoint(transformed_point.toMapCoordinates(e.pos()))
@@ -102,7 +101,7 @@ class CurveDrawingTool(QgsMapTool):
                 if self.first_path_widget is None:
                     self.first_path_widget = FirstPathWidget(point)
                     self.first_path_widget.path_changed.connect(self.__add_first_path)
-                    self.canvas.window().addDockWidget(Qt.RightDockWidgetArea, self.first_path_widget)
+                    self.canvas().window().addDockWidget(Qt.RightDockWidgetArea, self.first_path_widget)
                 else:
                     self.first_path_widget.setPoint(point)
                     self.first_path_widget.show()
