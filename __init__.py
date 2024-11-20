@@ -36,8 +36,8 @@ def classFactory(iface):  # pylint: disable=invalid-name
 if __name__ == '__main__':
     from qgis.PyQt.QtGui import QColor, QAction
     from qgis.PyQt.QtWidgets import QMenuBar, QMainWindow, QApplication, QWidget, QVBoxLayout
-    from qgis.core import QgsApplication, QgsVectorLayer, QgsProject
-    from qgis.gui import QgsMapCanvas, QgsMapToolPan, QgsMapToolZoom
+    from qgis.core import QgsApplication, QgsVectorLayer, QgsProject, QgsLineSymbol, QgsFeature, QgsGeometry, QgsPoint
+    from qgis.gui import QgsMapCanvas
     import sys
     import impex_dialog as id
     import export_dialog as ed
@@ -60,8 +60,6 @@ if __name__ == '__main__':
             # Create a QVBoxLayout to contain the canvas
             layout = QVBoxLayout(central_widget)
             layout.addWidget(self.canvas)
-
-
 
             # Load a vector layer (add your own data path here)
             self.layer = QgsVectorLayer("LineString?EPSG:4976", "Layer Name", "memory")
@@ -89,42 +87,6 @@ if __name__ == '__main__':
             self.export = ed.ExportDialog(self.canvas, self)
             self.export.show()
 
-            # Add zoom and pan functionalities
-            self.init_tools()
-
-            # Create a menu for zoom/pan actions
-            self.create_menu()
-
-
-        def init_tools(self):
-            # Create the map tools for zoom and pan
-            self.pan_tool = QgsMapToolPan(self.canvas)
-            self.zoom_in_tool = QgsMapToolZoom(self.canvas, False)  # False means zoom in
-            self.zoom_out_tool = QgsMapToolZoom(self.canvas, True)  # True means zoom out
-
-        def create_menu(self):
-            # Add a menu to switch between zoom and pan tools
-            self.menubar = QMenuBar()
-            tool_menu = self.menubar.addMenu("Tools")
-
-            # Pan action
-            pan_action = QAction("Pan", self)
-            pan_action.triggered.connect(lambda: self.canvas.setMapTool(self.pan_tool))
-            tool_menu.addAction(pan_action)
-
-            # Zoom in action
-            zoom_in_action = QAction("Zoom In", self)
-            zoom_in_action.triggered.connect(lambda: self.canvas.setMapTool(self.zoom_in_tool))
-            tool_menu.addAction(zoom_in_action)
-
-            # Zoom out action
-            zoom_out_action = QAction("Zoom Out", self)
-            zoom_out_action.triggered.connect(lambda: self.canvas.setMapTool(self.zoom_out_tool))
-            tool_menu.addAction(zoom_out_action)
-
-            import_action = QAction("Import", self)
-            import_action.triggered.connect(lambda: self.impex.show())
-
             provider = self.layer.dataProvider()
             assert provider is not None
 
@@ -136,17 +98,8 @@ if __name__ == '__main__':
 
             self.canvas.setLayers([self.layer])
             self.canvas.setCurrentLayer(self.layer)
-            self.canvas.setExtent(self.layer.extent().buffered(1))
             self.cdt = cdt.CurveDrawingTool(self.canvas)
             self.canvas.setMapTool(self.cdt)
-
-            # Add import dialog, but don't show it yet
-            self.impex = id.ImpexDialog(self.canvas, self)
-            self.impex.show()
-
-            # Add export dialog, but don't show it yet
-            self.export = ed.ExportDialog(self.canvas, self)
-            self.export.show()
 
             # Add zoom and pan functionalities
             self.init_tools()
@@ -157,9 +110,7 @@ if __name__ == '__main__':
 
         def init_tools(self):
             # Create the map tools for zoom and pan
-            self.pan_tool = QgsMapToolPan(self.canvas)
-            self.zoom_in_tool = QgsMapToolZoom(self.canvas, False)  # False means zoom in
-            self.zoom_out_tool = QgsMapToolZoom(self.canvas, True)  # True means zoom out
+            pass
 
         def create_menu(self):
             # Add a menu to switch between zoom and pan tools
