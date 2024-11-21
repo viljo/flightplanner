@@ -19,8 +19,6 @@ class CurveDrawingTool(QgsMapTool):
         self.event_dock_widget = FlightEventDockWidget()
         self.gantt_chart = FlightChartWidget(self.canvas())
 
-        self.canvas().window().addDockWidget(Qt.RightDockWidgetArea, self.event_dock_widget)
-
         # Connect signals
         self.gantt_chart.event_clicked.connect(self.event_dock_widget.load_event)  # From Gantt chart widget
         self.event_dock_widget.event_saved.connect(self.gantt_chart.add_event)
@@ -48,6 +46,7 @@ class CurveDrawingTool(QgsMapTool):
             return
         self.gantt_chart.add_event(path.flight_events[0], path.initial_position)
         self.first_path_created = True
+        self.canvas().window().addDockWidget(Qt.RightDockWidgetArea, self.event_dock_widget)
         self.canvas().window().addDockWidget(Qt.BottomDockWidgetArea, self.gantt_chart)
 
     def add_new_event(self, start_time: int, end_time: int, dt: float, velocity:int, angle: float, direction: FlightEvent.Direction, active: bool) -> None:

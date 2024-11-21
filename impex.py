@@ -29,6 +29,7 @@ from qgis.PyQt.QtWidgets import QAction
 # Import the code for the dialog
 from .impex_dialog import ImpexDialog
 from .export_dialog import ExportDialog
+from FlightPath.CurveDrawingTool import CurveDrawingTool
 import os.path
 
 
@@ -171,7 +172,7 @@ class Impex:
             callback=self.run_export,
             parent=self.iface.mainWindow())
 
-        self.curve_tool = cdt.CurveDrawingTool(self.iface.mapCanvas())
+        self.curve_tool = CurveDrawingTool(self.iface.mapCanvas())
         self.add_action(
             icon_path,
             text="Curve Tool",
