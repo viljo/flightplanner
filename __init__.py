@@ -36,11 +36,12 @@ def classFactory(iface):  # pylint: disable=invalid-name
 if __name__ == '__main__':
     from qgis.PyQt.QtGui import QColor, QAction
     from qgis.PyQt.QtWidgets import QMenuBar, QMainWindow, QApplication, QWidget, QVBoxLayout
-    from qgis.core import QgsApplication, QgsVectorLayer, QgsProject
-    from qgis.gui import QgsMapCanvas, QgsMapToolPan, QgsMapToolZoom
+    from qgis.core import QgsApplication, QgsVectorLayer, QgsProject, QgsLineSymbol, QgsFeature, QgsGeometry, QgsPoint
+    from qgis.gui import QgsMapCanvas
     import sys
     import impex_dialog as id
     import export_dialog as ed
+    import FlightPath.CurveDrawingTool as cdt
 
     class MainWindow(QMainWindow):
         def __init__(self):
@@ -52,7 +53,6 @@ if __name__ == '__main__':
             self.canvas.setRenderFlag(True)
             self.canvas.enableAntiAliasing(True)
 
-
             # Create a QWidget and set it as the central widget
             central_widget = QWidget()
             self.setCentralWidget(central_widget)
@@ -61,33 +61,11 @@ if __name__ == '__main__':
             layout = QVBoxLayout(central_widget)
             layout.addWidget(self.canvas)
 
-
-
             # Load a vector layer (add your own data path here)
             self.layer = QgsVectorLayer("LineString?EPSG:4976", "Layer Name", "memory")
             assert self.layer.isValid(), "Failed to create layer!"
 
             QgsProject.instance().addMapLayer(self.layer)
-            symbol = QgsLineSymbol.createSimple({'color': 'red', 'width': '1', 'line_style':'solid'})  # Simple line symbol
-            assert symbol is not None
-
-            renderer = QgsSingleSymbolRenderer(symbol)
-            self.layer.setRenderer(renderer)
-
-            provider = self.layer.dataProvider()
-            assert provider is not None
-
-            feature = QgsFeature()
-            line = QgsGeometry.fromPolyline([QgsPoint(0, 0), QgsPoint(0, 1)])
-            feature.setGeometry(line)
-            provider.addFeatures([feature])
-            self.layer.updateExtents()
-
-            self.canvas.setLayers([self.layer])
-            self.canvas.setCurrentLayer(self.layer)
-            self.canvas.setExtent(self.layer.extent().buffered(1))
-            self.cdt = cdt.CurveDrawingTool(self.canvas)
-            self.canvas.setMapTool(self.cdt)
 
             # Add import dialog, but don't show it yet
             self.impex = id.ImpexDialog(self.canvas, self)
@@ -96,6 +74,21 @@ if __name__ == '__main__':
             # Add export dialog, but don't show it yet
             self.export = ed.ExportDialog(self.canvas, self)
             self.export.show()
+
+            provider = self.layer.dataProvider()
+            assert provider is not None
+
+            feature = QgsFeature()
+            line = QgsGeometry.fromPolyline([QgsPoint(0, 0), QgsPoint(0, 1)])
+            feature.setGeometry(line)
+            provider.addFeatures([feature])
+            self.canvas.setExtent(self.layer.extent().buffered(1))
+            self.layer.updateExtents()
+
+            self.canvas.setLayers([self.layer])
+            self.canvas.setCurrentLayer(self.layer)
+            self.cdt = cdt.CurveDrawingTool(self.canvas)
+            self.canvas.setMapTool(self.cdt)
 
             # Add zoom and pan functionalities
             self.init_tools()
@@ -106,9 +99,7 @@ if __name__ == '__main__':
 
         def init_tools(self):
             # Create the map tools for zoom and pan
-            self.pan_tool = QgsMapToolPan(self.canvas)
-            self.zoom_in_tool = QgsMapToolZoom(self.canvas, False)  # False means zoom in
-            self.zoom_out_tool = QgsMapToolZoom(self.canvas, True)  # True means zoom out
+            pass
 
         def create_menu(self):
             # Add a menu to switch between zoom and pan tools
