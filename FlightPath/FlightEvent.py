@@ -135,11 +135,14 @@ class FlightEvent:
         
         Raises:
             AssertError: If the banking angle is not between 0 and 1, or if the start and end times are the same.
+            AssertError: If the velocity is not a scalar or a 3x1 vector.
+            AssertError: If the velocity is not positive
         """
                 
         # assert generator is not None, "Generator must not be None."
         assert 0 <= theta <= 60, "Banking angle must be between 0 and 60 degrees."
-        assert start_time != end_time, "Start and end time must ont be the same."
+        assert start_time != end_time, "Start and end time must not be the same."
+        assert start_time < end_time, "Start time must be less than end time."
         # assert R.shape == (3, 3), "Rotation matrix must be 3x3."
 
         # Time and step settings
