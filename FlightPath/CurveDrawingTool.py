@@ -1,4 +1,4 @@
-from qgis.PyQt.QtCore import Qt, pyqtSignal
+from qgis.PyQt.QtCore import Qt
 from qgis.gui import QgsMapCanvas, QgsMapTool, QgsMapMouseEvent
 from qgis.core import QgsGeometry, QgsPoint,QgsVectorLayer, QgsProject
 from FlightPath import FlightPath, FlightEvent
