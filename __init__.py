@@ -37,7 +37,7 @@ if __name__ == '__main__':
     from qgis.PyQt.QtGui import QColor, QAction
     from qgis.PyQt.QtWidgets import QMenuBar, QMainWindow, QApplication, QWidget, QVBoxLayout
     from qgis.core import QgsApplication, QgsVectorLayer, QgsProject, QgsLineSymbol, QgsFeature, QgsGeometry, QgsPoint
-    from qgis.gui import QgsMapCanvas
+    from qgis.gui import QgsMapCanvas, QgsMessageBar
     import sys
     import impex_dialog as id
     import export_dialog as ed
@@ -48,6 +48,7 @@ if __name__ == '__main__':
             super().__init__()
 
             # Create a QgsMapCanvas widget
+            self.message_bar = QgsMessageBar(self)
             self.canvas = QgsMapCanvas()
             self.canvas.setCanvasColor(QColor('white'))
             self.canvas.setRenderFlag(True)
@@ -59,6 +60,7 @@ if __name__ == '__main__':
 
             # Create a QVBoxLayout to contain the canvas
             layout = QVBoxLayout(central_widget)
+            layout.addWidget(self.message_bar)
             layout.addWidget(self.canvas)
 
             # Load a vector layer (add your own data path here)
@@ -66,18 +68,6 @@ if __name__ == '__main__':
             assert self.layer.isValid(), "Failed to create layer!"
 
             QgsProject.instance().addMapLayer(self.layer)
-            symbol = QgsLineSymbol.createSimple({'color': 'red', 'width': '1', 'line_style':'solid'})  # Simple line symbol
-            assert symbol is not None
-
-            # Load a vector layer (add your own data path here)
-            layer = QgsVectorLayer("LineString", "Layer Name", "memory")
-            if not layer.isValid():
-                print("Layer failed to load!")
-            else:
-                # Add the layer to the current project
-                QgsProject.instance().addMapLayer(layer)
-                self.canvas.setLayers([layer])
-                self.canvas.zoomToFullExtent()
 
             # Add import dialog, but don't show it yet
             self.impex = id.ImpexDialog(self.canvas, self)
@@ -94,6 +84,7 @@ if __name__ == '__main__':
             line = QgsGeometry.fromPolyline([QgsPoint(0, 0), QgsPoint(0, 1)])
             feature.setGeometry(line)
             provider.addFeatures([feature])
+            self.canvas.setExtent(self.layer.extent().buffered(1))
             self.layer.updateExtents()
 
             self.canvas.setLayers([self.layer])
