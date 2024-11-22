@@ -121,7 +121,7 @@ class FlightEventDockWidget(QDockWidget):
             self.velocity.setText(f"{v:1.2f}")
 
             self.radio_buttons.button(event.direction).setChecked(True)
-            self.banking_angle.setText(f"{event.theta:1.2f}")
+            self.banking_angle.setText(f"{np.degrees(event.theta):1.2f}")
 
         else:
             self.__clear()
@@ -441,7 +441,7 @@ class FirstPathWidget(QDockWidget):
         self.inclination = QLineEdit()
         self.inclination.setText("0,0")
         self.inclination.setValidator(QIntValidator(0, 100))
-        layout.addRow("Inclination [deg]:", self.inclination)
+        # layout.addRow("Inclination [deg]:", self.inclination)
 
         layout.addRow("X", self.x_input)
         layout.addRow("Y", self.y_input)
@@ -449,7 +449,7 @@ class FirstPathWidget(QDockWidget):
 
         layout.addRow("Duration [s]:", self.duration_input)
 
-        button_layout = QVBoxLayout()
+        button_layout = QHBoxLayout()
         button_layout.setAlignment(Qt.AlignRight)
         add_button = QPushButton("Add")
         add_button.clicked.connect(self.__add_path)
