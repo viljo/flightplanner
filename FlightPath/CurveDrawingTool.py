@@ -1,23 +1,24 @@
 from qgis.PyQt.QtCore import Qt
-from qgis.gui import QgsMapCanvas, QgsMapTool, QgsMapMouseEvent
-from qgis.core import QgsGeometry, QgsPoint,QgsVectorLayer, QgsProject
+from qgis.gui import QgsMapTool, Qgis, QgisInterface, QgsMapMouseEvent
+from qgis.core import QgsGeometry, QgsPoint
 from FlightPath import FlightPath, FlightEvent
 from .Widgets import FlightChartWidget, FlightEventDockWidget, FirstPathWidget
 class CurveDrawingTool(QgsMapTool):
     """Used to create flight paths."""
-    def __init__(self, canvas: QgsMapCanvas):
+    def __init__(self, iface: QgisInterface):
         """
         Initialize the curve drawing tool.
 
         Args:
             canvas (QgsMapCanvas): The map canvas to draw on.
         """
-        super().__init__(canvas)
+        super().__init__(iface.mapCanvas())
+        self.iface = iface
         self.first_path_created = False
         self.first_path_widget = None
 
         self.event_dock_widget = FlightEventDockWidget()
-        self.gantt_chart = FlightChartWidget(self.canvas())
+        self.gantt_chart = FlightChartWidget(self.iface.mapCanvas())
 
         # Connect signals
         self.gantt_chart.event_clicked.connect(self.event_dock_widget.load_event)  # From Gantt chart widget
@@ -28,11 +29,19 @@ class CurveDrawingTool(QgsMapTool):
         self.event_dock_widget.event_saved.connect(self.__render_path)
         self.event_dock_widget.event_modified.connect(self.__render_path)
 
+        self.event_dock_widget.event_input_failed.connect(self.__write_error_message)
+
+    def __write_error_message(self, messageLevel: Qgis.MessageLevel, error_message: str) -> None:
+        """
+        Write an error message to the QGIS message bar.
+        """
+        self.iface.messageBar().pushMessage(error_message, level=messageLevel)
+
     def __render_path(self):
         """
         Render a flight path on the map canvas.
         """
-        self.gantt_chart.render(self.canvas().currentLayer())
+        self.gantt_chart.render(self.iface.mapCanvas().currentLayer())
 
     def __add_first_path(self, path: FlightPath) -> None:
         """Add a new FlightPath to the Gantt chart.
@@ -46,8 +55,8 @@ class CurveDrawingTool(QgsMapTool):
             return
         self.gantt_chart.add_event(path.flight_events[0], path.initial_position)
         self.first_path_created = True
-        self.canvas().window().addDockWidget(Qt.RightDockWidgetArea, self.event_dock_widget)
-        self.canvas().window().addDockWidget(Qt.BottomDockWidgetArea, self.gantt_chart)
+        self.iface.mapCanvas().window().addDockWidget(Qt.RightDockWidgetArea, self.event_dock_widget)
+        self.iface.mapCanvas().window().addDockWidget(Qt.BottomDockWidgetArea, self.gantt_chart)
 
     def add_new_event(self, start_time: int, end_time: int, dt: float, velocity:int, angle: float, direction: FlightEvent.Direction, active: bool) -> None:
         """Add a new FlightEvent to the selected FlightPath.
@@ -61,8 +70,11 @@ class CurveDrawingTool(QgsMapTool):
             active (bool): Whether the event is active.
         """
         # Example logic to add a new event to the first FlightPath (customize as needed)
-        new_event = FlightEvent(start_time=start_time, end_time=end_time, dt=dt, velocity=velocity, theta=angle, direction=direction, isActive=active)
-        self.gantt_chart.add_event(new_event)
+        try:
+            new_event = FlightEvent(start_time=start_time, end_time=end_time, dt=dt, velocity=velocity, theta=angle, direction=direction, isActive=active)
+            self.gantt_chart.add_event(new_event)
+        except AssertionError as e:
+            self.__write_error_message(Qgis.MessageLevel.Critical, f"Error adding event: {e}")
 
     def highlight_event_on_map(self, event):
         """Highlight a segment on the map canvas when an event is hovered."""
@@ -100,7 +112,8 @@ class CurveDrawingTool(QgsMapTool):
                 if self.first_path_widget is None:
                     self.first_path_widget = FirstPathWidget(point)
                     self.first_path_widget.path_changed.connect(self.__add_first_path)
-                    self.canvas().window().addDockWidget(Qt.RightDockWidgetArea, self.first_path_widget)
+                    self.first_path_widget.event_input_failed.connect(self.__write_error_message)
+                    self.iface.mapCanvas().window().addDockWidget(Qt.RightDockWidgetArea, self.first_path_widget)
                 else:
                     self.first_path_widget.setPoint(point)
                     self.first_path_widget.show()
