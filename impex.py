@@ -172,10 +172,10 @@ class Impex:
             callback=self.run_export,
             parent=self.iface.mainWindow())
 
-        self.curve_tool = CurveDrawingTool(self.iface.mapCanvas())
+        self.curve_tool = CurveDrawingTool(self.iface)
         self.add_action(
             icon_path,
-            text="Curve Tool",
+            text=self.tr(u'Curve Tool'),
             callback=(lambda : self.iface.mapCanvas().setMapTool(self.curve_tool)),
             parent=self.iface.mainWindow())   
             
