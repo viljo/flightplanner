@@ -27,8 +27,8 @@ from qgis.PyQt.QtWidgets import QAction
 
 # Initialize Qt resources from file resources.py
 # Import the code for the dialog
-from .impex_dialog import ImpexDialog
-from .export_dialog import ExportDialog
+from impex_dialog import ImpexDialog
+from export_dialog import ExportDialog
 from FlightPath.CurveDrawingTool import CurveDrawingTool
 import os.path
 
@@ -48,17 +48,6 @@ class Impex:
         self.iface = iface
         # initialize plugin directory
         self.plugin_dir = os.path.dirname(__file__)
-        # initialize locale
-        locale = QSettings().value('locale/userLocale')[0:2]
-        locale_path = os.path.join(
-            self.plugin_dir,
-            'i18n',
-            f"Impex_{locale}.qm")
-
-        if os.path.exists(locale_path):
-            self.translator = QTranslator()
-            self.translator.load(locale_path)
-            QCoreApplication.installTranslator(self.translator)
 
         # Declare instance attributes
         self.actions = []
@@ -172,10 +161,10 @@ class Impex:
             callback=self.run_export,
             parent=self.iface.mainWindow())
 
-        self.curve_tool = CurveDrawingTool(self.iface.mapCanvas())
+        self.curve_tool = CurveDrawingTool(self.iface)
         self.add_action(
             icon_path,
-            text="Curve Tool",
+            text=self.tr(u'Curve Tool'),
             callback=(lambda : self.iface.mapCanvas().setMapTool(self.curve_tool)),
             parent=self.iface.mainWindow())   
             

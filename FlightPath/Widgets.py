@@ -2,7 +2,7 @@ from qgis.PyQt.QtGui import QColor, QPainter, QDoubleValidator, QIntValidator
 from qgis.PyQt.QtCore import Qt, QRect, pyqtSignal, QObject
 from qgis.PyQt.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QRadioButton, QHBoxLayout, QPushButton, QFormLayout, QLineEdit, QCheckBox, QDockWidget, QTableWidget, QHeaderView, QAbstractScrollArea, QButtonGroup
 from qgis._gui import QgsMapCanvas
-from qgis.core import QgsVectorLayer, QgsPoint, QgsLineString, QgsGeometry, QgsFeature, QgsProject, QgsMapLayer
+from qgis.core import QgsVectorLayer, QgsPoint, QgsLineString, QgsGeometry, QgsFeature, QgsProject
 import numpy as np
 from FlightPath import FlightPath, FlightEvent
   
@@ -89,6 +89,7 @@ class FlightEventDockWidget(QDockWidget):
     """
     event_saved = pyqtSignal(FlightEvent)
     event_modified = pyqtSignal(FlightEvent)
+    event_input_failed = pyqtSignal(Qgis.MessageLevel, str)
     def __init__(self, parent=None):
         super().__init__("Flight Event Editor", parent)
 
@@ -197,7 +198,11 @@ class FlightEventDockWidget(QDockWidget):
         active = self.active_checkbox.isChecked()
         direction = self.radio_buttons.checkedId()
         banking_angle = float(self.banking_angle.text().replace(",", "."))
-        new_event =  FlightEvent(start_time, end_time, 1, direction, FlightEvent.DEFAULT_DT, banking_angle, active)
+        try:
+            new_event =  FlightEvent(start_time, end_time, 1, direction, FlightEvent.DEFAULT_DT, banking_angle, active)
+        except AssertionError as e:
+            self.event_input_failed.emit(Qgis.MessageLevel.Warning, str(e))
+            return
         if self.current_event:
             # Update existing event
             self.current_event = new_event
@@ -468,6 +473,7 @@ class FlightEventWidget(QWidget):
 
 class FirstPathWidget(QDockWidget):
     path_changed = pyqtSignal(FlightPath)
+    event_input_failed = pyqtSignal(Qgis.MessageLevel, str)
     def __init__(self, point: QgsPoint, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Add First Track")
@@ -514,7 +520,7 @@ class FirstPathWidget(QDockWidget):
 
         layout.addRow("Duration [s]:", self.duration_input)
 
-        button_layout = QVBoxLayout()
+        button_layout = QHBoxLayout()
         button_layout.setAlignment(Qt.AlignRight)
         add_button = QPushButton("Add")
         add_button.clicked.connect(self.__add_path)
@@ -545,7 +551,11 @@ class FirstPathWidget(QDockWidget):
         inclination = 0
         
         point = np.array([[x], [y], [z]])
-        event = FlightEvent(start_time=0, end_time=end_time, velocity=velocity, direction=FlightEvent.Direction.NONE)
+        try:
+            event = FlightEvent(start_time=0, end_time=end_time, velocity=velocity, direction=FlightEvent.Direction.NONE)
+        except AssertionError as e:
+            self.event_input_failed.emit(Qgis.MessageLevel.Warning, str(e))
+            return
         self.path_changed.emit(FlightPath(initial_position=point, start_time=0, end_time=end_time, heading=heading, inclination=inclination, flight_events=[event]))
 
     def __cancel_path(self):
