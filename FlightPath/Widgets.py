@@ -64,13 +64,8 @@ class FlightEventDockWidget(QDockWidget):
         self.banking_angle.setValidator(QDoubleValidator(0, 60, 2))
         self.banking_angle.setPlaceholderText("0.0")
         
-        self.velocity = QLineEdit()
-        self.velocity.setMaxLength(5)
-        self.velocity.setValidator(QIntValidator(0, 10000))
-        
         form_layout.addRow("Start Time:", self.start_time_input)
         form_layout.addRow("End Time:", self.end_time_input)
-        form_layout.addRow("Velocity [m/s]:", self.velocity)
         form_layout.addRow("Direction:", self.radio_button_layout)
         form_layout.addRow("Banking Angle [deg]:", self.banking_angle)
         form_layout.addRow("Active:", self.active_checkbox)
@@ -112,15 +107,9 @@ class FlightEventDockWidget(QDockWidget):
             self.start_time_input.setText(str(event.start_time))
             self.end_time_input.setText(str(event.end_time))
             self.active_checkbox.setChecked(event.isActive)
-            v = 0.0
-            if isinstance(event.velocity, np.ndarray):
-                v = event.velocity[0][0]
-            else:
-                v = event.velocity
-            self.velocity.setText(f"{v:1.2f}")
 
             self.radio_buttons.button(event.direction).setChecked(True)
-            self.banking_angle.setText(f"{event.theta:1.2f}")
+            self.banking_angle.setText(f"{np.degrees(event.theta):1.2f}")
 
         else:
             self.__clear()
@@ -129,7 +118,6 @@ class FlightEventDockWidget(QDockWidget):
         self.start_time_input.setText("0")
         self.end_time_input.setText("0")
         self.active_checkbox.setChecked(True)
-        self.velocity.setText("0")
         self.radio_buttons.button(FlightEvent.Direction.NONE).setChecked(True)
         self.banking_angle.setText("0")
         self.banking_angle.setEnabled(False)
@@ -139,10 +127,9 @@ class FlightEventDockWidget(QDockWidget):
         start_time = int(self.start_time_input.text())
         end_time = int(self.end_time_input.text())
         active = self.active_checkbox.isChecked()
-        velocity = float(self.velocity.text().replace(",", "."))
         direction = self.radio_buttons.checkedId()
         banking_angle = float(self.banking_angle.text().replace(",", "."))
-        new_event =  FlightEvent(start_time, end_time, velocity, direction, FlightEvent.DEFAULT_DT, banking_angle, active)
+        new_event =  FlightEvent(start_time, end_time, 1, direction, FlightEvent.DEFAULT_DT, banking_angle, active)
         if self.current_event:
             # Update existing event
             self.current_event = new_event
@@ -432,11 +419,6 @@ class FirstPathWidget(QDockWidget):
         self.heading.setValidator(QIntValidator(0, 360))
         layout.addRow("Heading [deg]:", self.heading)
 
-        self.inclination = QLineEdit()
-        self.inclination.setText("0,0")
-        self.inclination.setValidator(QIntValidator(0, 100))
-        layout.addRow("Inclination [deg]:", self.inclination)
-
         layout.addRow("X", self.x_input)
         layout.addRow("Y", self.y_input)
         layout.addRow("Z", self.z_input)
@@ -471,7 +453,7 @@ class FirstPathWidget(QDockWidget):
         y = float(self.y_input.text().replace(",", "."))
         z = float(self.z_input.text().replace(",", "."))
         heading = np.radians(float(self.heading.text().replace(",", ".")))
-        inclination = np.radians(float(self.inclination.text().replace(",", ".")))
+        inclination = 0
         
         point = np.array([[x], [y], [z]])
         event = FlightEvent(start_time=0, end_time=end_time, velocity=velocity, direction=FlightEvent.Direction.NONE)
