@@ -1,6 +1,7 @@
 from qgis.PyQt.QtGui import QColor, QPainter, QDoubleValidator, QIntValidator
 from qgis.PyQt.QtCore import Qt, QRect, pyqtSignal, QObject
 from qgis.PyQt.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QRadioButton, QHBoxLayout, QPushButton, QFormLayout, QLineEdit, QCheckBox, QDockWidget, QTableWidget, QHeaderView, QAbstractScrollArea, QButtonGroup
+from qgis._gui import QgsMapCanvas
 from qgis.core import QgsVectorLayer, QgsPoint, QgsLineString, QgsGeometry, QgsFeature, QgsProject, QgsMapLayer
 import numpy as np
 from FlightPath import FlightPath, FlightEvent
@@ -32,11 +33,10 @@ class FlightPathHandler(QObject):
         if self.currentId in self.flight_paths:
             self.flight_paths[self.currentId][0].add_event(event)
         else:
-            # self.table.setColumnCount(event.end_time - event.start_time)
             self.flight_paths[self.currentId] = []
-            self.time_range_changed.emit(event.end_time - event.start_time)
 
         self.flight_paths[self.currentId].append(FlightPath(initial_position=point, start_time=event.start_time, end_time=event.end_time, heading=event.theta, flight_events=[event]))
+        self.time_range_changed.emit(event.end_time - event.start_time)
 
     def set_current_id(self, id: str) -> bool:
         """Set the current FlightPath to the one with the given id.
@@ -49,11 +49,15 @@ class FlightPathHandler(QObject):
         if id == self.currentId:
             return False
         
+        if id not in self.flight_paths:
+            return False
+
         self.currentId = id
+        self.flight_path_changed.emit(self.flight_paths[id][0])
         return True
     
     def __getitem__(self, id) -> FlightPath:
-        return self.flight_paths[self.currentId][id]
+        return self.flight_paths[id][0]
     
     def __iter__(self):
         return iter(self.flight_paths[self.currentId])
@@ -62,7 +66,7 @@ class FlightPathHandler(QObject):
         return len(self.flight_paths[self.currentId])
     
     def __contains__(self, id: str) -> bool:
-        return id in self.flight_paths[self.currentId]
+        return id in self.flight_paths
 
     # def __delitem__(self, id):
     #     del self.flight_paths[self.currentId][id]
@@ -253,7 +257,7 @@ class FlightChartWidget(QDockWidget):
     event_created = pyqtSignal(int) # emit start time of a new event
     path_changed = pyqtSignal(FlightPath)
     time_range_changed  = pyqtSignal(int)
-    def __init__(self, id: str, parent=None):
+    def __init__(self, id: str | None, canvas: QgsMapCanvas, parent=None):
         """
         This is the constructor for the `FlightChartWidget` class,
         which is a docked panel that displays a table of flight events.
@@ -272,22 +276,16 @@ class FlightChartWidget(QDockWidget):
         self.main_widget = QWidget(self)
         self.setWidget(self.main_widget)
         self.main_layout = QHBoxLayout(self.main_widget)
-        # self.flight_paths = {}
         self.flight_manager = FlightPathHandler()
-        # layer = canvas.currentLayer()
-        # id = ""
-        if id:
-            # id = layer.id()
-            self.flight_manager.set_current_id(id)
-        # else:
-        #     instance = QgsProject.instance()
-        #     assert instance, "Could not get the project instance"
-        #     crs = instance.crs()
-        #     authid = crs.authid()
-        #     layer = instance.addMapLayer(QgsVectorLayer(f"CompoundCurveZ?crs={crs.authid()}", "Default Path", "memory"))
-        #     assert layer and layer.isValid(), "Could not create a new layer"
-        #     canvas.setCurrentLayer(layer)
-        #     id = layer.id()
+        if not id:
+            instance = QgsProject.instance()
+            assert instance, "Could not get the project instance"
+            layer = instance.addMapLayer(QgsVectorLayer(f"CompoundCurveZ?crs=EPSG:4326", "Default Path", "memory"))
+            assert layer and layer.isValid(), "Could not create a new layer" 
+            canvas.setCurrentLayer(layer)
+            id = layer.id()
+        
+        self.flight_manager.currentId = id
         
         # if flight_paths:
         #     self.flight_paths[self.currentId] = flight_paths # List of FlightPaths with FlightEvents
@@ -436,9 +434,12 @@ class FlightChartWidget(QDockWidget):
         """Render the flight path on the specified layer."""
         # Clear existing features
         # layer.startEditing()
-        id = layer.id()
-        if not self.flight_manager.set_current_id(id):
+        if not layer or not layer.isValid():
             return
+        id = layer.id()
+        if id not in self.flight_manager:
+            return
+        self.flight_manager.set_current_id(id)
         layer.dataProvider().truncate()
 
         line = QgsLineString()

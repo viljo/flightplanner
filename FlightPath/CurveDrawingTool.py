@@ -17,9 +17,13 @@ class CurveDrawingTool(QgsMapTool):
         self.first_path_widget = None
 
         self.event_dock_widget = FlightEventDockWidget()
-        self.gantt_chart = FlightChartWidget(self.canvas().currentLayer().id())
+        assert canvas is not None, "Canvas is not initialized"
+        id = None
+        layer = canvas.currentLayer()
+        if layer is not None:
+            id = layer.id()
+        self.gantt_chart = FlightChartWidget(id, self.canvas())
 
-        self.canvas().window().addDockWidget(Qt.RightDockWidgetArea, self.event_dock_widget)
 
         # Connect signals
         self.gantt_chart.event_clicked.connect(self.event_dock_widget.load_event)  # From Gantt chart widget
@@ -32,7 +36,7 @@ class CurveDrawingTool(QgsMapTool):
         self.gantt_chart.event_created.connect(self.__render_path)
         self.gantt_chart.path_changed.connect(lambda: self.__render_path)
         
-        self.canvas().currentLayerChanged.connect(self.gantt_chart.render)
+        self.canvas().currentLayerChanged.connect(self.gantt_chart.flight_manager.set_current_id)
 
     def __render_path(self):
         """
@@ -53,6 +57,7 @@ class CurveDrawingTool(QgsMapTool):
         self.gantt_chart.add_event(path.flight_events[0], path.initial_position)
         self.first_path_created.append(self.gantt_chart.currentId())
         self.canvas().window().addDockWidget(Qt.BottomDockWidgetArea, self.gantt_chart)
+        self.canvas().window().addDockWidget(Qt.RightDockWidgetArea, self.event_dock_widget)
 
     def add_new_event(self, start_time: int, end_time: int, dt: float, velocity:int, angle: float, direction: FlightEvent.Direction, active: bool) -> None:
         """Add a new FlightEvent to the selected FlightPath.
