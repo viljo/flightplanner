@@ -72,7 +72,7 @@ class FlightPathHandler(QObject):
     #     del self.flight_paths[self.currentId][id]
     
     def path(self) -> FlightPath:
-        return self.__getitem__(0)
+        return self.__getitem__(self.currentId)
 
 
 class FlightEventDockWidget(QDockWidget):
