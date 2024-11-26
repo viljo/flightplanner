@@ -36,3 +36,6 @@ IndexLineSet{
 }
 
 ```
+
+# Import and export reference
+https://mevislabdownloads.mevis.de/docs/current/////MeVis/ThirdParty/Documentation/Publish/OpenInventorReference/

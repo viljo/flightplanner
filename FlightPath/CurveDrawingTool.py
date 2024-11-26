@@ -1,4 +1,4 @@
-from qgis.PyQt.QtCore import Qt, pyqtSignal
+from qgis.PyQt.QtCore import Qt
 from qgis.gui import QgsMapCanvas, QgsMapTool, QgsMapMouseEvent
 from qgis.core import QgsGeometry, QgsPoint,QgsVectorLayer, QgsProject
 from FlightPath import FlightPath, FlightEvent
@@ -15,6 +15,7 @@ class CurveDrawingTool(QgsMapTool):
         super().__init__(canvas)
         self.first_path_created = []
         self.first_path_widget = None
+        self.first_path_velocity = None
 
         self.event_dock_widget = FlightEventDockWidget()
         assert canvas is not None, "Canvas is not initialized"
@@ -27,7 +28,7 @@ class CurveDrawingTool(QgsMapTool):
 
         # Connect signals
         self.gantt_chart.event_clicked.connect(self.event_dock_widget.load_event)  # From Gantt chart widget
-        self.event_dock_widget.event_saved.connect(self.gantt_chart.add_event)
+        self.event_dock_widget.event_saved.connect(self.__add_new_event)
         self.event_dock_widget.event_modified.connect(self.gantt_chart.refresh_display)
 
         self.gantt_chart.time_range_changed.connect(self.__render_path)
@@ -58,8 +59,9 @@ class CurveDrawingTool(QgsMapTool):
         self.first_path_created.append(self.gantt_chart.currentId())
         self.canvas().window().addDockWidget(Qt.BottomDockWidgetArea, self.gantt_chart)
         self.canvas().window().addDockWidget(Qt.RightDockWidgetArea, self.event_dock_widget)
+        self.first_path_velocity = path.flight_events[0].velocity
 
-    def add_new_event(self, start_time: int, end_time: int, dt: float, velocity:int, angle: float, direction: FlightEvent.Direction, active: bool) -> None:
+    def __add_new_event(self, flight_event: FlightEvent) -> None:
         """Add a new FlightEvent to the selected FlightPath.
         Args:
             start_time (int): The start time of the event.
@@ -71,8 +73,9 @@ class CurveDrawingTool(QgsMapTool):
             active (bool): Whether the event is active.
         """
         # Example logic to add a new event to the first FlightPath (customize as needed)
-        new_event = FlightEvent(start_time=start_time, end_time=end_time, dt=dt, velocity=velocity, theta=angle, direction=direction, isActive=active)
-        self.gantt_chart.add_event(new_event)
+        assert self.first_path_created, "First path must be created before adding events."
+        flight_event.velocity = self.first_path_velocity
+        self.gantt_chart.add_event(flight_event)
 
     def highlight_event_on_map(self, event):
         """Highlight a segment on the map canvas when an event is hovered."""
