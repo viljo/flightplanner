@@ -43,6 +43,12 @@ class FlightPath():
         """
         return [event for event in self.flight_events if event.isActive]
     
+    def duration(self) -> int:
+        """
+        Returns the duration of the flight path in seconds.
+        """
+        return self.end_time - self.start_time
+    
     def render(self) -> list[tuple[np.ndarray, np.ndarray]]:
         """
        Renders the flight path by iterating through the flight events and updating the position and rotation for each event.
