@@ -2,7 +2,7 @@ from qgis.PyQt.QtGui import QColor, QPainter, QDoubleValidator, QIntValidator
 from qgis.PyQt.QtCore import Qt, QRect, pyqtSignal, QObject
 from qgis.PyQt.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QRadioButton, QHBoxLayout, QPushButton, QFormLayout, QLineEdit, QCheckBox, QDockWidget, QTableWidget, QHeaderView, QAbstractScrollArea, QButtonGroup
 from qgis._gui import QgsMapCanvas
-from qgis.core import QgsVectorLayer, QgsPoint, QgsLineString, QgsGeometry, QgsFeature, QgsProject
+from qgis.core import QgsVectorLayer, QgsPoint, QgsLineString, QgsGeometry, QgsFeature, QgsProject, Qgis
 import numpy as np
 from FlightPath import FlightPath, FlightEvent
   
@@ -36,7 +36,7 @@ class FlightPathHandler(QObject):
             self.flight_paths[self.currentId] = []
 
         self.flight_paths[self.currentId].append(FlightPath(initial_position=point, start_time=event.start_time, end_time=event.end_time, heading=event.theta, flight_events=[event]))
-        self.time_range_changed.emit(event.end_time - event.start_time)
+        self.flight_path_changed.emit(self.flight_paths[self.currentId][0])
 
     def set_current_id(self, id: str) -> bool:
         """Set the current FlightPath to the one with the given id.
@@ -45,19 +45,24 @@ class FlightPathHandler(QObject):
 
         Returns:
             bool: True if the current FlightPath was successfully set, False otherwise.
+        Emits:
+            `flight_path_changed` if `id` is an existing path id
         """
+        if len(id) == 0:
+            return False
+
         if id == self.currentId:
             return False
         
-        if id not in self.flight_paths:
-            return False
-
         self.currentId = id
-        self.flight_path_changed.emit(self.flight_paths[id][0])
+
+        if id in self.flight_paths:
+            self.flight_path_changed.emit(self.flight_paths[id][0])
+
         return True
-    
-    def __getitem__(self, id) -> FlightPath:
-        return self.flight_paths[id][0]
+        
+    def __getitem__(self, id) -> list[FlightPath]:
+        return self.flight_paths[id]
     
     def __iter__(self):
         return iter(self.flight_paths[self.currentId])
@@ -71,8 +76,8 @@ class FlightPathHandler(QObject):
     # def __delitem__(self, id):
     #     del self.flight_paths[self.currentId][id]
     
-    def path(self) -> FlightPath:
-        return self.__getitem__(self.currentId)
+    def path(self, id) -> FlightPath:
+        return self.__getitem__(id)[0]
 
 
 class FlightEventDockWidget(QDockWidget):
@@ -229,7 +234,8 @@ class FlightChartWidget(QDockWidget):
     event_created = pyqtSignal(int) # emit start time of a new event
     path_changed = pyqtSignal(FlightPath)
     time_range_changed  = pyqtSignal(int)
-    def __init__(self, id: str | None, canvas: QgsMapCanvas, parent=None):
+    log_message = pyqtSignal(Qgis.MessageLevel, str)
+    def __init__(self, canvas: QgsMapCanvas, parent=None):
         """
         This is the constructor for the `FlightChartWidget` class,
         which is a docked panel that displays a table of flight events.
@@ -249,15 +255,6 @@ class FlightChartWidget(QDockWidget):
         self.setWidget(self.main_widget)
         self.main_layout = QHBoxLayout(self.main_widget)
         self.flight_manager = FlightPathHandler()
-        if not id:
-            instance = QgsProject.instance()
-            assert instance, "Could not get the project instance"
-            layer = instance.addMapLayer(QgsVectorLayer(f"CompoundCurveZ?crs=EPSG:4326", "Default Path", "memory"))
-            assert layer and layer.isValid(), "Could not create a new layer" 
-            canvas.setCurrentLayer(layer)
-            id = layer.id()
-        
-        self.flight_manager.currentId = id
         
         # if flight_paths:
         #     self.flight_paths[self.currentId] = flight_paths # List of FlightPaths with FlightEvents
@@ -268,43 +265,34 @@ class FlightChartWidget(QDockWidget):
         self.main_layout.addWidget(self.table)
         self.table.resizeColumnsToContents()
         self.init_ui()
-        # self.canvas = canvas
-        # self.canvas.currentLayerChanged.connect(self.on_layer_changed)
         self.flight_manager.time_range_changed.connect(self.on_time_range_changed)
         self.flight_manager.flight_path_changed.connect(self.path_changed)
 
     def currentId(self) -> str:
         return self.flight_manager.currentId
-    
-    # def set_current_id(self, id: str):
-    #     if self.flight_manager.set_current_id(id):
-    #         self.refresh_table(self.flight_manager.time_range)
-    #         self.render(self.canvas.currentLayer())
+
+    def set_current_id(self, id: str):
+        self.flight_manager.set_current_id(id)
     
     def on_time_range_changed(self, time_range):
         self.time_range_set = True
-        
-        self.refresh_table(time_range)
-        self.time_range_changed.emit(time_range)
+        self.__refresh_table(time_range)
     
-    # def on_layer_changed(self, layer_id):
-    #     if self.flight_manager.set_current_id(layer_id):
-    #         self.table.clearContents()
-    #         self.refresh_table()
-    #         self.render(self.canvas.currentLayer())
-    
-    def refresh_table(self, time_range):
+    def refresh(self, name: str):
+        self.setWindowTitle(f"Flight Events [{name}]")
+        if self.flight_manager.currentId in self.flight_manager:
+            self.__refresh_table(self.flight_manager.path().duration())
+        else:
+            self.table.clearContents()
+
+
+    def __refresh_table(self, time_range):
         self.table.clearContents()
         self.table.setRowCount(len(self.flight_manager))
         self.table.setColumnCount(time_range)
         for row, flight_path in enumerate(self.flight_manager):
             for event in flight_path.flight_events:
                 self.add_event_rectangle(row, event)
-    
-    # def resizeEvent(self, event):
-    #     super().resizeEvent(event)
-    #     self.table.resizeColumnsToContents()
-    #     self.table.setColumnWidth(0, self.width() // self.table.columnCount())
 
     def init_ui(self):
         self.table.verticalHeader().setVisible(False)
@@ -326,29 +314,10 @@ class FlightChartWidget(QDockWidget):
             event (FlightEvent): The event to add
             point (np.ndarray([3,1])): Optional point where the event was added. Only used as the start point the first flight path
         """
-        # Add event to the first FlightPath for simplicity
-        # if self.currentId in self.flight_paths:
-        #     self.flight_paths[self.currentId][0].add_event(event)
-        # else:
-        #     self.table.setColumnCount(event.end_time - event.start_time)
-        #     self.flight_paths[self.currentId] = []
-
-        # self.flight_paths[self.currentId].append(FlightPath(initial_position=point, start_time=event.start_time, end_time=event.end_time, heading=event.theta, flight_events=[event]))
-        self.flight_manager.add_event(event, point)
-        self.event_created.emit(event)
-        # self.table.setRowCount(len(self.flight_manager) + 1)
-        # self.add_event_rectangle(1, event)
-        # for row, flight_path in enumerate(self.flight_manager):
-        #     # if row == 0:
-        #     #     continue
-        #     for event in flight_path:
-        #         self.add_event_rectangle(row, event)
-        # self.add_merged_path()
-
-        # if not self.time_range_set:
-        #     # The first path was added. Set the time range
-        #     self.time_range_set = True
-        #     self.time_range_changed.emit(event.end_time - event.start_time)
+        try:
+            self.flight_manager.add_event(event, point)
+        except AssertionError as e:
+            self.log_message.emit(Qgis.MessageLevel.Warning, str(e))
 
     def add_event_rectangle(self, row: int, event: FlightEvent, const: bool = False):
         """
@@ -384,16 +353,7 @@ class FlightChartWidget(QDockWidget):
         # Top row (index 0) for the merged path
         # Draw each event in the top row
         for event in self.flight_manager.path():
-            self.add_event_rectangle(0, event, True)
-    
-    def refresh_display(self, modified_event: FlightEvent):
-        for row, flight_path in enumerate(self.flight_manager):
-            for event in flight_path:
-                if event == modified_event:
-                    event = modified_event
-                    self.add_event_rectangle(row, event)
-        self.add_merged_path()
-    
+            self.add_event_rectangle(0, event, True)    
     
     def render(self, layer: QgsVectorLayer):
         """Render the flight path on the specified layer."""
@@ -404,12 +364,12 @@ class FlightChartWidget(QDockWidget):
         id = layer.id()
         if id not in self.flight_manager:
             return
-        self.flight_manager.set_current_id(id)
         layer.dataProvider().truncate()
 
         line = QgsLineString()
 
-        for x, _ in self.flight_manager[id].render():
+        path = self.flight_manager.path(id)
+        for x, _ in path.render():
             for p in x.T:
                 line.addVertex(QgsPoint(p[0], p[1], p[2]))
         geo = QgsGeometry.fromPolyline(line)

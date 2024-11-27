@@ -1,6 +1,6 @@
 from qgis.PyQt.QtCore import Qt
 from qgis.gui import QgsMapTool, Qgis, QgisInterface, QgsMapMouseEvent
-from qgis.core import QgsGeometry, QgsPoint
+from qgis.core import QgsGeometry, QgsPoint, QgsMapLayer
 from FlightPath import FlightPath, FlightEvent
 from .Widgets import FlightChartWidget, FlightEventDockWidget, FirstPathWidget
 class CurveDrawingTool(QgsMapTool):
@@ -16,7 +16,7 @@ class CurveDrawingTool(QgsMapTool):
         self.iface = iface
         self.first_path_created = []
         self.first_path_widget = None
-        self.first_path_velocity = None
+        self.first_path_velocities = {}
 
         self.event_dock_widget = FlightEventDockWidget()
         self.gantt_chart = FlightChartWidget(self.iface.mapCanvas())
@@ -24,17 +24,23 @@ class CurveDrawingTool(QgsMapTool):
         # Connect signals
         self.gantt_chart.event_clicked.connect(self.event_dock_widget.load_event)  # From Gantt chart widget
         self.event_dock_widget.event_saved.connect(self.__add_new_event)
-        self.event_dock_widget.event_modified.connect(self.gantt_chart.refresh_display)
 
-        self.gantt_chart.time_range_changed.connect(self.__render_path)
+        # self.gantt_chart.time_range_changed.connect(lambda: self.__render_path())
         self.event_dock_widget.event_saved.connect(self.__render_path)
         self.event_dock_widget.event_modified.connect(self.__render_path)
         self.gantt_chart.event_created.connect(self.__render_path)
-        self.gantt_chart.path_changed.connect(lambda: self.__render_path)
-        
-        self.canvas().currentLayerChanged.connect(self.gantt_chart.flight_manager.set_current_id)
+        self.gantt_chart.path_changed.connect(lambda: self.__render_path())
+        self.iface.mapCanvas().currentLayerChanged.connect(self.__set_current_layer)
 
+        self.gantt_chart.log_message.connect(self.__write_error_message)
         self.event_dock_widget.event_input_failed.connect(self.__write_error_message)
+
+    def __set_current_layer(self, layer: QgsMapLayer):
+        """
+        Set the current layer to the given layer.
+        """
+        self.gantt_chart.set_current_id(layer.id())
+        self.gantt_chart.refresh(layer.name())
 
     def __write_error_message(self, messageLevel: Qgis.MessageLevel, error_message: str) -> None:
         """
@@ -47,6 +53,7 @@ class CurveDrawingTool(QgsMapTool):
         Render a flight path on the map canvas.
         """
         self.gantt_chart.render(self.iface.mapCanvas().currentLayer())
+        self.gantt_chart.refresh(self.iface.mapCanvas().currentLayer().name())
 
     def __add_first_path(self, path: FlightPath) -> None:
         """Add a new FlightPath to the Gantt chart.
@@ -56,32 +63,30 @@ class CurveDrawingTool(QgsMapTool):
         Args:
             path (FlightPath): The new FlightPath to add.
         """
-        if self.gantt_chart.currentId() in self.first_path_created:
+        id = self.iface.mapCanvas().currentLayer().id()
+        self.gantt_chart.set_current_id(id)
+        if id in self.first_path_created:
+            self.__write_error_message(Qgis.MessageLevel.Critical, f"id {id} already exists")
             return
+        self.first_path_velocities[id] = path.flight_events[0].velocity
+        self.first_path_created.append(id)
         self.gantt_chart.add_event(path.flight_events[0], path.initial_position)
-        self.first_path_created.append(self.gantt_chart.currentId())
-        self.canvas().window().addDockWidget(Qt.BottomDockWidgetArea, self.gantt_chart)
-        self.canvas().window().addDockWidget(Qt.RightDockWidgetArea, self.event_dock_widget)
-        self.first_path_velocity = path.flight_events[0].velocity
+        self.iface.mapCanvas().window().addDockWidget(Qt.BottomDockWidgetArea, self.gantt_chart)
+        self.iface.mapCanvas().window().addDockWidget(Qt.RightDockWidgetArea, self.event_dock_widget)
 
     def __add_new_event(self, flight_event: FlightEvent) -> None:
-        """Add a new FlightEvent to the selected FlightPath.
+        """Adds a new FlightEvent to the Gantt chart, setting the velocity of the event to the velocity of the first FlightPath.
         Args:
-            start_time (int): The start time of the event.
-            end_time (int): The end time of the event.
-            dt (float): The time step of the event.
-            velocity (int): The velocity of the event.
-            angle (float): The angle of the event.
-            direction (FlightEvent.Direction): The direction of the event.
-            active (bool): Whether the event is active.
+            flight_event (FlightEvent): The new FlightEvent to add.
+        Asserts:
+            self.first_path_created: The first FlightPath must be created before adding events.
         """
         # Example logic to add a new event to the first FlightPath (customize as needed)
-        assert self.first_path_created, "First path must be created before adding events."
-        try:
-            flight_event.velocity = self.first_path_velocity
-            self.gantt_chart.add_event(flight_event)
-        except AssertionError as e:
-            self.__write_error_message(Qgis.MessageLevel.Critical, f"Error adding event: {e}")
+        self.gantt_chart.set_current_id(self.iface.mapCanvas().currentLayer().id())
+        id = self.gantt_chart.currentId()
+        assert id in self.first_path_created, "Current ID must be in first path created."
+        flight_event.velocity = self.first_path_velocities[id]
+        self.gantt_chart.add_event(flight_event)
 
     def highlight_event_on_map(self, event):
         """Highlight a segment on the map canvas when an event is hovered."""
