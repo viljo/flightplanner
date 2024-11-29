@@ -76,8 +76,11 @@ class FlightPathHandler(QObject):
     # def __delitem__(self, id):
     #     del self.flight_paths[self.currentId][id]
     
-    def path(self, id) -> FlightPath:
-        return self.__getitem__(id)[0]
+    def path(self, id: str | None = None) -> FlightPath:
+        if id is None:
+            id = self.currentId
+        return self.flight_paths[id][0]
+
 
 
 class FlightEventDockWidget(QDockWidget):
@@ -368,7 +371,7 @@ class FlightChartWidget(QDockWidget):
 
         line = QgsLineString()
 
-        path = self.flight_manager.path(id)
+        path = self.flight_manager.path()
         for x, _ in path.render():
             for p in x.T:
                 line.addVertex(QgsPoint(p[0], p[1], p[2]))
