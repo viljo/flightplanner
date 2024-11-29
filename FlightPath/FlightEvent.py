@@ -135,11 +135,14 @@ class FlightEvent:
         
         Raises:
             AssertError: If the banking angle is not between 0 and 1, or if the start and end times are the same.
+            AssertError: If the velocity is not a scalar or a 3x1 vector.
+            AssertError: If the velocity is not positive
         """
                 
         # assert generator is not None, "Generator must not be None."
         assert 0 <= theta <= 60, "Banking angle must be between 0 and 60 degrees."
-        assert start_time != end_time, "Start and end time must ont be the same."
+        assert start_time != end_time, "Start and end time must not be the same."
+        assert start_time < end_time, "Start time must be less than end time."
         # assert R.shape == (3, 3), "Rotation matrix must be 3x3."
 
         # Time and step settings
@@ -248,23 +251,3 @@ class FlightEvent:
             bool: True if the current FlightEvent starts after the provided FlightEvent, False otherwise.
         """
         return self.start_time > event.end_time
-
-# PREDEFINED RENDER FUNCTIONS
-
-
-
-# def main():
-#     flight_path = FlightPath(initial_position= np.zeros((3,1)), angle = np.radians(30) , start_time = -10, end_time = 300)
-
-#     flight_path.addFlightEvent(FlightEvent(start_time = -10, end_time = 300, dt = 0.01, R = np.eye(3), generator = straight_flight_function))
-#     flight_path.addFlightEvent(FlightEvent(start_time = 100, end_time = 300, dt = 0.01, R = np.eye(3), generator = banking_angle_flight, theta= np.radians(30)))
-#     flight_path.addFlightEvent(FlightEvent(start_time = 0, end_time = 10, dt = 0.01, R = np.eye(3), generator = banking_angle_flight, theta= np.radians(30)))
-#     flight_path.addFlightEvent(FlightEvent(start_time = 20, end_time = 30, dt = 0.01, R = np.eye(3), generator = banking_angle_flight, theta = -np.radians(30)))
-    
-    
-
-#     flight_path.plot()
-    
-
-# if __name__=="__main__":
-#     main()

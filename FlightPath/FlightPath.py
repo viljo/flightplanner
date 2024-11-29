@@ -26,7 +26,7 @@ class FlightPath():
         """
                 
         # assert 0 <= angle <= 1, "Angles must be between 0 and 1."
-        assert start_time <= end_time, "Start time must be smaller than end time."
+        assert start_time <= end_time, "Start time must be less than end time."
         assert initial_position.shape == (3,1), "Initial position must be a 3D vector."
         self.start_time = start_time
         self.end_time = end_time
@@ -78,8 +78,8 @@ class FlightPath():
                 the FlightPath itself
         """
         #Assert that new FlightEvent is within FlighPath time bounds
-        assert new_event.start_time >= self.start_time
-        assert new_event.end_time <= self.end_time
+        assert new_event.start_time >= self.start_time, "New FlightEvent start time must be greater than or equal to FlightPath start time"
+        assert new_event.end_time <= self.end_time, "New FlightEvent end time must be less than or equal to FlightPath end time"
 
         # First FlightEvent to be added to FlightPath
         if len(self.flight_events) == 0:
