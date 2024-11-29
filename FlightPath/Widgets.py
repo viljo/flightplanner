@@ -1,8 +1,8 @@
 from qgis.PyQt.QtGui import QColor, QPainter, QDoubleValidator, QIntValidator
 from qgis.PyQt.QtCore import Qt, QRect, pyqtSignal, QObject
 from qgis.PyQt.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QRadioButton, QHBoxLayout, QPushButton, QFormLayout, QLineEdit, QCheckBox, QDockWidget, QTableWidget, QHeaderView, QAbstractScrollArea, QButtonGroup
-from qgis._gui import QgsMapCanvas
-from qgis.core import QgsVectorLayer, QgsPoint, QgsLineString, QgsGeometry, QgsFeature, QgsProject, Qgis
+from qgis.core import QgsVectorLayer, QgsPoint, QgsLineString, QgsGeometry, QgsFeature
+from qgis.gui import Qgis, QgsMapCanvas
 import numpy as np
 from FlightPath import FlightPath, FlightEvent
   
@@ -184,6 +184,11 @@ class FlightEventDockWidget(QDockWidget):
             self.start_time_input.setText(str(event.start_time))
             self.end_time_input.setText(str(event.end_time))
             self.active_checkbox.setChecked(event.isActive)
+            v = 0.0
+            if isinstance(event.velocity, np.ndarray):
+                v = event.velocity[0][0]
+            else:
+                v = event.velocity
 
             self.radio_buttons.button(event.direction).setChecked(True)
             self.banking_angle.setText(f"{np.degrees(event.theta):1.2f}")
@@ -371,7 +376,7 @@ class FlightChartWidget(QDockWidget):
 
         line = QgsLineString()
 
-        path = self.flight_manager.path()
+        path = self.flight_manager.path(id)
         for x, _ in path.render():
             for p in x.T:
                 line.addVertex(QgsPoint(p[0], p[1], p[2]))
@@ -511,15 +516,14 @@ class FirstPathWidget(QDockWidget):
         y = float(self.y_input.text().replace(",", "."))
         z = float(self.z_input.text().replace(",", "."))
         heading = np.radians(float(self.heading.text().replace(",", ".")))
-        inclination = 0
         
         point = np.array([[x], [y], [z]])
         try:
             event = FlightEvent(start_time=0, end_time=end_time, velocity=velocity, direction=FlightEvent.Direction.NONE)
+            self.path_changed.emit(FlightPath(initial_position=point, start_time=0, end_time=end_time, heading=heading, inclination=0, flight_events=[event]))
         except AssertionError as e:
             self.event_input_failed.emit(Qgis.MessageLevel.Warning, str(e))
             return
-        self.path_changed.emit(FlightPath(initial_position=point, start_time=0, end_time=end_time, heading=heading, inclination=inclination, flight_events=[event]))
 
     def __cancel_path(self):
         self.hide()

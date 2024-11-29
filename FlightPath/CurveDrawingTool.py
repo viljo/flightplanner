@@ -48,6 +48,14 @@ class CurveDrawingTool(QgsMapTool):
         """
         self.iface.messageBar().pushMessage(error_message, level=messageLevel)
 
+        self.event_dock_widget.event_input_failed.connect(self.__write_error_message)
+
+    def __write_error_message(self, messageLevel: Qgis.MessageLevel, error_message: str) -> None:
+        """
+        Write an error message to the QGIS message bar.
+        """
+        self.iface.messageBar().pushMessage(error_message, level=messageLevel)
+
     def __render_path(self):
         """
         Render a flight path on the map canvas.
