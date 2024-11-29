@@ -41,14 +41,8 @@ class CurveDrawingTool(QgsMapTool):
         """
         self.gantt_chart.set_current_id(layer.id())
         self.gantt_chart.refresh(layer.name())
-
-    def __write_error_message(self, messageLevel: Qgis.MessageLevel, error_message: str) -> None:
-        """
-        Write an error message to the QGIS message bar.
-        """
-        self.iface.messageBar().pushMessage(error_message, level=messageLevel)
-
-        self.event_dock_widget.event_input_failed.connect(self.__write_error_message)
+        if layer.id() not in self.first_path_created:
+            self.event_dock_widget.hide()
 
     def __write_error_message(self, messageLevel: Qgis.MessageLevel, error_message: str) -> None:
         """
