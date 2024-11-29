@@ -23,6 +23,11 @@
 """
 
 
+import sys
+from os.path import dirname
+sys.path.append(dirname(__file__))
+
+
 def classFactory(iface):  # pylint: disable=invalid-name
     """Load Impex class from file Impex.
 
@@ -30,21 +35,17 @@ def classFactory(iface):  # pylint: disable=invalid-name
     :type iface: QgsInterface
     """
     #
-    from .impex import Impex
+    from impex import Impex
     return Impex(iface)
 
 if __name__ == '__main__':
-    from qgis.PyQt.QtGui import QColor, QAction
-    from qgis.PyQt.QtWidgets import QMenuBar, QMainWindow, QApplication, QWidget, QVBoxLayout
-    from qgis.core import QgsApplication, QgsVectorLayer, QgsProject, QgsLineSymbol, QgsFeature, QgsGeometry, QgsPoint
-    from qgis.gui import QgsMapCanvas
-    import sys
-    import impex_dialog as id
-    import export_dialog as ed
-    import FlightPath.CurveDrawingTool as cdt
+    from qgis.PyQt.QtGui import QColor, QAction, QPalette
+    from qgis.PyQt.QtWidgets import QMenuBar, QMainWindow, QApplication, QWidget, QVBoxLayout, QAction, QSizePolicy
+    from qgis.core import QgsApplication, QgsVectorLayer, QgsProject, QgsFeature, QgsGeometry, QgsPoint
+    from qgis.gui import QgsMapCanvas, QgsMessageBar, QgisInterface
 
-    class MainWindow(QMainWindow):
-        def __init__(self):
+    class ImpexIface(QgisInterface):
+        def __init__(self, window):
             super().__init__()
 
             # Create a QgsMapCanvas widget
@@ -53,28 +54,11 @@ if __name__ == '__main__':
             self.canvas.setRenderFlag(True)
             self.canvas.enableAntiAliasing(True)
 
-            # Create a QWidget and set it as the central widget
-            central_widget = QWidget()
-            self.setCentralWidget(central_widget)
-
-            # Create a QVBoxLayout to contain the canvas
-            layout = QVBoxLayout(central_widget)
-            layout.addWidget(self.canvas)
-
             # Load a vector layer (add your own data path here)
             self.layer = QgsVectorLayer("LineString?EPSG:4976", "Layer Name", "memory")
             assert self.layer.isValid(), "Failed to create layer!"
 
             QgsProject.instance().addMapLayer(self.layer)
-
-            # Add import dialog, but don't show it yet
-            self.impex = id.ImpexDialog(self.canvas, self)
-            self.impex.show()
-
-            # Add export dialog, but don't show it yet
-            self.export = ed.ExportDialog(self.canvas, self)
-            self.export.show()
-
             provider = self.layer.dataProvider()
             assert provider is not None
 
@@ -87,8 +71,45 @@ if __name__ == '__main__':
 
             self.canvas.setLayers([self.layer])
             self.canvas.setCurrentLayer(self.layer)
-            self.cdt = cdt.CurveDrawingTool(self.canvas)
-            self.canvas.setMapTool(self.cdt)
+
+            self.message_bar = QgsMessageBar(window)
+            self.message_bar.setSizePolicy(QSizePolicy.Minimum, QSizePolicy.Minimum)
+            self.main_window = window
+
+        def mapCanvas(self) -> QgsMapCanvas | None:
+            """Returns the map canvas."""
+            return self.canvas
+
+        def messageBar(self) -> QgsMessageBar | None:
+            """Returns the message bar."""
+            return self.message_bar
+
+        def mainWindow(self) -> 'QMainWindow | None':
+            """Returns the main window."""
+            return self.main_window
+
+        def addPluginToMenu(self, name: str| None, action: QAction) -> None:
+            """Adds a plugin menu item to the menu bar."""
+            self.main_window.menubar.addAction(action)
+
+        def addToolBarIcon(self, qAction: 'QAction | None') -> int:
+            """Adds a toolbar icon to the toolbar."""
+            return 0
+
+    class MainWindow(QMainWindow):
+        def __init__(self):
+            super().__init__()
+
+            # Create a QWidget and set it as the central widget
+            central_widget = QWidget()
+            self.setCentralWidget(central_widget)
+            self.iface = ImpexIface(self)
+
+            # Create a QVBoxLayout to contain the canvas
+            layout = QVBoxLayout(central_widget)
+            layout.addWidget(self.iface.messageBar())
+            layout.addWidget(self.iface.mapCanvas())
+
 
             # Add zoom and pan functionalities
             self.init_tools()
@@ -96,6 +117,8 @@ if __name__ == '__main__':
             # Create a menu for zoom/pan actions
             self.create_menu()
 
+            self.impex = classFactory(self.iface)
+            self.impex.initGui()
 
         def init_tools(self):
             # Create the map tools for zoom and pan
@@ -103,26 +126,8 @@ if __name__ == '__main__':
 
         def create_menu(self):
             # Add a menu to switch between zoom and pan tools
-            self.menubar = QMenuBar()
-            tool_menu = self.menubar.addMenu("Tools")
-
-            # Pan action
-            pan_action = QAction("Pan", self)
-            pan_action.triggered.connect(lambda: self.canvas.setMapTool(self.pan_tool))
-            tool_menu.addAction(pan_action)
-
-            # Zoom in action
-            zoom_in_action = QAction("Zoom In", self)
-            zoom_in_action.triggered.connect(lambda: self.canvas.setMapTool(self.zoom_in_tool))
-            tool_menu.addAction(zoom_in_action)
-
-            # Zoom out action
-            zoom_out_action = QAction("Zoom Out", self)
-            zoom_out_action.triggered.connect(lambda: self.canvas.setMapTool(self.zoom_out_tool))
-            tool_menu.addAction(zoom_out_action)
-
-            import_action = QAction("Import", self)
-            import_action.triggered.connect(lambda: self.impex.show())
+            self.menubar = QMenuBar(self)
+            self.menubar.addMenu("Tools")
 
 
     # Initialize QGIS resources
