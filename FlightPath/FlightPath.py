@@ -26,7 +26,7 @@ class FlightPath():
         """
                 
         # assert 0 <= angle <= 1, "Angles must be between 0 and 1."
-        assert start_time <= end_time, "Start time must be smaller than end time."
+        assert start_time <= end_time, "Start time must be less than end time."
         assert initial_position.shape == (3,1), "Initial position must be a 3D vector."
         self.start_time = start_time
         self.end_time = end_time
@@ -56,7 +56,9 @@ class FlightPath():
         previous_event_last_position = self.initial_position
         previous_event_rotation = self.R
 
-        for event in self.get_path():
+        for event in self.flight_events:
+            if not event.isActive:
+                continue
             event.set_initial_position(previous_event_last_position)
             event.R = previous_event_rotation
             x, R = event.render_function()
@@ -76,8 +78,8 @@ class FlightPath():
                 the FlightPath itself
         """
         #Assert that new FlightEvent is within FlighPath time bounds
-        assert new_event.start_time >= self.start_time
-        assert new_event.end_time <= self.end_time
+        assert new_event.start_time >= self.start_time, "New FlightEvent start time must be greater than or equal to FlightPath start time"
+        assert new_event.end_time <= self.end_time, "New FlightEvent end time must be less than or equal to FlightPath end time"
 
         # First FlightEvent to be added to FlightPath
         if len(self.flight_events) == 0:
@@ -86,34 +88,34 @@ class FlightPath():
 
         new_flight_events = []
         for event in self.flight_events:
-            if event.isActive:
+            if not event.isActive:
+                continue
                 # Not reached event to place new event into
-                if new_event.start_time > event.end_time:
-                    new_flight_events.append(event)
-                    continue
-                # New event is inside of current event
-                elif new_event.start_time >= event.start_time and new_event.end_time <= event.end_time:
-                    # New event is inside of events time domain
-                    if new_event.start_time > event.start_time and new_event.end_time < event.end_time:
-                        new_flight_events.append(FlightEvent(event.start_time, new_event.start_time, event.dt, event.velocity, event.direction, event.addon))
-                        new_flight_events.append(new_event)
-                        new_flight_events.append(FlightEvent(new_event.end_time, event.end_time, event.dt,  event.velocity, event.direction, event.addon))
-                    # New event replaces exiting event
-                    elif new_event.start_time == event.start_time and new_event.end_time == event.end_time:
-                        new_flight_events.append(new_event)
-                    # New event modifies begining of event
-                    elif new_event.start_time == event.start_time:
-                        new_flight_events.append(new_event)
-                        new_flight_events.append(FlightEvent(new_event.end_time, event.end_time, event.dt, event.velocity, event.direction, event.addon))
-                    # New event modifies end of event
-                    elif new_event.end_time == event.end_time:
-                        new_flight_events.append(FlightEvent(event.start_time, new_event.start_time, event.dt, event.velocity, event.direction, event.addon))
-                        new_flight_events.append(new_event)
-                
-                # Passed event to place new event into
-                elif new_event.start_time < event.end_time:
-                    new_flight_events.append(event)
-                    continue
+            if new_event.preceedes(event):
+                new_flight_events.append(event)
+                continue
+            # New event is inside of current event
+            elif new_event.subsets(event):
+                # New event is inside of events time domain
+                if new_event.strictly_subsets(event):
+                    new_flight_events.append(FlightEvent(event.start_time, new_event.start_time, event.velocity, event.direction, event.addon))
+                    new_flight_events.append(new_event)
+                    new_flight_events.append(FlightEvent(new_event.end_time, event.end_time, event.velocity, event.direction, event.addon))
+                # New event replaces exiting event
+                elif new_event.overlaps(event):
+                    new_flight_events.append(new_event)
+                # New event modifies begining of event
+                elif new_event.initiates(event):
+                    new_flight_events.append(new_event)
+                    new_flight_events.append(FlightEvent(new_event.end_time, event.end_time, event.velocity, event.direction, event.addon))
+                # New event modifies end of event
+                elif new_event.concludes(event):
+                    new_flight_events.append(FlightEvent(event.start_time, new_event.start_time, event.velocity, event.direction, event.addon))
+                    new_flight_events.append(new_event)
+            
+            # Passed event to place new event into
+            elif new_event.succeeds(event):
+                new_flight_events.append(event)
         self.flight_events = new_flight_events
     
 

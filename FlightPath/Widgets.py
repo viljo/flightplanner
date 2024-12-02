@@ -1,8 +1,8 @@
 from qgis.PyQt.QtGui import QColor, QPainter, QDoubleValidator, QIntValidator
 from qgis.PyQt.QtCore import Qt, QRect, pyqtSignal
-from qgis.PyQt.QtWidgets import  QWidget, QVBoxLayout, QHBoxLayout, QRadioButton, QHBoxLayout, QPushButton, QFormLayout, QLineEdit, QCheckBox, QDockWidget, QTableWidget, QHeaderView, QAbstractScrollArea, QButtonGroup, QSpinBox, QLabel
-from qgis.core import QgsVectorLayer, QgsPointXY, QgsPoint, QgsLineString, QgsGeometry, QgsFeature
-from qgis.gui import QgsDockWidget
+from qgis.PyQt.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QRadioButton, QHBoxLayout, QPushButton, QFormLayout, QLineEdit, QCheckBox, QDockWidget, QTableWidget, QHeaderView, QAbstractScrollArea, QButtonGroup
+from qgis.core import QgsVectorLayer, QgsPoint, QgsLineString, QgsGeometry, QgsFeature
+from qgis.gui import Qgis
 import numpy as np
 from FlightPath import FlightPath, FlightEvent
   
@@ -114,6 +114,7 @@ class FlightEventDockWidget(QgsDockWidget):
     """
     event_saved = pyqtSignal(FlightEvent)
     event_modified = pyqtSignal(FlightEvent)
+    event_input_failed = pyqtSignal(Qgis.MessageLevel, str)
     def __init__(self, parent=None):
         super().__init__("Flight Event Editor", parent)
 
@@ -129,8 +130,6 @@ class FlightEventDockWidget(QgsDockWidget):
         # Fields for FlightEvent properties
         self.start_time_input = QLineEdit()
         self.end_time_input = QLineEdit()
-        self.dt_input = QLineEdit()
-        self.heading = QLineEdit()
         self.active_checkbox = QCheckBox("Active")
         self.event_radio_group = QButtonGroup()
         self.left_turn = QRadioButton("Left")
@@ -197,23 +196,10 @@ class FlightEventDockWidget(QgsDockWidget):
         self.banking_angle.setValidator(QDoubleValidator(0, 60, 2))
         self.banking_angle.setPlaceholderText("0.0")
         
-        self.velocity = QLineEdit()
-        self.velocity.setMaxLength(5)
-        self.velocity.setValidator(QIntValidator(0, 10000))
-        
-        self.dt_input.setMaxLength(5)
-        self.dt_input.setValidator(QDoubleValidator(0, 1, 5))
-
-        self.heading.setMaxLength(5)
-        self.heading.setValidator(QDoubleValidator(0, 360, 2))
-
         form_layout.addRow("Start Time:", self.start_time_input)
         form_layout.addRow("End Time:", self.end_time_input)
-        form_layout.addRow("Step (dT):", self.dt_input)
-        form_layout.addRow("Velocity:", self.velocity)
-        form_layout.addRow("Heading:", self.heading)
         form_layout.addRow("Direction:", self.radio_button_layout)
-        form_layout.addRow("Banking Angle:", self.banking_angle)
+        form_layout.addRow("Banking Angle [deg]:", self.banking_angle)
         form_layout.addRow("Addon:", self.addon_radio_layout)
         form_layout.addRow("Addon options:", self.addon_option_layout)
         # form_layout.addRow("Addon width:", self.addon_option_width)
@@ -270,7 +256,6 @@ class FlightEventDockWidget(QgsDockWidget):
         if event:
             self.start_time_input.setText(str(event.start_time))
             self.end_time_input.setText(str(event.end_time))
-            self.dt_input.setText(f"{event.dt:1.5f}")
             self.active_checkbox.setChecked(event.isActive)
             v = 0.0
             if isinstance(event.velocity, np.ndarray):
@@ -281,7 +266,7 @@ class FlightEventDockWidget(QgsDockWidget):
 
             self.event_radio_group.button(event.direction).setChecked(True)
             self.addon_radio_group.button(event.addon.option).setChecked(True)
-            self.banking_angle.setText(f"{event.theta:1.2f}")
+            self.banking_angle.setText(f"{np.degrees(event.theta):1.2f}")
             self.save_button.setText("Update Flight Event")
         else:
             self.__clear()
@@ -290,8 +275,6 @@ class FlightEventDockWidget(QgsDockWidget):
     def __clear(self):
         self.start_time_input.setText("0")
         self.end_time_input.setText("0")
-        self.dt_input.setText("0")
-        self.heading.setText("0")
         self.active_checkbox.setChecked(True)
         self.velocity.setText("0")
         self.event_radio_group.button(FlightEvent.Direction.NONE).setChecked(True)
@@ -310,16 +293,18 @@ class FlightEventDockWidget(QgsDockWidget):
         """Save the current form data back to the event or create a new one."""
         start_time = int(self.start_time_input.text())
         end_time = int(self.end_time_input.text())
-        dt = float(self.dt_input.text().replace(",", "."))
         active = self.active_checkbox.isChecked()
-        velocity = float(self.velocity.text().replace(",", "."))
         direction = self.event_radio_group.checkedId()
         banking_angle = float(self.banking_angle.text().replace(",", "."))
-        addon_type = self.addon_radio_group.checkedId()
         addon_count = int(self.addon_option_count.text())
         addon_width = float(self.addon_option_width.text())
+        addon_type = self.addon_radio_group.checkedId()
         addon = FlightEvent.AddOn(addon_type, addon_width, addon_count)
-        new_event =  FlightEvent(start_time, end_time, dt, velocity, direction, addon, banking_angle, active)
+        try:
+            new_event =  FlightEvent(start_time, end_time, 1, direction, FlightEvent.DEFAULT_DT, addon, banking_angle, active)
+        except AssertionError as e:
+            self.event_input_failed.emit(Qgis.MessageLevel.Warning, str(e))
+            return
         if self.current_event:
             # Update existing event
             self.current_event = new_event
@@ -473,8 +458,6 @@ class FlightChartWidget(QgsDockWidget):
                     self.add_event_rectangle(row, event)
         self.add_merged_path()
     
-    def plot(self):
-        self.flight_paths[0].plot()
     
     def render(self, layer: QgsVectorLayer):
         """Render the flight path on the specified layer."""
@@ -517,15 +500,7 @@ class FlightEventWidget(QWidget):
         # self.setMouseTracking(True)
         # Make widget clickable
         self.setAttribute(Qt.WA_StyledBackground, True)
-        # self.mousePressEvent = self.toggle_active_status
 
-    # def enterEvent(self, event):
-    #     """Handle mouse enter event to trigger hover highlight."""
-    #     self.hovered.emit(self.event)
-
-    # def leaveEvent(self, event):
-    #     """Handle mouse leave event to clear hover highlight."""
-    #     # self.hovered.emit(None)  # Signal with None to clear highlight
 
     def mousePressEvent(self, event):
         """Emit clicked signal when the event widget is clicked."""
@@ -567,6 +542,7 @@ class FlightEventWidget(QWidget):
 
 class FirstPathWidget(QDockWidget):
     path_changed = pyqtSignal(FlightPath)
+    event_input_failed = pyqtSignal(Qgis.MessageLevel, str)
     def __init__(self, point: QgsPoint, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Add First Track")
@@ -579,16 +555,16 @@ class FirstPathWidget(QDockWidget):
         self.main_widget.setLayout(self.top_layout)
 
         self.x_input = QLineEdit()
-        self.x_input.setText(f"{point.x():5.2f}")
+        self.x_input.setText(f"{point.x():5.5f}")
         self.x_input.setValidator(QDoubleValidator(0, 10000, 5))
 
         self.y_input = QLineEdit()
-        self.y_input.setText(f"{point.y():5.2f}")
+        self.y_input.setText(f"{point.y():5.5f}")
         self.y_input.setValidator(QDoubleValidator(0, 10000, 5))
 
         self.z_input = QLineEdit()
         if point.is3D():
-            self.z_input.setText(f"{point.z():5.2f}")
+            self.z_input.setText(f"{point.z():5.5f}")
         else:
             self.z_input.setText("0,0")
         self.z_input.setValidator(QDoubleValidator(0, 10000, 5))
@@ -598,20 +574,15 @@ class FirstPathWidget(QDockWidget):
         self.velocity_input.setValidator(QIntValidator(0, 1000))
 
         layout.addRow("Velocity [m/s]:",self.velocity_input)
+
         self.duration_input = QLineEdit()
         self.duration_input.setText("100")
         self.duration_input.setValidator(QIntValidator(1, 1000))
-
 
         self.heading = QLineEdit()
         self.heading.setText("0,0")
         self.heading.setValidator(QIntValidator(0, 360))
         layout.addRow("Heading [deg]:", self.heading)
-
-        self.inclination = QLineEdit()
-        self.inclination.setText("0,0")
-        self.inclination.setValidator(QIntValidator(0, 100))
-        layout.addRow("Inclination [deg]:", self.inclination)
 
         layout.addRow("X", self.x_input)
         layout.addRow("Y", self.y_input)
@@ -637,27 +608,29 @@ class FirstPathWidget(QDockWidget):
         self.top_layout.addLayout(button_layout)
     
     def setPoint(self, point: QgsPoint):
-        self.x_input.setText(f"{point.x():5.2f}")
-        self.y_input.setText(f"{point.y():5.2f}")
+        self.x_input.setText(f"{point.x():5.5f}")
+        self.y_input.setText(f"{point.y():5.5f}")
         if point.is3D():
-            self.z_input.setText(f"{point.z():5.2f}")
+            self.z_input.setText(f"{point.z():5.5f}")
         else:
             self.z_input.setText("0.00")
 
     def __add_path(self):
         self.hide()
         end_time = int(self.duration_input.text())
-        dt = float(self.dt_input.text().replace(",", "."))
         velocity = int(self.velocity_input.text())
         x = float(self.x_input.text().replace(",", "."))
         y = float(self.y_input.text().replace(",", "."))
         z = float(self.z_input.text().replace(",", "."))
         heading = np.radians(float(self.heading.text().replace(",", ".")))
-        inclination = np.radians(float(self.inclination.text().replace(",", ".")))
         
         point = np.array([[x], [y], [z]])
-        event = FlightEvent(start_time=0, end_time=end_time, dt=dt, velocity=velocity, direction=FlightEvent.Direction.NONE, addon=FlightEvent.AddOn(FlightEvent.AddOn.Option.NONE, 100, 1))
-        self.path_changed.emit(FlightPath(initial_position=point, start_time=0, end_time=end_time, heading=heading, inclination=inclination, flight_events=[event]))
+        try:
+            event = FlightEvent(start_time=0, end_time=end_time, velocity=velocity, direction=FlightEvent.Direction.NONE, addon=FlightEvent.AddOn(FlightEvent.AddOn.Option.NONE, 100, 1))
+            self.path_changed.emit(FlightPath(initial_position=point, start_time=0, end_time=end_time, heading=heading, inclination=0, flight_events=[event]))
+        except AssertionError as e:
+            self.event_input_failed.emit(Qgis.MessageLevel.Warning, str(e))
+            return
 
     def __cancel_path(self):
         self.hide()
