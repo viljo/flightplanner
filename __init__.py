@@ -90,7 +90,7 @@ if __name__ == '__main__':
 
         def addPluginToMenu(self, name: str| None, action: QAction) -> None:
             """Adds a plugin menu item to the menu bar."""
-            self.main_window.menubar.addAction(action)
+            self.main_window.tools.addAction(action)
 
         def addToolBarIcon(self, qAction: 'QAction | None') -> int:
             """Adds a toolbar icon to the toolbar."""
@@ -127,7 +127,7 @@ if __name__ == '__main__':
         def create_menu(self):
             # Add a menu to switch between zoom and pan tools
             self.menubar = QMenuBar(self)
-            self.menubar.addMenu("Tools")
+            self.tools = self.menubar.addMenu("Tools")
 
 
     # Initialize QGIS resources
