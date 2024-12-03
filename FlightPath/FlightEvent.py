@@ -120,6 +120,14 @@ class FlightEvent:
             # Combine all geometries
             return QgsGeometry.collectGeometry(geometries)
 
+    def __straight_flight(self):
+        x = np.zeros((3, self.N))
+        x[:, 0] = self.initial_position.reshape((3, ))
+        for i in range(0, self.N-1):
+            x[:, i+1] = x[:, i] + (self.R@(np.multiply(self.velocity, self.dt))).reshape((3,))
+        R = self.R  # Rotation stays the same for straight flight
+        return x, R
+
     def __bank_right_flight(self):
         assert self.direction == FlightEvent.Direction.RIGHT, "Bank right flight only works for RIGHT direction"
         g = 9.81                                     # Gravity constant
