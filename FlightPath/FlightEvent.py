@@ -1,7 +1,8 @@
 import numpy as np
 from .curve_calculations import rotationMatixAroundZaxis
 from enum import IntEnum
-
+from qgis.core import QgsGeometry
+from qgis.utils import Qgis
 
 class FlightEvent:
     """
