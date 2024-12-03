@@ -28,6 +28,22 @@ class FlightEvent:
         UP      = 3
         DOWN    = 4
 
+        def __repr__(self) -> str:
+            return str(self)
+
+        def __str__(self):
+            match self:
+                case FlightEvent.Direction.LEFT:
+                    return "Left"
+                case FlightEvent.Direction.NONE:
+                    return "No turn"
+                case FlightEvent.Direction.RIGHT:
+                    return "Right"
+                case FlightEvent.Direction.UP:
+                    return "Ascending"
+                case FlightEvent.Direction.DOWN:
+                    return "Descending"
+
     class AddOn:
         """
         Represents an add-on option for a flight event.
@@ -49,6 +65,20 @@ class FlightEvent:
             CORRIDOR    = 1
             SUN_FEATHER = 2
             DELAY_TURN  = 3
+
+            def __repr__(self) -> str:
+                return str(self)
+
+            def __str__(self) -> str:
+                match self:
+                    case FlightEvent.AddOn.Option.NONE:
+                        return "No addon"
+                    case FlightEvent.AddOn.Option.CORRIDOR:
+                        return "Corridor"
+                    case FlightEvent.AddOn.Option.SUN_FEATHER:
+                        return "Sun feather"
+                    case FlightEvent.AddOn.Option.DELAY_TURN:
+                        return "Delay turn"
 
         def __init__(self, option: Option, value: float = 0, count: int = 0):
             self.count = count
