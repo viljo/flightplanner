@@ -21,9 +21,15 @@
  *                                                                         *
  ***************************************************************************/
 """
+
+from osgeo import ogr,gdal
 from qgis.PyQt.QtCore import QSettings, QTranslator, QCoreApplication
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QAction
+
+from qgis.core import QgsProject, QgsCoordinateReferenceSystem, QgsVectorLayer, QgsRasterLayer
+from qgis.gui import QgsMapCanvas
+#from qgis.utils import iface
 
 # Initialize Qt resources from file resources.py
 # Import the code for the dialog
@@ -31,6 +37,10 @@ from impex_dialog import ImpexDialog
 from export_dialog import ExportDialog
 from FlightPath.CurveDrawingTool import CurveDrawingTool
 import os.path
+
+from qgis.PyQt.QtWidgets import QFileDialog, QMessageBox
+from qgis.gui import QgsMessageBar
+
 
 
 class Impex:
@@ -46,6 +56,11 @@ class Impex:
         """
         # Save reference to the QGIS interface
         self.iface = iface
+
+        
+        # Set the CRS to SWEREF 99 (EPSG:3006)
+        self.crs = QgsCoordinateReferenceSystem("EPSG:3006")
+
         # initialize plugin directory
         self.plugin_dir = os.path.dirname(__file__)
 
@@ -148,6 +163,11 @@ class Impex:
 
     def initGui(self):
         """Create the menu entries and toolbar icons inside the QGIS GUI."""
+        #IMport map layer
+        # Load OpenStreetMap as a base layer
+        #self.load_osm_layer()
+        #self.load_lant_map_layer()
+
         icon_path = ':/plugins/impex/icon.png'
         self.add_action(
             icon_path,
@@ -167,6 +187,13 @@ class Impex:
             text=self.tr(u'Curve Tool'),
             callback=(lambda : self.iface.mapCanvas().setMapTool(self.curve_tool)),
             parent=self.iface.mainWindow())   
+        
+        self.add_action(
+            icon_path,
+            text=self.tr(u'Import maps from gdb directory'),
+            callback=self.load_gdb_directory,
+            parent=self.iface.mainWindow())
+        
             
         # will be set False in run()
         self.first_start_import = True
@@ -219,3 +246,102 @@ class Impex:
             # Do something useful here - delete the line containing pass and
             # substitute with your code.
             pass
+    
+    def load_osm_layer(self):
+        """ Loads a OpenStreetMap raster layer to the application upon startup
+            Sets the map canvas crs to the crs of the project.
+        """
+        # URL for OpenStreetMap tiles
+        url = "type=xyz&url=https://a.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        
+        # Create a new raster layer
+        osm_layer = QgsRasterLayer(url, "OpenStreetMap", "wms")
+
+        if not osm_layer.isValid():
+            print("Layer failed to load!")
+            return
+
+        # Set the CRS for the layer
+        osm_layer.setCrs(self.crs)
+
+        # Add the layer to the project
+        QgsProject.instance().addMapLayer(osm_layer)
+
+        # Set the map canvas to use the SWEREF 99 CRS
+        self.iface.mapCanvas().setDestinationCrs(self.crs)
+    
+    def load_gdb_directory(self):
+        """
+        Loads all layers from a selected OpenFileGDB directory into QGIS and organizes them into a layer group.
+
+        This function utilizes the GDAL library to open and read an OpenFileGDB directory. It prompts the user
+        to select a directory using a file dialog. If the selected directory is valid and contains a geodatabase,
+        it loads each layer into QGIS, organizing them under a new layer group named after the directory.
+
+        Steps:
+        1. Enables GDAL exceptions to provide detailed error handling.
+        2. Sets GDAL configuration options to optimize the reading of the geodatabase.
+        3. Opens a file dialog for the user to select the .gdb directory.
+        4. Validates the selected directory path, ensuring it ends with '.gdb'.
+        5. Attempts to retrieve the OpenFileGDB driver and checks its availability.
+        6. Opens the geodatabase using the driver and verifies successful access.
+        7. Creates a new layer group in the QGIS project, named after the .gdb directory.
+        8. Iterates through each layer in the geodatabase:
+        - Constructs the URI for each layer.
+        - Loads the layer into QGIS.
+        - Checks if the layer is valid and adds it to the project.
+        - Organizes each loaded layer under the newly created layer group.
+        9. Displays success or error messages in the QGIS message bar to inform the user about the process status.
+
+        Error Handling:
+        - Provides feedback through QGIS message boxes and  message bar in case of driver unavailability, 
+        invalid directory path, or failure to open the geodatabase.
+        - Notifies the user of individual layer loading failure thorugh the message bar.
+
+        Requirements:
+        - The GDAL library with OpenFileGDB driver support must be installed and configured in the QGIS environment.
+        - The function is designed to be part of a QGIS plugin, utilizing the QGIS interface (self.iface) for user interaction.
+        """
+        # Choose to use exceptions
+        ogr.UseExceptions()
+        # Set GDAL configuration options 
+        gdal.SetConfigOption("OPENFILEGDB_USE_INDEX", "YES") 
+        gdal.SetConfigOption("OPENFILEGDB_SIMPLIFY_GEOMETRIES", "YES") 
+     
+        # Open a file dialog to select the OpenFileGDB directory
+        file_gdb_path = QFileDialog.getExistingDirectory(
+            self.iface.mainWindow(), "Select OpenFileGDB Directory"
+        )
+
+        if not file_gdb_path or not file_gdb_path.endswith(".gdb"):
+            QMessageBox.critical(self.iface.mainWindow(), "Error", "Path choosen for .gdb import is not correct")
+            return
+
+        # Get OpenFileBDB driver
+        driver = ogr.GetDriverByName("OpenFileGDB")
+        if not driver:
+            QMessageBox.critical(self.iface.mainWindow(), "Error", "OpenFileGDB driver for .gdb import is not available")
+            return
+        
+        # Open the OpenFileGDB driver
+        data_source = driver.Open(file_gdb_path, 0)
+        if not data_source:
+            QMessageBox.critical(self.iface.mainWindow(), "Error", "Folder is empty, not a correct .gdb path or otherwise failed to open with OpenFileGDB.")
+            return
+        
+        # Create a new layer group
+        layer_group_name = os.path.basename(os.path.normpath(file_gdb_path))
+        root = QgsProject.instance().layerTreeRoot()
+        layer_group = root.addGroup(layer_group_name)
+        #Itterate over layers and add them to a layergroup
+        for i in range(data_source.GetLayerCount()):
+            layer_name = data_source.GetLayerByIndex(i).GetName()
+            uri = f"{file_gdb_path}|layername={layer_name}"
+            layer = QgsVectorLayer(uri, layer_name, 'ogr')
+            if not layer.isValid():
+                self.iface.messageBar().pushMessage("Error", f"Failed to load the layer: {layer_name}")
+            else:
+                #Add the layer to the current project and get its tree node
+                layer_tree_node = QgsProject.instance().addMapLayer(layer, False)
+                # Add the layer tree node to the specified group
+                layer_group.addLayer(layer_tree_node)
