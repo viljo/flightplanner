@@ -125,7 +125,7 @@ class FlightEvent:
         g = 9.81                                     # Gravity constant
         r = self.velocity[0, 0]**2/(g*np.tan(abs(self.theta)))  # Turning radius caused by turn
         omega = g*np.tan(abs(self.theta))/self.velocity[0, 0]   # Angular velocity
-        delta_phi = omega*(self.end_time-self.start_time)       # Rotation caused by turn
+        delta_phi = omega*self.duration()       # Rotation caused by turn
         x = np.zeros((3, self. N))
         x[:, 0] = self.initial_position.reshape((3,))
         for i in range(0, self.N-1):
@@ -144,7 +144,7 @@ class FlightEvent:
         g = 9.81                                     # Gravity constant
         r = self.velocity[0, 0]**2/(g*np.tan(abs(self.theta)))  # Turning radius caused by turn
         omega = g*np.tan(abs(self.theta))/self.velocity[0, 0]   # Angular velocity
-        delta_phi = omega*(self.end_time-self.start_time)       # Rotation caused by turn
+        delta_phi = omega*self.duration()       # Rotation caused by turn
         x = np.zeros((3, self. N))
         x[:, 0] = self.initial_position.reshape((3,))
         for i in range(0, self.N-1):
@@ -163,7 +163,7 @@ class FlightEvent:
         g = 9.81                                     # Gravity constant
         r = self.velocity[0, 0]**2/(g*np.tan(abs(self.theta)))  # Turning radius caused by turn
         omega = g*np.tan(abs(self.theta))/self.velocity[0, 0]   # Angular velocity
-        delta_phi = omega*(self.end_time-self.start_time)       # Rotation caused by turn
+        delta_phi = omega*self.duration()       # Rotation caused by turn
         x = np.zeros((3, self. N))
         x[:, 0] = self.initial_position.reshape((3,))
         for i in range(0, self.N-1):
@@ -181,7 +181,7 @@ class FlightEvent:
         g = 9.81                                     # Gravity constant
         r = self.velocity[0, 0]**2/(g*np.tan(abs(self.theta)))  # Turning radius caused by turn
         omega = g*np.tan(abs(self.theta))/self.velocity[0, 0]   # Angular velocity
-        delta_phi = omega*(self.end_time-self.start_time)       # Rotation caused by turn
+        delta_phi = omega*self.duration()       # Rotation caused by turn
         x = np.zeros((3, self. N))
         x[:, 0] = self.initial_position.reshape((3,))
         for i in range(0, self.N-1):
