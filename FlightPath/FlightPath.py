@@ -1,4 +1,5 @@
 
+from qgis._core import QgsLineString, QgsPoint
 from .curve_calculations import rotationMatixAroundZaxis
 from .FlightEvent import FlightEvent
 import numpy as np
@@ -68,6 +69,16 @@ class FlightPath():
             position_and_rotations.append((x,R))
 
         return position_and_rotations
+    
+    def as_linestring(self) -> QgsLineString:
+        """
+        Renders the flight path as a QgsLineString.
+        """
+        linestring= QgsLineString()
+        for x, _ in self.render():
+            for p in x.T:
+                linestring.addVertex(QgsPoint(p[0], p[1], p[2]))
+        return linestring
 
     def add_event(self, new_event: FlightEvent):
         """
