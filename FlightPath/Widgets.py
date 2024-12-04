@@ -257,16 +257,20 @@ class FlightEventDockWidget(QgsDockWidget):
             self.start_time_input.setText(str(event.start_time))
             self.end_time_input.setText(str(event.end_time))
             self.active_checkbox.setChecked(event.isActive)
-            v = 0.0
-            if isinstance(event.velocity, np.ndarray):
-                v = event.velocity[0][0]
-            else:
-                v = event.velocity
-            self.velocity.setText(f"{v:1.2f}")
+            self.active_checkbox.setEnabled(True)
 
             self.event_radio_group.button(event.direction).setChecked(True)
             self.addon_radio_group.button(event.addon.option).setChecked(True)
-            self.banking_angle.setText(f"{np.degrees(event.theta):1.2f}")
+            if event.addon.option != FlightEvent.AddOn.Option.NONE:
+                self.addon_option_width.setText(str(event.addon.value))
+                self.addon_option_count.setValue(event.addon.count)
+            if event.direction != FlightEvent.Direction.NONE:
+                self.banking_angle.setText(f"{np.degrees(event.theta):1.2f}")
+                self.banking_angle.setEnabled(True)
+            else:
+                self.banking_angle.setText("0.0")
+                self.banking_angle.setEnabled(False)
+
             self.save_button.setText("Update Flight Event")
         else:
             self.__clear()
@@ -276,7 +280,7 @@ class FlightEventDockWidget(QgsDockWidget):
         self.start_time_input.setText("0")
         self.end_time_input.setText("0")
         self.active_checkbox.setChecked(True)
-        self.velocity.setText("0")
+        self.active_checkbox.setEnabled(False)
         self.event_radio_group.button(FlightEvent.Direction.NONE).setChecked(True)
         self.addon_radio_group.button(FlightEvent.AddOn.Option.NONE).setChecked(True)
         self.addon_option_width.setText("0")
@@ -285,15 +289,12 @@ class FlightEventDockWidget(QgsDockWidget):
         self.addon_option_count.setEnabled(False)
         self.banking_angle.setText("0")
         self.banking_angle.setEnabled(False)
-        self.heading.setText("0")
-        self.heading.setEnabled(False)
         self.save_button.setText("Create Flight Event")
 
     def save_event(self):
         """Save the current form data back to the event or create a new one."""
         start_time = int(self.start_time_input.text())
         end_time = int(self.end_time_input.text())
-        active = self.active_checkbox.isChecked()
         direction = self.event_radio_group.checkedId()
         banking_angle = float(self.banking_angle.text().replace(",", "."))
         addon_count = int(self.addon_option_count.text())
