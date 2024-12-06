@@ -541,7 +541,8 @@ class FlightEventWidget(QWidget):
         painter.drawRoundedRect(rect, 2, 2)
         # Optional: add text label for event details (start time or duration)
         painter.setPen(Qt.black)
-        painter.drawText(rect, Qt.AlignVCenter, f"Begin: {self.event.start_time} End: {self.event.end_time} Direction: {self.event.direction}, Addon: {self.event.addon.option}")
+        angleStr = "Angle: %.2f," % np.degrees(self.event.theta) if self.event.theta else ""
+        painter.drawText(rect, Qt.AlignVCenter, f"Begin: {self.event.start_time}, End: {self.event.end_time}, Direction: {FlightEvent.Direction(self.event.direction)}, {angleStr} Addon: {FlightEvent.AddOn.Option(self.event.addon.option)}")
 
 class FirstPathWidget(QDockWidget):
     path_changed = pyqtSignal(FlightPath)
