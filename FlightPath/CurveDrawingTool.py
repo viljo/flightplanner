@@ -90,13 +90,9 @@ class CurveDrawingTool(QgsMapTool):
         flight_event.velocity = self.first_path_velocity
         self.gantt_chart.add_event(flight_event)
 
-    def highlight_event_on_map(self, event):
+    def __highlight_event_on_map(self, event: FlightEvent | None) -> None:
         """Highlight a segment on the map canvas when an event is hovered."""
-        if event:
-            # Define geometry based on event's position data
-            self.highlight_band.setToGeometry(QgsGeometry.fromPolylineXY(event.path_segment), None)
-            self.highlight_band.show()
-        else:
+        if not event:
             # Clear highlight when mouse leaves event area
             self.highlight_band.hide()
             self.iface.mapCanvas().refresh()
@@ -104,10 +100,11 @@ class CurveDrawingTool(QgsMapTool):
         
         # Define geometry based on event's position data
         path = self.gantt_chart.flight_paths[0].get_path()
-        start_point = QgsPointXY(event.initial_position[0], event.initial_position[1])
-        if event not in path:
-            print("Event not in path")
+        if event not in path or not event.isActive:
+            self.__highlight_event_on_map(None)
             return
+        start_point = QgsPointXY(event.initial_position[0], event.initial_position[1])
+        self.highlight_band.reset()
         for e in path:
             if e is not event:
                 continue
