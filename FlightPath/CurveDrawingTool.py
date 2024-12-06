@@ -21,8 +21,8 @@ class CurveDrawingTool(QgsMapTool):
         self.first_path_velocity = None
 
         self.event_dock_widget = FlightEventDockWidget()
-        self.gantt_chart = FlightChartWidget(self.canvas())
-        self.highlight_band = QgsRubberBand(self.canvas())
+        self.gantt_chart = FlightChartWidget(iface.mapCanvas())
+        self.highlight_band = QgsRubberBand(iface.mapCanvas())
         self.highlight_band.setColor(QColor("green"))  # Change to red for clicked highlight
         self.highlight_band.setWidth(5)
 
@@ -99,7 +99,7 @@ class CurveDrawingTool(QgsMapTool):
         else:
             # Clear highlight when mouse leaves event area
             self.highlight_band.hide()
-            self.canvas().refresh()
+            self.iface.mapCanvas().refresh()
             return
         
         # Define geometry based on event's position data
