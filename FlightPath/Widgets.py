@@ -15,7 +15,7 @@ class Track(QgsGeometry):
     It provides methods for adding points to the track, calculating the length of the track,
     and converting the track to a QgsLineString object.
     """
-    def __init__(self, events: list[FlightEvent], geo: QgsGeometry):
+    def __init__(self, path: FlightPath):
         """
         Initialize a new Track object.
 
@@ -473,15 +473,7 @@ class FlightChartWidget(QgsDockWidget):
     def render(self, layer: QgsVectorLayer):
         """Render the flight path on the specified layer."""
         layer.dataProvider().truncate()
-        lines = []
-        for x, _ in self.flight_paths[0].render():
-            # print(x)
-            line = QgsLineString()
-            for p in x.T:
-                line.addVertex(QgsPoint(p[0], p[1], p[2]))
-            lines.append(QgsGeometry.fromPolyline(line))
-
-        track = Track(self.flight_paths[0].get_path(), QgsGeometry.collectGeometry(lines))
+        track = Track(self.flight_paths[0])
         feature = QgsFeature()
         feature.setGeometry(track)
         layer.dataProvider().addFeatures([feature])
