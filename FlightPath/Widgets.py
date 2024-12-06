@@ -492,7 +492,7 @@ class FlightEventWidget(QWidget):
     hovered = pyqtSignal(object)
     selected = pyqtSignal(FlightEvent)
     deselected = pyqtSignal(object)
-    def __init__(self, event, const: bool = True, parent=None):
+    def __init__(self, event: FlightEvent, const: bool = True, parent=None):
         super().__init__(parent)
         self.event = event
         self.const = const
