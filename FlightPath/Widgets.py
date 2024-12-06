@@ -311,7 +311,7 @@ class FlightEventDockWidget(QgsDockWidget):
         addon_type = self.addon_radio_group.checkedId()
         addon = FlightEvent.AddOn(addon_type, addon_width, addon_count)
         try:
-            new_event =  FlightEvent(start_time, end_time, 1, direction, FlightEvent.DEFAULT_DT, addon, banking_angle, active)
+            new_event =  FlightEvent(start_time, end_time, 1, direction, addon, banking_angle)
         except AssertionError as e:
             self.event_input_failed.emit(Qgis.MessageLevel.Warning, str(e))
             return
