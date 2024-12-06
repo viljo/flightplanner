@@ -1,8 +1,9 @@
 from qgis.PyQt.QtCore import Qt, pyqtSignal
 from qgis.PyQt.QtGui import QColor
 from qgis._gui import QgsRubberBand
-from qgis.gui import QgsMapCanvas, QgsMapTool, QgsMapMouseEvent
+from qgis.gui import QgsMapCanvas, QgsMapTool, QgsMapMouseEvent, QgisInterface
 from qgis.core import QgsGeometry, QgsPoint, QgsPointXY, QgsVectorLayer, QgsProject
+from qgis.utils import Qgis
 from FlightPath import FlightPath, FlightEvent
 from .Widgets import FlightChartWidget, FlightEventDockWidget, FirstPathWidget
 class CurveDrawingTool(QgsMapTool):
@@ -32,6 +33,7 @@ class CurveDrawingTool(QgsMapTool):
         self.gantt_chart.event_deselected.connect(self.__selectedEventChanged__)  # From Gantt chart widget
         # From Gantt chart widget
         self.event_dock_widget.event_saved.connect(self.__add_new_event)
+        self.event_dock_widget.event_saved.connect(self.__render_path)
 
         self.gantt_chart.time_range_changed.connect(self.__render_path)
 
