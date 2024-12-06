@@ -282,8 +282,8 @@ class FlightEvent:
         Returns:
             The result of calling the generator function with the current FlightEvent instance.
         """
-                
-        return self.generator(self)
+        
+        return self.generator(self) if self.isActive else self.__straight_flight()
     
     def subsets(self, event: 'FlightEvent'):
         """

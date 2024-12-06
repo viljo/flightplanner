@@ -109,12 +109,12 @@ class CurveDrawingTool(QgsMapTool):
             print("Event not in path")
             return
         for e in path:
-            if e == event:
-                self.highlight_band.reset()
-                x, _ = e.render_function()
-                self.highlight_band.addPoint(start_point)
-                for p in x.T:
-                    self.highlight_band.addPoint(QgsPointXY(p[0], p[1]), False)
+            if e is not event:
+                continue
+            x, _ = e.render_function()
+            self.highlight_band.addPoint(start_point)
+            for p in x.T:
+                self.highlight_band.addPoint(QgsPointXY(p[0], p[1]), False)
         self.highlight_band.show()
 
 

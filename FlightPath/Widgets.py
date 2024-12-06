@@ -518,7 +518,7 @@ class FlightEventWidget(QWidget):
         # Toggle the event's active state and update the color
         if self.const:
             return
-        self.event.active = not self.event.isActive
+        self.event.isActive = not self.event.isActive
 
         self.update_color()
         self.update()  # Redraw the widget with the new color

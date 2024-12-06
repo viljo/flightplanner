@@ -58,8 +58,6 @@ class FlightPath():
         previous_event_rotation = self.R
 
         for event in self.flight_events:
-            if not event.isActive:
-                continue
             event.set_initial_position(previous_event_last_position)
             event.R = previous_event_rotation
             x, R = event.render_function()
