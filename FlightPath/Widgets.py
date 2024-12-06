@@ -407,7 +407,7 @@ class FlightChartWidget(QgsDockWidget):
         if len(self.flight_paths) > 0:
             self.flight_paths[0].add_event(event)
         else:
-            self.table.setColumnCount(event.end_time - event.start_time)
+            self.table.setColumnCount(event.duration())
 
         self.flight_paths.append(FlightPath(initial_position=point, start_time=event.start_time, end_time=event.end_time, heading=event.theta, flight_events=[event]))
         self.table.setRowCount(self.table.rowCount() + 1)
@@ -421,7 +421,7 @@ class FlightChartWidget(QgsDockWidget):
         if not self.time_range_set:
             # The first path was added. Set the time range
             self.time_range_set = True
-            self.time_range_changed.emit(event.end_time - event.start_time)
+            self.time_range_changed.emit(event.duration())
 
     def add_event_rectangle(self, row: int, event: FlightEvent, const: bool = False):
         """
