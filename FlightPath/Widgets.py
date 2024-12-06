@@ -235,7 +235,7 @@ class FlightEventDockWidget(QgsDockWidget):
         self.event_radio_group.buttonClicked.connect(self.__update_direction)
         self.addon_radio_group.buttonClicked.connect(self.__update_addon)
 
-        self.__clear()
+        self.__clear__()
         self.__update_direction(self.no_turn)
         self.__update_addon(self.no_addon)
 
@@ -282,10 +282,10 @@ class FlightEventDockWidget(QgsDockWidget):
 
             self.save_button.setText("Update Flight Event")
         else:
-            self.__clear()
+            self.__clear__()
 
 
-    def __clear(self):
+    def __clear__(self):
         self.start_time_input.setText("0")
         self.end_time_input.setText("0")
         self.active_checkbox.setChecked(True)
@@ -323,6 +323,7 @@ class FlightEventDockWidget(QgsDockWidget):
         else:
             # Create a new FlightEvent
             self.event_saved.emit(new_event)
+            self.__clear__()
 
 class FlightChartWidget(QgsDockWidget):
     """
