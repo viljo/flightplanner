@@ -28,16 +28,17 @@ class CurveDrawingTool(QgsMapTool):
 
 
         # Connect signals
-        self.gantt_chart.event_selected.connect(self.__event_clicked)  # From Gantt chart widget
-        self.gantt_chart.event_deselected.connect(self.__event_clicked)  # From Gantt chart widget
+        self.gantt_chart.event_selected.connect(self.__selectedEventChanged__)  # From Gantt chart widget
+        self.gantt_chart.event_deselected.connect(self.__selectedEventChanged__)  # From Gantt chart widget
         # From Gantt chart widget
         self.event_dock_widget.event_saved.connect(self.__add_new_event)
 
         self.gantt_chart.time_range_changed.connect(self.__render_path)
 
         self.event_dock_widget.event_modified.connect(self.__render_path)
+        self.event_dock_widget.event_modified.connect(self.__selectedEventChanged__)
 
-    def __event_clicked(self, event: FlightEvent | None):
+    def __selectedEventChanged__(self, event: FlightEvent | None):
         """
         Handle a click on a flight event.
         Args:
