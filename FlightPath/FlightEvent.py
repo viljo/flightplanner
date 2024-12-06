@@ -92,8 +92,7 @@ class FlightEvent:
             """
             if self.option == self.Option.NONE:
                 return geo
-
-            geometries = [geo]
+            
 
             if self.option == self.Option.CORRIDOR:
                 # value is the radius of the corridor
@@ -101,25 +100,24 @@ class FlightEvent:
                     offset = i * self.value
                     # Create right parallel line
                     right_offset = geo.offsetCurve(offset, 1, Qgis.JoinStyle.Round, 1)
-                    geometries.append(right_offset)
+                    geo.addPartGeometry(right_offset)
                     
                     # Create left parallel line
                     left_offset = geo.offsetCurve(-offset, 1, Qgis.JoinStyle.Round, 1)
-                    geometries.append(left_offset)
+                    geo.addPartGeometry(left_offset)
             elif self.option == self.Option.SUN_FEATHER:
                 # value is the radius of the sun feather
                 for i in range(1, self.count + 1):
                     offset = i * self.value * (1 + i/self.count)
                     # Create right parallel line
                     right_offset = geo.offsetCurve(offset, 1, Qgis.JoinStyle.Round, 1)
-                    geometries.append(right_offset)
+                    geo.addPartGeometry(right_offset)
                     # Create left parallel line
                     left_offset = geo.offsetCurve(-offset, 1, Qgis.JoinStyle.Round, 1)
-                    geometries.append(left_offset)
+                    geo.addPartGeometry(left_offset)
 
-                                      
             # Combine all geometries
-            return QgsGeometry.collectGeometry(geometries)
+            return geo
 
     def __straight_flight(self):
         x = np.zeros((3, self.N))
