@@ -22,15 +22,17 @@ class Track(QgsGeometry):
         :param points: A list of QgsPoint objects representing the points in the track.
                        If not provided, an empty track is created.
         """
-        assert geo is not None
-        super().__init__(geo)
-        assert len(events) > 0
-
-        self.__apply_events(events)
-        self.__add_time_marker(events[-1].end_time - events[0].start_time, events[0].addon.value)
+        # assert geo is not None
+        super().__init__(path.as_linestring())
+        length = self.length()
+        if path.flight_events:
+            total_duration = sum([e.duration() for e in path.flight_events])
+            self.__apply_addons__(total_duration, length, path.flight_events)
+            # length = self.length()
+            self.__add_time_marker__(total_duration, length, path.flight_events[0].addon.value)
         # self.__add_labels(event)
     
-    def __add_labels(self, event:FlightEvent):
+    def __add_labels__(self, event:FlightEvent):
         """
         Add labels to the track.
         """
@@ -44,32 +46,39 @@ class Track(QgsGeometry):
             # Add label to the track geometry
             self.addGeometry(label_geometry)
 
-    def __apply_events(self, events: list[FlightEvent]):
+    def __apply_addons__(self, total_duration:int, total_length: float, events: list[FlightEvent]):
         """
         Apply events to the track.
         """
-        total_length = self.length()
+        split_points: list[QgsPointXY] = []
+        addons = []
         for event in events:
+            geo = QgsGeometry(self)
             # Calculate exact proportions based on time segments
-            start_proportion = event.start_time / event.N * event.dt
-            end_proportion = event.end_time / event.N * event.dt
+            start_proportion = event.start_time / total_duration
+            end_proportion = event.end_time / total_duration
             
             # Convert proportions to distances along geometry
             start_distance = total_length * start_proportion
             end_distance = total_length * end_proportion
+            start_point = geo.interpolate(start_distance).asPoint()
+            split_points.append(start_point)
+            _, parts, _ = geo.splitGeometry(split_points, False)
+            addons.append(event.addon.apply(QgsGeometry.collectGeometry(parts)))
+        _, parts, _ = self.splitGeometry(split_points, False)
+        self.addPartGeometry(QgsGeometry.collectGeometry(addons))
 
-            start_point = self.interpolate(start_distance).asPoint()
-            end_point = self.interpolate(end_distance).asPoint()
-            _, parts, _ = self.splitGeometry([start_point,end_point], False)
-    
-            self.addPartGeometry(event.addon.apply(QgsGeometry.collectGeometry(parts)))
-        
-    def __add_time_marker(self, duration: int, width:float):
+    def __add_time_marker__(self, duration: int, length: float, width: float):
         """
         Add a time marker to the track.
         """
-        length = self.length()
-        points = [self.interpolate(length * (d/duration)).asPoint() for d in range(1, duration + 1)]
+        print(f"Adding time marker with {width = }, {duration = }, {length = }")
+        points = []
+        for d in range(1, duration):
+            g = self.interpolate(length * (d/duration))
+            assert g,f"Interpolate {length * (d/duration)} failed"
+            points.append(g.asPoint())
+        # points = [g = self.interpolate(length * (d/duration)) assert g,f"Interpolate {length * (d/duration)} failed" g.asPoint() for d in range(1, duration + 1)]
         for i in range(0, len(points)-1):
             # Get direction vector between current and next point
             d = width
@@ -96,7 +105,7 @@ class Track(QgsGeometry):
                 QgsPoint(points[i].x() + perp_x, points[i].y() + perp_y)
             ])
             # Add marker line to the track
-            self.addPartGeometry(QgsGeometry.fromPolyline(marker_line))
+            self.addPart(marker_line, Qgis.GeometryType.Line)
         
 
 
