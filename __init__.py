@@ -115,22 +115,29 @@ if __name__ == '__main__':
             self.layerMenu.addAction("Add Layer", self.show_new_layer_dialog)
             self.layerMenu.addSeparator()
             self.layers = {}
-            QgsProject.instance().layersAdded.connect(self.add_layers)
-
         def show_new_layer_dialog(self):
-            self.new_layer_dialog = NewLayerDialog(self.iface)
-            if self.new_layer_dialog.exec_():
-                layer = QgsVectorLayer(f"LineString?crs=EPSG:4976", self.new_layer_dialog.layer_name_input.text(), "memory")
-                QgsProject.instance().addMapLayer(layer)
-                self.new_layer_dialog.layer_name_input.clear()
-
+            new_layer_dialog = NewLayerDialog(self.iface)
+            if new_layer_dialog.exec_():
+                layer = QgsProject.instance().addMapLayer(QgsVectorLayer(f"LineString?crs=EPSG:4976", new_layer_dialog.layer_name_input.text(), "memory"))
+                assert layer,  "Failed to create layer!"
+                assert layer.isValid(), "Failed to create layer!"
+                self.add_layers([layer])
 
         def add_layers(self, layers):
             for layer in layers:
                 if layer.name() not in self.layers:
                     self.add_layer(layer)
+            self.iface.mapCanvas().setLayers(list(self.layers.values()))
 
         def add_layer(self, layer):
+            provider = layer.dataProvider()
+            assert provider is not None
+
+            feature = QgsFeature()
+            line = QgsGeometry.fromPolyline([QgsPoint(0, 0), QgsPoint(0, 1)])
+            feature.setGeometry(line)
+            provider.addFeatures([feature])
+            layer.updateExtents()
             self.layers[layer.name()] = layer
             self.layerMenu.addAction(layer.name(), lambda:self.iface.mapCanvas().setCurrentLayer(layer))
 
