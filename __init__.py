@@ -49,7 +49,6 @@ if __name__ == '__main__':
             super().__init__()
 
             # Create a QgsMapCanvas widget
-            self.message_bar = QgsMessageBar(self)
             self.canvas = QgsMapCanvas()
             self.canvas.setCanvasColor(QColor('white'))
             self.canvas.setRenderFlag(True)
