@@ -21,3 +21,35 @@ the QGIS environment.
 
 * VS Code for handling git
 
+## Using the "flight path" plugin in QGIS
+* Add your preferred map layer (for example open street map)
+* Create a new scratch layer (type: CompoundCurve)
+* Activate the plugin (plugins>impex>curve tool)
+* Click on a map position and the draw tool will appear
+
+## Development MacOS specifics (using pycharm)
+* Install macports, xcode
+* Build QGIS from source (tested with 3.40.1-Bratislava):
+sudo /opt/local/bin/port port install qgis3
+* Clone and softlink repo into QGIS plugin directory:
+git clone git@gitlab.com:Viljosson/qgis_openinventor_impex.git ~/git/
+ln -s ~/git/qgis_openinventor_impex /Applications/MacPorts/QGIS3.app/Contents/Resources/python/plugins/
+* Add and select Pycharm python runtime to project: 
+/Applications/MacPorts/Python 3.12/IDLE.app/Contents/MacOS/Python
+* Add Pycharm enviroment vars to project:
+PYTHONUNBUFFERED=1;PYTHONPATH=/Applications/MacPorts/QGIS3.app/Contents/Resources/python:"~/Library/Application Support/QGIS/QGIS3/profiles/default/python":"~/Library/Application Support/QGIS/QGIS3/profiles/default/python/plugins":/Applications/MacPorts/QGIS3.app/Contents/Resources/python/plugins:/opt/local/Library/Frameworks/Python.framework/Versions/3.12/lib/python312.zip:/opt/local/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12:/opt/local/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/lib-dynload:/opt/local/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages;GDAL_PAM_PROXY_DIR=~/Library/Application Support/QGIS/QGIS3/profiles/default/gdal_pam/;QT3D_RENDERER=opengl
+
+## Software License
+   Copyright [2024] [Försvarets Materielverk]
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
