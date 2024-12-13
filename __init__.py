@@ -39,10 +39,10 @@ def classFactory(iface):  # pylint: disable=invalid-name
     return Impex(iface)
 
 if __name__ == '__main__':
-    from qgis.PyQt.QtGui import QColor, QAction, QPalette
-    from qgis.PyQt.QtWidgets import QMenuBar, QMainWindow, QApplication, QWidget, QVBoxLayout, QAction, QSizePolicy
-    from qgis.core import QgsApplication, QgsVectorLayer, QgsProject, QgsFeature, QgsGeometry, QgsPoint
-    from qgis.gui import QgsMapCanvas, QgsMessageBar, QgisInterface
+    from qgis.PyQt.QtGui import QColor, QAction
+    from qgis.PyQt.QtWidgets import QMenuBar, QMainWindow, QApplication, QWidget, QVBoxLayout, QAction, QSizePolicy, QListWidget, QPushButton, QLineEdit, QLabel, QDialogButtonBox
+    from qgis.core import QgsRectangle, QgsApplication, QgsVectorLayer, QgsProject
+    from qgis.gui import QgsMapCanvas, QgsMessageBar, QgisInterface, QgsDialog
 
     class ImpexIface(QgisInterface):
         def __init__(self, window):
@@ -53,27 +53,19 @@ if __name__ == '__main__':
             self.canvas.setCanvasColor(QColor('white'))
             self.canvas.setRenderFlag(True)
             self.canvas.enableAntiAliasing(True)
+            self.canvas.setParallelRenderingEnabled(True)
 
             # Load a vector layer (add your own data path here)
             self.layer = QgsVectorLayer("LineString?EPSG:4976", "Layer Name", "memory")
             assert self.layer.isValid(), "Failed to create layer!"
 
             QgsProject.instance().addMapLayer(self.layer)
-            provider = self.layer.dataProvider()
-            assert provider is not None
-
-            feature = QgsFeature()
-            line = QgsGeometry.fromPolyline([QgsPoint(0, 0), QgsPoint(0, 1)])
-            feature.setGeometry(line)
-            provider.addFeatures([feature])
-            self.canvas.setExtent(self.layer.extent().buffered(1))
-            self.layer.updateExtents()
 
             self.canvas.setLayers([self.layer])
             self.canvas.setCurrentLayer(self.layer)
+            self.canvas.setExtent(QgsRectangle(-180, -90, 180, 90))
 
             self.message_bar = QgsMessageBar(window)
-            self.message_bar.setSizePolicy(QSizePolicy.Minimum, QSizePolicy.Minimum)
             self.main_window = window
 
         def mapCanvas(self) -> QgsMapCanvas | None:
@@ -95,6 +87,40 @@ if __name__ == '__main__':
         def addToolBarIcon(self, qAction: 'QAction | None') -> int:
             """Adds a toolbar icon to the toolbar."""
             return 0
+
+    class NewLayerDialog(QgsDialog):
+        def __init__(self, iface: ImpexIface, parent=None):
+            super().__init__(parent, buttons=QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+            self.setWindowTitle("Add Layer")
+            self.iface = iface
+            self.layer_name_input = QLineEdit(self)
+            self.layer_name_input.setFocus()
+            self.layer_name_input.returnPressed.connect(self.accept)
+            layerTitle = QLabel("Layer Name", self)
+            self.layout().addWidget(layerTitle)
+            self.layout().addWidget(self.layer_name_input)
+
+
+    class Layers():
+        def __init__(self, iface: ImpexIface):
+            super().__init__()
+            self.iface = iface
+            self.layerMenu = self.iface.mainWindow().menubar.addMenu("Layers")
+            self.layerMenu.addAction("Add Layer", self.show_new_layer_dialog)
+            self.layerMenu.addSeparator()
+            self.layers = {}
+
+        def show_new_layer_dialog(self):
+            new_layer_dialog = NewLayerDialog(self.iface)
+            if new_layer_dialog.exec_():
+                layer = QgsProject.instance().addMapLayer(QgsVectorLayer(f"LineString?crs=EPSG:4976", new_layer_dialog.layer_name_input.text(), "memory"))
+                layer.setExtent(QgsRectangle(-180, -90, 180, 90))
+                self.add_layer(layer)
+                self.iface.mapCanvas().setLayers([layer] + self.iface.mapCanvas().layers())
+
+        def add_layer(self, layer):
+            self.layers[layer.name()] = layer
+            self.layerMenu.addAction(layer.name(), lambda:self.iface.mapCanvas().setCurrentLayer(layer))
 
     class MainWindow(QMainWindow):
         def __init__(self):
@@ -119,6 +145,9 @@ if __name__ == '__main__':
 
             self.impex = classFactory(self.iface)
             self.impex.initGui()
+
+            self.layers = Layers(self.iface)
+            self.layers.add_layer(self.iface.mapCanvas().currentLayer())
 
         def init_tools(self):
             # Create the map tools for zoom and pan
