@@ -1,0 +1,9 @@
+#Inventor V2.0 ascii
+ 
+Separator {
+ 
+    Coordinate3 {
+        points [ 9.12323545 1.12342543 43.34535 10.12323545 1.12342543 43.34535 ]
+    }
+ 
+}

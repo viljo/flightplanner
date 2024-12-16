@@ -18,6 +18,10 @@ QGIS plugin for exporting vectors and text from QGIS to the openinventor format 
 ## Branch strategy
 main: Contains features ready for third party testing
 dev: Development team branch - contains not fully verified features
+# qgis_openinventor_impex
+
+## Overview
+Impex is a plugin for importing and exporting OpenInventor files to QGIS.
 
 ## Development
 * Install OSGeo4W, QT Creator, optionally VSCode.
@@ -36,6 +40,12 @@ the QGIS environment.
    3. Refresh testing environment in VS-Code
 
 * VS Code for handling git
+
+## Using the "flight path" plugin in QGIS
+* Add your preferred map layer (for example open street map)
+* Create a new scratch layer (type: CompoundCurve)
+* Activate the plugin (plugins>impex>curve tool)
+* Click on a map position and the draw tool will appear
 
 ## Development MacOS specifics (using pycharm)
 * Install macports, xcode
@@ -63,4 +73,3 @@ PYTHONUNBUFFERED=1;PYTHONPATH=/Applications/MacPorts/QGIS3.app/Contents/Resource
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
-
