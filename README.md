@@ -1,3 +1,23 @@
+## Name
+qgis flightpaths 
+qgis openinventor export
+
+## Description flightpaths
+QGIS plugin for creating flightpaths. 
+A flightpath consists of N legs that together forms a full flightpath.
+
+## Description openinventor export
+QGIS plugin for exporting vectors and text from QGIS to the openinventor format (.iv ASCII)
+
+## Using the "flight path" plugin in QGIS
+* Add your preferred map layer (for example open street map)
+* Create a new scratch layer (type: CompoundCurve)
+* Activate the plugin (plugins>impex>curve tool)
+* Click on a map position and the draw tool will appear
+
+## Branch strategy
+main: Contains features ready for third party testing
+dev: Development team branch - contains not fully verified features
 # qgis_openinventor_impex
 
 ## Overview
@@ -53,6 +73,7 @@ PYTHONUNBUFFERED=1;PYTHONPATH=/Applications/MacPorts/QGIS3.app/Contents/Resource
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
+<<<<<<< HEAD
 ## Name
 QGIS plugin for flightpaths and openinventor fileformat
 
@@ -96,3 +117,5 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ## Project status
 
+=======
+>>>>>>> 9e375cf7c6a03ecf93868548e5a6ddef050e53fd
