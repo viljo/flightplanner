@@ -128,7 +128,7 @@ class FlightEvent:
         return x, R
 
     def __bank_right_flight(self):
-        assert self.direction == FlightEvent.Direction.RIGHT, "Bank right flight only works for RIGHT direction"
+        #assert self.direction == FlightEvent.Direction.RIGHT, "Bank right flight only works for RIGHT direction"
         g = 9.81                                     # Gravity constant
         r = self.velocity[0, 0]**2/(g*np.tan(abs(self.theta)))  # Turning radius caused by turn
         omega = g*np.tan(abs(self.theta))/self.velocity[0, 0]   # Angular velocity
@@ -147,7 +147,7 @@ class FlightEvent:
         return x, R
 
     def __banking_left_flight(self):
-        assert self.direction == FlightEvent.Direction.LEFT, "Banking left flight only works for LEFT direction"
+        #assert self.direction == FlightEvent.Direction.LEFT, "Banking left flight only works for LEFT direction"
         g = 9.81                                     # Gravity constant
         r = self.velocity[0, 0]**2/(g*np.tan(abs(self.theta)))  # Turning radius caused by turn
         omega = g*np.tan(abs(self.theta))/self.velocity[0, 0]   # Angular velocity
@@ -207,7 +207,7 @@ class FlightEvent:
         Direction.UP: __ascend_flight,
         Direction.DOWN: __descend_flight
     }
-    def __init__(self, start_time:int, end_time: int, velocity: float | np.ndarray, direction: Direction,  addon: AddOn, theta: float = 0.0, isActive: bool = True, R: np.ndarray | None = None, dt: float = DEFAULT_DT):
+    def __init__(self, start_time:int, end_time: int, velocity: float | np.ndarray | None = None, direction: Direction = Direction.NONE,  addon: AddOn = AddOn(AddOn.Option.NONE), theta: float = 0.0, isActive: bool = True, R: np.ndarray | None = None, dt: float = DEFAULT_DT):
         """
         Initializes a FlightEvent object with the given parameters.
         
@@ -237,19 +237,18 @@ class FlightEvent:
         self.start_time = start_time
         self.end_time = end_time
         self.dt = dt
-        self.N = int((self.duration()/self.dt))
-        # Generator can set a action for the flight path
-        #   ex: straight flight, curve by banking angle, velocity change
-        self.velocity = np.zeros((3, 1))
+        self.N = int((self.duration()/self.dt) + 1)
+
         if isinstance(velocity, np.ndarray):
             assert velocity.shape == (3, 1), "Velocity must be 3x1 vector."
             self.velocity = velocity
+        elif not velocity:
+            self.velocity = np.zeros((3,1))
         else:
             self.velocity = np.zeros((3, 1))
-            assert velocity > 0, "Velocity must be positive."
             self.velocity[0, 0] = velocity
         self.theta = np.radians(theta)    # Banking angle
-        self.R = R                        # Rotation matrix
+        self.R = R if R else np.eye(3)     # Rotation matrix
         self.initial_position = np.zeros((3, 1))
         self.isActive = isActive          # State of FE
         self.direction = direction
@@ -268,10 +267,21 @@ class FlightEvent:
         Returns:
             The duration of the flight event.
         """
-        if self.start_time < self.end_time:
-            return self.end_time - self.start_time
-        else:
-            return self.start_time - self.end_time
+        return self.end_time - self.start_time
+    
+    def length(self):
+        """
+        Returns the length
+        Returns:
+            The length of the flight event.
+        """
+        return self.as_geometry().length()
+    
+    def isInPositiveTimeDomain(self):
+        return self.start_time >= 0 and self.end_time > 0
+    
+    def overlaps_t0(self):
+        return self.start_time < 0 and self.end_time > 0
 
     def render_function(self):
         """
@@ -280,8 +290,21 @@ class FlightEvent:
         Returns:
             The result of calling the generator function with the current FlightEvent instance.
         """
+            
+        if not self.isActive or  not np.any(self.velocity):
+            return self.__straight_flight()
         
-        return self.generator(self) if self.isActive else self.__straight_flight()
+        if self.isInPositiveTimeDomain():
+            return self.generator(self)
+        
+        # For negative time domain
+        if self.direction == self.Direction.LEFT:
+            return self.__bank_right_flight()
+        if self.direction == self.Direction.RIGHT:
+            return self.__banking_left_flight()
+        
+        return self.generator(self)
+
     
     def as_geometry(self) -> QgsGeometry:
         """
@@ -307,7 +330,7 @@ class FlightEvent:
             bool: True if the current FlightEvent constitutes a subset of the provided FlightEvent time range, False otherwise.
         """
                 
-        return self.start_time >= event.start_time and self.end_time <= event.end_time
+        return abs(self.start_time) >= abs(event.start_time) and abs(self.end_time) <= abs(event.end_time)
     
     def strictly_subsets(self, event: 'FlightEvent'):
         """
@@ -316,7 +339,7 @@ class FlightEvent:
         Args:
             event (FlightEvent): The FlightEvent to compare.
         """
-        return self.start_time > event.start_time and self.end_time < event.end_time
+        return abs(self.start_time) > abs(event.start_time) and abs(self.end_time) < abs(event.end_time)
     
     def initiates(self, event: 'FlightEvent'):
         """
@@ -329,7 +352,7 @@ class FlightEvent:
             bool: True if the current FlightEvent starts at the same time as the provided FlightEvent, False otherwise.
         """
                 
-        return self.start_time == event.start_time
+        return abs(self.start_time) == abs(event.start_time)
 
     def concludes(self, event: 'FlightEvent') -> bool:
         """
@@ -340,7 +363,7 @@ class FlightEvent:
         Returns:
             bool: True if the current FlightEvent ends at the same time as the provided FlightEvent, False otherwise.
         """
-        return self.end_time == event.end_time
+        return abs(self.end_time) == abs(event.end_time)
 
     def overlaps(self, event: 'FlightEvent') -> bool:
         """
@@ -359,7 +382,7 @@ class FlightEvent:
             Returns:
             bool: True if the current FlightEvent starts before the provided FlightEvent, False otherwise.
         """
-        return self.start_time < event.start_time
+        return self.end_time == event.start_time
     
     def succeeds(self, event: 'FlightEvent') -> bool:
         """
@@ -369,4 +392,5 @@ class FlightEvent:
             Returns:
             bool: True if the current FlightEvent starts after the provided FlightEvent, False otherwise.
         """
-        return self.start_time > event.end_time
+        
+        return self.start_time == event.end_time

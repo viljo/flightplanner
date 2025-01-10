@@ -31,14 +31,20 @@ class FlightPathHandler(QObject):
         self.flight_paths: dict[str, list[FlightPath]] = {}
         self.currentId: str = ""
     
+    def add_path(self, path):
+        if self.currentId in self.flight_paths:
+            self.flight_paths[self.currentId].append(path)
+        else:
+            self.flight_paths[self.currentId] = [path]
+
+        self.flight_path_changed.emit(path)
+
     def add_event(self, event: FlightEvent, point = np.ndarray([3,1])):
         if self.currentId in self.flight_paths:
             self.flight_paths[self.currentId][0].add_event(event)
         else:
             self.flight_paths[self.currentId] = []
 
-        self.flight_paths[self.currentId].append(FlightPath(initial_position=point, start_time=event.start_time, end_time=event.end_time, heading=event.theta, flight_events=[event]))
-        self.flight_path_changed.emit(self.flight_paths[self.currentId][0])
 
     def set_current_id(self, id: str) -> bool:
         """Set the current FlightPath to the one with the given id.
@@ -102,10 +108,10 @@ class Track():
         self.addons = QgsGeometry()
         self.time_markers = QgsGeometry()
         length = self.main_line.length()
-        if path.flight_events:
-            total_duration = sum([e.duration() for e in path.flight_events])
-            self.__apply_addons__(total_duration, length, path.flight_events)
-            self.__add_time_markers__(total_duration, length, path.flight_events[0].addon.value)
+        if path.get_active_path():
+            total_duration = path.duration()
+            self.__apply_addons__(total_duration, length, path.get_active_path())
+            self.__add_time_markers__(total_duration, length, path.get_active_path()[0].addon.value)
         # self.__add_labels(event)
     
     def as_geometry(self) -> QgsGeometry:
@@ -267,10 +273,10 @@ class FlightEventDockWidget(QgsDockWidget):
         self.addon_option_layout.addWidget(self.addon_option_count)
 
         self.start_time_input.setMaxLength(10)
-        self.start_time_input.setValidator(QIntValidator(0,1000))
+        self.start_time_input.setValidator(QIntValidator(-1000,1000))
 
         self.end_time_input.setMaxLength(10)
-        self.end_time_input.setValidator(QIntValidator(0,1000))
+        self.end_time_input.setValidator(QIntValidator(-1000,1000))
 
         self.banking_angle = QLineEdit()
         self.banking_angle.setMaxLength(3)
@@ -481,8 +487,9 @@ class FlightChartWidget(QgsDockWidget):
         self.table.clearContents()
         self.table.setRowCount(len(self.__flight_manager__))
         self.table.setColumnCount(time_range)
+        
         for row, flight_path in enumerate(self.__flight_manager__):
-            for event in flight_path.flight_events:
+            for event in flight_path.get_path():
                 self.add_event_rectangle(row, event)
 
     def init_ui(self):
@@ -497,6 +504,9 @@ class FlightChartWidget(QgsDockWidget):
         self.table.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self.table.setShowGrid(False)
         self.table.setSizeAdjustPolicy(QAbstractScrollArea.AdjustToContents)
+
+    def add_path(self, path: FlightPath):
+        self.__flight_manager__.add_path(path)
 
     def add_event(self, event: FlightEvent, point = np.ndarray([3,1])):
         """Add a new event to the table and update the display.
@@ -685,7 +695,6 @@ class FirstPathWidget(QDockWidget):
 
     def __add_path(self):
         self.hide()
-        end_time = int(self.duration_input.text())
         velocity = int(self.velocity_input.text())
         x = float(self.x_input.text().replace(",", "."))
         y = float(self.y_input.text().replace(",", "."))
@@ -694,8 +703,7 @@ class FirstPathWidget(QDockWidget):
         
         point = np.array([[x], [y], [z]])
         try:
-            event = FlightEvent(start_time=0, end_time=end_time, velocity=velocity, direction=FlightEvent.Direction.NONE, addon=FlightEvent.AddOn(FlightEvent.AddOn.Option.NONE, 100, 1))
-            self.path_changed.emit(FlightPath(initial_position=point, start_time=0, end_time=end_time, heading=heading, inclination=0, flight_events=[event]))
+            self.path_changed.emit(FlightPath(initial_position=point, initial_velocity=velocity, heading=heading, inclination=0))
         except AssertionError as e:
             self.event_input_failed.emit(Qgis.MessageLevel.Warning, str(e))
             return
