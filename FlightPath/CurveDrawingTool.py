@@ -5,6 +5,7 @@ from qgis.core import QgsPoint, QgsPointXY, QgsMapLayer
 from FlightPath import FlightPath, FlightEvent
 from .Widgets import FlightChartWidget, FlightEventDockWidget, FirstPathWidget
 import numpy as np
+
 class CurveDrawingTool(QgsMapTool):
     """Used to create flight paths."""
     def __init__(self, iface: QgisInterface):
@@ -17,7 +18,7 @@ class CurveDrawingTool(QgsMapTool):
         super().__init__(iface.mapCanvas())
         self.iface = iface
         self.first_path_widget = None
-        self.first_path_velocities = {}
+        self.layers_with_path: list[str] = [] #list of layers-IDs for layers containing paths
 
         self.event_dock_widget = FlightEventDockWidget()
         self.gantt_chart = FlightChartWidget(iface.mapCanvas())
@@ -43,14 +44,11 @@ class CurveDrawingTool(QgsMapTool):
         self.gantt_chart.log_message.connect(self.__write_log_message__)
         self.event_dock_widget.event_input_failed.connect(self.__write_log_message__)
 
-    def pathIsInitialized(self, id:str):
-        return id in self.first_path_velocities
+    def pathIsInitialized(self, layer_id:str):
+        return layer_id in self.layers_with_path
     
-    def initializePath(self, id:str, velocity):
-        self.first_path_velocities[id] = velocity
-    
-    def pathVelocity(self, id:str) -> float | np.ndarray[np.float64, np.dtype[np.float64]]:
-        return self.first_path_velocities[id]
+    def initializePath(self, layer_id:str):
+        self.layers_with_path.append(layer_id)
 
     def __selectedEventChanged__(self, event: FlightEvent | None):
         """
@@ -98,8 +96,9 @@ class CurveDrawingTool(QgsMapTool):
         if self.pathIsInitialized(id):
             self.__write_log_message__(Qgis.MessageLevel.Critical, f"id {id} already exists")
             return
-        self.initializePath(id ,path.flight_events[0].velocity)
-        self.gantt_chart.add_event(path.flight_events[0], path.initial_position)
+
+        self.initializePath(id)
+        self.gantt_chart.add_path(path)
         self.iface.mapCanvas().window().addDockWidget(Qt.BottomDockWidgetArea, self.gantt_chart)
         self.iface.mapCanvas().window().addDockWidget(Qt.RightDockWidgetArea, self.event_dock_widget)
         self.event_dock_widget.show()
@@ -115,7 +114,6 @@ class CurveDrawingTool(QgsMapTool):
         self.gantt_chart.set_current_id(self.iface.mapCanvas().currentLayer().id())
         id = self.gantt_chart.currentId()
         assert self.pathIsInitialized(id), "Current ID must be in first path created."
-        flight_event.velocity = self.pathVelocity(id)
         self.gantt_chart.add_event(flight_event)
 
     def __highlight_event_on_map(self, event: FlightEvent | None) -> None:

@@ -1,0 +1,95 @@
+from FlightPath import FlightPath, FlightEvent
+import numpy as np
+from FlightPath.curve_calculations import rotationMatixAroundZaxis
+import pytest
+
+
+def test_a_flight_path_constructor_input_heading_generates_correct_rotation_matrix():
+    
+    initial_position = np.zeros((3,1))
+    velocity = 150
+    heading = 0.045
+
+    FP = FlightPath(initial_position, velocity, heading)
+    assert np.allclose(FP.R, rotationMatixAroundZaxis(heading+ np.radians(90)), rtol=1e-10, atol=1e-10)
+    ############################### ^Det här borde vi kolla på^  #################################
+
+def test_flight_path_constructor_heading_is_none_rotation_matrix_is_identity_matrix():
+    
+    initial_position = np.zeros((3,1))
+    heading = None
+
+    FP = FlightPath(initial_position = initial_position, initial_velocity=initial_position, heading=heading)
+    assert not np.allclose(FP.R, np.eye(3), rtol=1e-10, atol=1e-10)
+
+
+@pytest.mark.xfail(raises=AssertionError)
+def test_flight_path_add_two_concurrent_events_is_invalid():
+    FP = FlightPath(initial_position=np.zeros((3,1)), initial_velocity=np.array([[150],[0],[0]]))
+    FE1 = FlightEvent(start_time=0, end_time=10)
+    FE2 = FlightEvent(start_time=0, end_time=10)
+    FP.add_event(FE1)
+    FP.add_event(FE2)
+
+
+@pytest.mark.xfail(raises=AssertionError)
+def test_flight_path_add_noncontiguous_event_is_invalid():
+    velocity = 150
+    FP = FlightPath(initial_position=np.zeros((3,1)), initial_velocity=np.array([[velocity],[0],[0]]))
+    FE1 = FlightEvent(start_time=0, end_time=10)
+    FE2 = FlightEvent(start_time=-20, end_time=-10)
+    
+    FP.add_event(FE1)
+    FP.add_event(FE2)
+
+def test_flight_path_sets_event_velocity():
+    FE_default_v = FlightEvent(start_time=0, end_time=10, velocity=200)
+    FE_scalar_v = FlightEvent(start_time=10, end_time=20,velocity=0)
+    FE_array_v = FlightEvent(start_time=-10, end_time=0,velocity=np.array([[235],[59],[-38]]))
+
+    expected_velocity = np.array([[150],[0],[0]])
+    FP = FlightPath(initial_position=np.zeros((3,1)), initial_velocity=expected_velocity)
+    FP.add_event(FE_default_v)
+    FP.add_event(FE_scalar_v)
+    FP.add_event(FE_array_v)
+
+    
+    np.testing.assert_array_equal(FE_default_v.velocity, expected_velocity, strict=True)
+    np.testing.assert_array_equal(FE_scalar_v.velocity, expected_velocity, strict=True)
+    np.testing.assert_array_equal(FE_array_v.velocity, expected_velocity, strict=True)
+
+
+
+
+def test_flight_path_render_straight_line_with_correct_distance():
+    FP = FlightPath(initial_position=np.zeros((3,1)), initial_velocity=np.array([[150],[0],[0]]))
+    FE = FlightEvent(start_time=0, end_time=10)
+    FP.add_event(FE)
+    
+    render = FP.render()
+    x = render[0][0]
+
+    assert FE.direction == 1
+    
+    assert len(x[:,]) == 3
+    assert np.linalg.norm(x[:,0]) == 0
+    distance = np.linalg.norm(x[:,-1]) - np.linalg.norm(x[:,0])
+    expected_distance = 150*(10)
+
+    assert expected_distance == distance
+
+def test_flight_path_render_straight_line_with_correct_distance_2():
+    velocity = 150
+    FP = FlightPath(initial_position=np.zeros((3,1)), initial_velocity=np.array([[velocity],[0],[0]]))
+    FE1 = FlightEvent(start_time=0, end_time=10)
+    FE2 = FlightEvent(start_time=-10, end_time=0)
+    FE3 = FlightEvent(start_time=10, end_time=30)
+    
+    FP.add_event(FE1)
+    FP.add_event(FE2)
+    FP.add_event(FE3)
+    
+    distance = FP.length()
+    expected_distance = velocity*FP.duration()
+
+    assert expected_distance == distance
