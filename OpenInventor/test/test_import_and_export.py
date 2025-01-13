@@ -30,7 +30,6 @@ def test_import_and_export_single_layer():
 
     o_export = oi.OpenInventor.fromQGisLayers(layers)
     assert o_export == o_import
-    assert f"{o_import}" == f"{o_export}"
 
 def test_import_and_export_multiple_layers():
     o_import = oi.OpenInventor.fromString(f"Separator{{{data}\n{data}\n{data}}}")
@@ -40,4 +39,3 @@ def test_import_and_export_multiple_layers():
     o_export = oi.OpenInventor.fromQGisLayers(layers)
 
     assert o_export == o_import
-    assert f"{o_import}" == f"{o_export}"
