@@ -489,8 +489,10 @@ class FlightChartWidget(QgsDockWidget):
         self.table.setColumnCount(time_range)
         
         for row, flight_path in enumerate(self.__flight_manager__):
-            for event in flight_path.get_path():
-                self.add_event_rectangle(row, event)
+            path = flight_path.get_path()
+            offset = 0 if not path else abs(path[0].start_time)
+            for event in path:
+                self.add_event_rectangle(row, event, offset)
 
     def init_ui(self):
         self.table.verticalHeader().setVisible(False)
@@ -520,7 +522,7 @@ class FlightChartWidget(QgsDockWidget):
         except AssertionError as e:
             self.log_message.emit(Qgis.MessageLevel.Warning, str(e))
 
-    def add_event_rectangle(self, row: int, event: FlightEvent, const: bool = False):
+    def add_event_rectangle(self, row: int, event: FlightEvent, offset: int, const: bool = False):
         """
         Add a rectangle to the table representing a FlightEvent.
 
@@ -529,8 +531,8 @@ class FlightChartWidget(QgsDockWidget):
         event (FlightEvent): The FlightEvent to represent in the table.
         """
         # Calculate the position and span of the rectangle in columns
-        start_col = event.start_time
-        end_col = event.end_time
+        start_col = event.start_time + offset
+        end_col = event.end_time + offset
         span = end_col - start_col
 
         # Insert a custom FlightEventWidget in the cell range
