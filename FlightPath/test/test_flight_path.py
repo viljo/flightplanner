@@ -93,3 +93,9 @@ def test_flight_path_render_straight_line_with_correct_distance_2():
     expected_distance = velocity*FP.duration()
 
     assert expected_distance == distance
+
+
+#def test_flight_path_conservation_of_position_between_flight_events():
+#def test_flight_path_conservation_of_velocity_between_flight_events():
+#def test_flight_path_conservation_of_rotataion_matrix_between_flight_events():
+
