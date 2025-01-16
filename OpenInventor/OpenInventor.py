@@ -541,7 +541,7 @@ class OpenInventor():
         Returns None if no vector layers are found.
         """
         layertypes = [QgsMapLayer.LayerType.Vector]
-        vector_layers = [layer for layer in layers if l.type() in layertypes]
+        vector_layers = [layer for layer in layers if layer.type() in layertypes]
         root = Node("Separator")
         oi = OpenInventor(root)
         if len(vector_layers) == 1:
