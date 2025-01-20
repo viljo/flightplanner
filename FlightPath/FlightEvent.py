@@ -216,15 +216,17 @@ class FlightEvent:
             end_time (int): The end time of the flight event.
             velocity (float | np.ndarray): The velocity of the flight event. Can be a scalar or a 3x1 vector.
             direction (FlightEvent.Direction): The direction of the flight event.
+            addon (FlightEvent.AddOn, optional): The add-on option for the flight event. Defaults to FlightEvent.AddOn(FlightEvent.AddOn.Option.NONE).
             dt (float, optional): The time step for the flight event. Defaults to FlightEvent.DEFAULT_DT.
-            theta (float, optional): The banking angle for the flight event. Must be between 0 and 1. Defaults to 0.0.
+            theta (float, optional): The banking angle, in degrees, for the flight event. Must be between 0 and 60. Defaults to 0.0.
             R (np.ndarray | None, optional): The rotation matrix for the flight event. Defaults to None.
             isActive (bool, optional): Whether the flight event is active. Defaults to True.
         
         Raises:
-            AssertError: If the banking angle is not between 0 and 1, or if the start and end times are the same.
-            AssertError: If the velocity is not a scalar or a 3x1 vector.
-            AssertError: If the velocity is not positive
+            AssertionError: If the banking angle is not between 0 and 1, or if the start and end times are the same.
+            AssertionError: If the velocity is not a scalar or a 3x1 vector.
+            AssertionError: If the velocity is not positive
+            ValueError: If the banking angle is 0 for turning flight events.
         """
                 
         # assert generator is not None, "Generator must not be None."
@@ -247,6 +249,10 @@ class FlightEvent:
         else:
             self.velocity = np.zeros((3, 1))
             self.velocity[0, 0] = velocity
+        
+        if direction != self.Direction.NONE and theta == 0.0:
+            raise ValueError("Banking angle must be greater than 0 for turning flight events.")
+
         self.theta = np.radians(theta)    # Banking angle
         self.R = R if R else np.eye(3)     # Rotation matrix
         self.initial_position = np.zeros((3, 1))
