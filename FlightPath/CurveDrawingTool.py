@@ -1,10 +1,20 @@
+"""
+CurveDrawingTool Module
+This module provides the CurveDrawingTool class, which is used to create and manage flight paths on a QGIS map canvas.
+It includes functionality for initializing paths, handling flight events, 
+rendering paths, and highlighting events on the map.
+Classes:
+    CurveDrawingTool: A QGIS map tool for drawing and managing flight paths.
+Usage:
+    This module is intended to be used as a QGIS plugin for creating and managing flight paths.
+            iface (QgisInterface): The QGIS interface instance.
+    """
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtGui import QColor
 from qgis.gui import QgsMapTool, Qgis, QgisInterface, QgsMapMouseEvent, QgsRubberBand
-from qgis.core import QgsPoint, QgsPointXY, QgsMapLayer
+from qgis.core import QgsPoint, QgsMapLayer
 from FlightPath import FlightPath, FlightEvent
 from .Widgets import FlightChartWidget, FlightEventDockWidget, FirstPathWidget
-import numpy as np
 
 class CurveDrawingTool(QgsMapTool):
     """Used to create flight paths."""
@@ -13,16 +23,18 @@ class CurveDrawingTool(QgsMapTool):
         Initialize the curve drawing tool.
 
         Args:
-            canvas (QgsMapCanvas): The map canvas to draw on.
+            iface (QgisInterface): The interface to the rest of the application.
         """
-        super().__init__(iface.mapCanvas())
+        canvas = iface.mapCanvas()
+        assert canvas, "Canvas must be initialized."
+        super().__init__(canvas)
         self.iface = iface
         self.first_path_widget = None
         self.layers_with_path: list[str] = [] #list of layer IDs for layers containing paths
 
         self.event_dock_widget = FlightEventDockWidget()
-        self.gantt_chart = FlightChartWidget(iface.mapCanvas())
-        self.highlight_band = QgsRubberBand(iface.mapCanvas())
+        self.gantt_chart = FlightChartWidget()
+        self.highlight_band = QgsRubberBand(canvas)
         self.highlight_band.setColor(QColor("green"))  # Change to red for clicked highlight
         self.highlight_band.setWidth(5)
 
@@ -36,16 +48,18 @@ class CurveDrawingTool(QgsMapTool):
 
         self.event_dock_widget.event_modified.connect(self.__render_path)
         self.event_dock_widget.event_modified.connect(self.__eventSelectionChanged__)
-        self.gantt_chart.path_changed.connect(lambda: self.__render_path())
-        self.iface.mapCanvas().currentLayerChanged.connect(self.__set_current_layer)
+        self.gantt_chart.path_changed.connect(self.__render_path)
+        canvas.currentLayerChanged.connect(self.__set_current_layer)
 
         self.gantt_chart.log_message.connect(self.__write_log_message__)
         self.event_dock_widget.event_input_failed.connect(self.__write_log_message__)
 
     def pathIsInitialized(self, layer_id:str):
+        """Check if a path has been initialized for the given layer ID."""
         return layer_id in self.layers_with_path
-    
+
     def initializePath(self, layer_id:str):
+        """Initialize a path for the given layer ID."""
         self.layers_with_path.append(layer_id)
 
     def __eventSelectionChanged__(self, event: FlightEvent | None):
@@ -72,14 +86,20 @@ class CurveDrawingTool(QgsMapTool):
         """
         Write an error message to the QGIS message bar.
         """
-        self.iface.messageBar().pushMessage(error_message, level=messageLevel)
+        message_bar = self.iface.messageBar()
+        assert message_bar, "Message bar must be initialized."
+        message_bar.pushMessage(error_message, level=messageLevel)
 
     def __render_path(self):
         """
         Render a flight path on the map canvas.
         """
-        self.gantt_chart.render(self.iface.mapCanvas().currentLayer())
-        self.gantt_chart.refresh(self.iface.mapCanvas().currentLayer().name())
+        canvas = self.iface.mapCanvas()
+        assert canvas, "Canvas must be initialized."
+        currentLayer = canvas.currentLayer()
+        assert currentLayer, "Current layer must be initialized."
+        self.gantt_chart.render(currentLayer)
+        self.gantt_chart.refresh(currentLayer.name())
 
     def __add_first_path(self, path: FlightPath) -> None:
         """Add a new FlightPath to the Gantt chart.
@@ -89,16 +109,20 @@ class CurveDrawingTool(QgsMapTool):
         Args:
             path (FlightPath): The new FlightPath to add.
         """
-        id = self.iface.mapCanvas().currentLayer().id()
-        self.gantt_chart.set_current_id(id)
-        if self.pathIsInitialized(id):
-            self.__write_log_message__(Qgis.MessageLevel.Critical, f"id {id} already exists")
+        canvas = self.iface.mapCanvas()
+        assert canvas, "Canvas must be initialized."
+        current_layer = canvas.currentLayer()
+        assert current_layer, "Current layer must be initialized."
+        layer_id = current_layer.id()
+        self.gantt_chart.set_current_id(layer_id)
+        if self.pathIsInitialized(layer_id):
+            self.__write_log_message__(Qgis.MessageLevel.Critical, f"id {layer_id} already exists")
             return
 
-        self.initializePath(id)
+        self.initializePath(layer_id)
         self.gantt_chart.add_path(path)
-        self.iface.mapCanvas().window().addDockWidget(Qt.BottomDockWidgetArea, self.gantt_chart)
-        self.iface.mapCanvas().window().addDockWidget(Qt.RightDockWidgetArea, self.event_dock_widget)
+        canvas.window().addDockWidget(Qt.BottomDockWidgetArea, self.gantt_chart)
+        canvas.window().addDockWidget(Qt.RightDockWidgetArea, self.event_dock_widget)
         self.event_dock_widget.show()
 
     def __add_new_event(self, flight_event: FlightEvent) -> None:
@@ -109,19 +133,25 @@ class CurveDrawingTool(QgsMapTool):
             self.pathIsInitialized(id): The first FlightPath must be created before adding events.
         """
         # Example logic to add a new event to the first FlightPath (customize as needed)
-        self.gantt_chart.set_current_id(self.iface.mapCanvas().currentLayer().id())
-        id = self.gantt_chart.currentId()
-        assert self.pathIsInitialized(id), "Current ID must be in first path created."
+        canvas = self.iface.mapCanvas()
+        assert canvas, "Canvas must be initialized."
+        current_layer = canvas.currentLayer()
+        assert current_layer, "Current layer must be initialized"
+        self.gantt_chart.set_current_id(current_layer.id())
+        layer_id = self.gantt_chart.currentId()
+        assert self.pathIsInitialized(layer_id), "Current ID must be in first path created."
         self.gantt_chart.add_event(flight_event)
 
     def __highlight_event_on_map(self, event: FlightEvent | None) -> None:
         """Highlight a segment on the map canvas when an event is hovered."""
+        canvas = self.iface.mapCanvas()
+        assert canvas, "Canvas must be initialized."
         if not event:
             # Clear highlight when mouse leaves event area
             self.highlight_band.hide()
-            self.iface.mapCanvas().refresh()
+            canvas.refresh()
             return
-        
+
         # Define geometry based on event's position data
         path = self.gantt_chart.path()
         if event not in path or not event.isActive:
@@ -132,7 +162,7 @@ class CurveDrawingTool(QgsMapTool):
             if e is event:
                 self.highlight_band.addGeometry(e.as_geometry())
                 break
-        self.iface.mapCanvas().refresh()
+        canvas.refresh()
 
 
     def canvasPressEvent(self, e: QgsMapMouseEvent):
@@ -140,8 +170,10 @@ class CurveDrawingTool(QgsMapTool):
         Handle mouse press events.
         """
         if e.button() == Qt.LeftButton:
+            canvas = self.iface.mapCanvas()
+            assert canvas, "Canvas must be initialized."
             # Get the clicked position
-            transformed_point = self.canvas().getCoordinateTransform()
+            transformed_point = canvas.getCoordinateTransform()
             if transformed_point is None:
                 return
             point = QgsPoint(transformed_point.toMapCoordinates(e.pos()))
@@ -152,8 +184,7 @@ class CurveDrawingTool(QgsMapTool):
                     self.first_path_widget = FirstPathWidget(point)
                     self.first_path_widget.path_changed.connect(self.__add_first_path)
                     self.first_path_widget.event_input_failed.connect(self.__write_log_message__)
-                    self.iface.mapCanvas().window().addDockWidget(Qt.RightDockWidgetArea, self.first_path_widget)
+                    canvas.window().addDockWidget(Qt.RightDockWidgetArea, self.first_path_widget)
                 else:
                     self.first_path_widget.setPoint(point)
                     self.first_path_widget.show()
-    
