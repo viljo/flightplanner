@@ -18,7 +18,7 @@ class CurveDrawingTool(QgsMapTool):
         super().__init__(iface.mapCanvas())
         self.iface = iface
         self.first_path_widget = None
-        self.layers_with_path: list[str] = [] #list of layers-IDs for layers containing paths
+        self.layers_with_path: list[str] = [] #list of layer IDs for layers containing paths
 
         self.event_dock_widget = FlightEventDockWidget()
         self.gantt_chart = FlightChartWidget(iface.mapCanvas())
@@ -28,16 +28,14 @@ class CurveDrawingTool(QgsMapTool):
 
 
         # Connect signals
-        self.gantt_chart.event_selected.connect(self.__selectedEventChanged__)  # From Gantt chart widget
-        self.gantt_chart.event_deselected.connect(self.__selectedEventChanged__)  # From Gantt chart widget
-        # From Gantt chart widget
+        self.gantt_chart.eventSelectionChanged.connect(self.__eventSelectionChanged__)
         self.event_dock_widget.event_saved.connect(self.__add_new_event)
         self.event_dock_widget.event_saved.connect(self.__render_path)
 
         self.gantt_chart.time_range_changed.connect(self.__render_path)
 
         self.event_dock_widget.event_modified.connect(self.__render_path)
-        self.event_dock_widget.event_modified.connect(self.__selectedEventChanged__)
+        self.event_dock_widget.event_modified.connect(self.__eventSelectionChanged__)
         self.gantt_chart.path_changed.connect(lambda: self.__render_path())
         self.iface.mapCanvas().currentLayerChanged.connect(self.__set_current_layer)
 
@@ -50,7 +48,7 @@ class CurveDrawingTool(QgsMapTool):
     def initializePath(self, layer_id:str):
         self.layers_with_path.append(layer_id)
 
-    def __selectedEventChanged__(self, event: FlightEvent | None):
+    def __eventSelectionChanged__(self, event: FlightEvent | None):
         """
         Handle a click on a flight event.
         Args:
