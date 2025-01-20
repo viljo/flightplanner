@@ -1,31 +1,43 @@
-
+"""This module defines the `FlightPath` class, which represents a flight path as a sequence of `FlightEvent` objects.
+It provides methods to render, plot, and manipulate the flight path.
+Classes:
+    FlightPath: Represents a flight path and provides methods to render and manipulate it."""
+import numpy as np
 from qgis.core import QgsLineString, QgsPoint
 from .curve_calculations import rotationMatixAroundZaxis
 from .FlightEvent import FlightEvent
-import numpy as np
 
 
 class FlightPath():
     """
-    The `FlightPath` class represents a flight path, which is a sequence of flight events. It provides methods to render and plot the flight path.
+    The `FlightPath` class represents a flight path, which is a sequence of FlightEvent.
+
+    It provides methods to render and plot the flight path.
     """
 
     def __init__(self, initial_position: np.ndarray, initial_velocity: np.ndarray | int, heading: float | None = None, inclination: float | None = None):
         """
         Initializes a `FlightPath` object with the given parameters.
-        
+
         Args:
-            initial_position (np.ndarray): The initial position of the flight path as a 3D vector.
+            initial_position (np.ndarray): The initial position of the flight
+            path as a 3D vector.
             start_time (int): The start time of the flight path.
             end_time (int): The end time of the flight path.
-            initial_heading (float, optional): The initial_heading of the flight path from north. If not provided, the rotation matrix will be set to the identity matrix.
-            inclination (float, optional): The inclination of the flight path. If not provided, the rotation matrix will be set to the identity matrix.
-            flight_events (list[FlightEvent], optional): A list of `FlightEvent` objects that make up the flight path.
-        
+            initial_heading (float, optional): The initial_heading of the FlightPath from north.
+                If not provided, the rotation matrix will be set to the identity
+                matrix.
+            inclination (float, optional): The inclination of the flight path.
+                If not provided, the rotation matrix will be set to the identity
+                matrix.
+            flight_events (list[FlightEvent], optional): A list of FlightEvent
+                that make up the flight path.
+
         Raises:
-            AssertionError: If the start time is greater than the end time, or if the initial position is not a 3D vector.
+            AssertionError: If the start time is greater than the end time,
+                or if the initial position is not a 3D vector.
         """
-                
+
         assert initial_position.shape == (3,1), "Initial position must be a 3D vector."
         self.initial_position = initial_position
         if isinstance(initial_velocity, np.ndarray):
@@ -35,7 +47,7 @@ class FlightPath():
             self.initial_velocity = np.zeros((3, 1))
             assert initial_velocity > 0, "Velocity must be positive."
             self.initial_velocity[0, 0] = initial_velocity
-        
+
         if heading is None:
             heading = 0
         self.R = rotationMatixAroundZaxis(heading + np.radians(90), inclination)
@@ -44,43 +56,43 @@ class FlightPath():
 
     def get_path(self) -> list[FlightEvent]:
         """
-        Returns the path in the form of a list of FlightEvents
+        Return the path in the form of a list of FlightEvents.
         """
-        
-        return list(reversed(self.negative_flight_events)) + self.positive_flight_events 
-    
+
+        return list(reversed(self.negative_flight_events)) + self.positive_flight_events
+
     def get_active_path(self) -> list[FlightEvent]:
-        """
-        Returns the path in the form of a list of active FlightEvents
-        """
-        return [event for event in list(reversed(self.negative_flight_events)) + self.positive_flight_events if event.isActive]
-    
+        """Return the path in the form of a list of active FlightEvents."""
+        return [event for event in self.get_path() if event.isActive]
+
     def duration(self) -> int:
-        """
-        Returns the duration of the flight path in seconds.
-        """
+        """Return the duration of the flight path in seconds."""
         if not self.get_path():
             return 0
         return sum([e.duration() for e in self.get_path()])
-    
+
     def length(self):
         """
-        Returns the length
+        Return the length.
+
         Returns:
             The length of the flight path.
         """
         return self.as_linestring().length()
-        
+
     def render(self) -> list[tuple[np.ndarray, np.ndarray]]:
         """
-       Renders the flight path by iterating through the flight events and updating the position and rotation for each event.
-       
-       Returns:
-           list[tuple[np.ndarray, np.ndarray]]: A list of tuples where each tuple contains with the position (3xN ndarray) and rotation matrix (3x3 ndarray) for a flight event.
+        Render the flight path by iterating through the flight events and
+        updating the position and rotation for each event.
+
+        Returns:
+        list[tuple[np.ndarray, np.ndarray]]: A list of tuples where each
+                tuple contains with the position (3xN ndarray) and rotation matrix
+                (3x3 ndarray) for a flight event.
        """
 
         position_and_rotations = []
-        #Set initial position and rotation, initially transposing rotation to render backwards
+        # Set initial position and rotation, initially transposing rotation to render backwards
         previous_event_last_position = self.initial_position
         previous_event_rotation = np.transpose(self.R)
 
@@ -89,10 +101,10 @@ class FlightPath():
             event.R = previous_event_rotation
             x, R = event.render_function()
             previous_event_rotation = R
-            previous_event_last_position = x[:,-1].reshape((3,1))
+            previous_event_last_position = x[:, -1].reshape((3, 1))
 
-            #Make list in chronological order, i.e flip x and transpose R since they are backwards rendered
-            position_and_rotations = [[np.flip(x,1),np.transpose(R)]] + position_and_rotations
+            # Make list in chronological order, i.e flip x and transpose R since they are backwards rendered
+            position_and_rotations = [[np.flip(x, 1), np.transpose(R)]] + position_and_rotations
 
         previous_event_last_position = self.initial_position
         previous_event_rotation = self.R
@@ -102,17 +114,15 @@ class FlightPath():
             event.R = previous_event_rotation
             x, R = event.render_function()
             previous_event_rotation = R
-            previous_event_last_position = x[:,-1].reshape((3,1))
-            #Make list
-            position_and_rotations.append((x,R))
+            previous_event_last_position = x[:, -1].reshape((3, 1))
+            # Make list
+            position_and_rotations.append((x, R))
 
         return position_and_rotations
-    
+
     def as_linestring(self) -> QgsLineString:
-        """
-        Renders the flight path as a QgsLineString.
-        """
-        linestring= QgsLineString()
+        """Render the flight path as a QgsLineString."""
+        linestring = QgsLineString()
         for x, _ in self.render():
             for p in x.T:
                 linestring.addVertex(QgsPoint(p[0], p[1], p[2]))
@@ -120,14 +130,14 @@ class FlightPath():
 
     def add_event(self, new_event: FlightEvent):
         """
-        Adds FlightEvent to FlightPath
+        Add FlightEvent to FlightPath.
 
-        Is not responsible for updating rotation matices of FlightEvents (that is done by render())
-        Note: A flight event can only be added inside another FlightEvent and within
-                the FlightPath itself
+        Is not responsible for updating rotation matrices of FlightEvents
+        (that is done by render())
+
+        Note: A flight event can only be added inside another FlightEvent and
+        within the FlightPath itself
         """
-
-        #Assert that new event cannot be in positive and negative time domain
         assert not new_event.overlaps_t0(), "New event start_time must not overlap t=0"
 
         if new_event.isInPositiveTimeDomain():
@@ -144,13 +154,11 @@ class FlightPath():
             else:
                 assert new_event.preceedes(self.negative_flight_events[-1]), f"New event (start_time={new_event.start_time}, end_time={new_event.end_time}) is not eligiable to add to path, where last event has start time={self.negative_flight_events[-1].start_time}"
                 self.negative_flight_events.append(new_event)
-        
-        #Have event velocity be set the the initial velocity of the path 
-        ##TODO Fix event velocity handling
+
+        # Have event velocity be set the the initial velocity of the path
+        # TODO Fix event velocity handling
         new_event.velocity = self.initial_velocity
 
     def __iter__(self):
-        """
-        Returns an iterator object that can be used to iterate over the flight events in the flight path.
-        """
+        """Return an iterator object that can be used to iterate over the flight events in the flight path."""
         return iter(self.get_path())

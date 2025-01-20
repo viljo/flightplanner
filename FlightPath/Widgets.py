@@ -1,11 +1,18 @@
-from qgis.PyQt.QtGui import QColor, QPainter, QDoubleValidator, QIntValidator, QWheelEvent, QMouseEvent, QFontMetrics, QFont
-from qgis.PyQt.QtCore import Qt, QRect, pyqtSignal, QObject, QPointF, QRectF, QObject
-from qgis.PyQt.QtWidgets import QWidget, QGraphicsItem, QGraphicsView, QGraphicsScene, QGraphicsRectItem, QVBoxLayout, QHBoxLayout, QRadioButton, QHBoxLayout, QPushButton, QFormLayout, QLineEdit, QCheckBox, QDockWidget, QTableWidget, QHeaderView, QAbstractScrollArea, QButtonGroup, QSpinBox, QLabel
-from qgis.core import QgsVectorLayer, QgsPoint, QgsPointXY, QgsLineString, QgsGeometry, QgsFeature
-from qgis.gui import Qgis, QgsMapCanvas, QgsDockWidget
+from qgis.PyQt.QtGui import (QColor, QPainter, QDoubleValidator, QIntValidator,
+                             QWheelEvent, QMouseEvent, QFontMetrics)
+from qgis.PyQt.QtCore import (Qt, pyqtSignal, QObject, QRectF)
+from qgis.PyQt.QtWidgets import (QWidget, QGraphicsView,
+                                 QHBoxLayout, QRadioButton,
+                                 QGraphicsScene, QGraphicsRectItem,
+                                 QVBoxLayout, QPushButton, QFormLayout,
+                                 QLineEdit, QCheckBox, QDockWidget,
+                                 QButtonGroup,QSpinBox, QLabel)
+from qgis.core import (QgsVectorLayer, QgsPoint, QgsPointXY, QgsLineString,
+                       QgsGeometry, QgsFeature)
+from qgis.gui import Qgis, QgsDockWidget
 import numpy as np
 from FlightPath import FlightPath, FlightEvent
-  
+
 
 class FlightPathHandler(QObject):
     """
@@ -20,19 +27,19 @@ class FlightPathHandler(QObject):
     when a FlightPath is saved. This signal can be used by the main application to handle the
     saved FlightPath.
     """
+
     flight_event_saved = pyqtSignal(FlightEvent)
     flight_path_changed = pyqtSignal(FlightPath)
     time_range_changed = pyqtSignal(int)
 
-    def __init__(self, parent: QObject=None):
-        """
-        Initialize the FlightPathHandler.
-        """
+    def __init__(self, parent: QObject = None):
+        """Initialize the FlightPathHandler."""
         super().__init__(parent)
         self.flight_paths: dict[str, list[FlightPath]] = {}
         self.currentId: str = ""
-    
-    def add_path(self, path):
+
+    def add_path(self, path: FlightPath):
+        """Add FlightPath to the current layer."""
         if self.currentId in self.flight_paths:
             self.flight_paths[self.currentId].append(path)
         else:
@@ -40,12 +47,11 @@ class FlightPathHandler(QObject):
 
         self.flight_path_changed.emit(path)
 
-    def add_event(self, event: FlightEvent, point = np.ndarray([3,1])):
+    def add_event(self, event: FlightEvent):
         """Add a new event to the current FlightPath.
 
         Args:
             event (FlightEvent): The event to add.
-            point (np.ndarray): The point to add.
         """
         if self.currentId in self.flight_paths:
             self.flight_paths[self.currentId][0].add_event(event)
@@ -53,67 +59,70 @@ class FlightPathHandler(QObject):
             self.flight_paths[self.currentId] = []
 
 
-    def set_current_id(self, id: str) -> bool:
-        """Set the current FlightPath to the one with the given id.
+    def set_current_id(self, layer_id: str) -> bool:
+        """Set the current FlightPath to the one with the given layer_id.
+
         Args:
-            id (str): The id of the FlightPath to set as the current one.
-
+            layer_id (str): The layer_id of the FlightPath to set as the current one.
         Returns:
-            bool: True if the current FlightPath was successfully set, False otherwise.
+            bool: True if the current FlightPath was successfully set,
+            False otherwise.
         Emits:
-            `flight_path_changed` if `id` is an existing path id
+            `flight_path_changed` if `layer_id` is an existing path layer_id
         """
-        if len(id) == 0:
+        if len(layer_id) == 0:
             return False
 
-        if id == self.currentId:
+        if layer_id == self.currentId:
             return False
-        
-        self.currentId = id
 
-        if id in self.flight_paths:
-            self.flight_path_changed.emit(self.flight_paths[id][0])
+        self.currentId = layer_id
+
+        if layer_id in self.flight_paths:
+            self.flight_path_changed.emit(self.flight_paths[layer_id][0])
 
         return True
-        
-    def __getitem__(self, id) -> list[FlightPath]:
-        return self.flight_paths[id]
-    
+
+    def __getitem__(self, layer_id) -> list[FlightPath]:
+        """Return a FlightPath based on `layer_id`."""
+        return self.flight_paths[layer_id]
+
     def __iter__(self):
+        """Return an iterator for the current layer id."""
         return iter(self.flight_paths[self.currentId])
 
     def __len__(self) -> int:
+        """Return the ammount of FlightEvents connected to the current layer id."""
         return len(self.flight_paths[self.currentId])
-    
-    def __contains__(self, id: str) -> bool:
-        return id in self.flight_paths
 
-    # def __delitem__(self, id):
-    #     del self.flight_paths[self.currentId][id]
-    
-    def path(self, id: str | None = None) -> FlightPath:
+    def __contains__(self, layer_id: str) -> bool:
+        """Verify that the `id` id one of the cached layer ids."""
+        return layer_id in self.flight_paths
+
+    def path(self, layer_id: str | None = None) -> FlightPath:
         """
-        Get the FlightPath object associated with the given id.
-        If no id is provided, the current FlightPath is returned.
+        Get the FlightPath object associated with the given layer_id.
 
+        If no layer_id is provided, the current FlightPath is returned.
         Args:
-            id (str, optional): The id of the FlightPath to get. Defaults to None.
+            layer_id (str, optional): The layer_id of the FlightPath to get. Defaults to None.
         Returns:
-            FlightPath: The FlightPath object associated with the given id.
+            FlightPath: The FlightPath object associated with the given layer_id.
         """
-        if id is None:
-            id = self.currentId
-        return self.flight_paths[id][0]
+        if layer_id is None:
+            layer_id = self.currentId
+        return self.flight_paths[layer_id][0]
 
 
 class Track():
     """
     A class representing a track in a flight path.
 
-    This class extends the QgsGeometry class to represent a track in a flight path.
-    It provides methods for adding points to the track, calculating the length of the track,
-    and converting the track to a QgsLineString object.
+    It provides methods for adding points to the track,
+    calculating the length of the track, and converting
+    the track to a QgsLineString object.
     """
+
     def __init__(self, path: FlightPath):
         """
         Initialize a new Track object.
@@ -129,11 +138,12 @@ class Track():
             self.__apply_addons__(total_duration, length, path.get_active_path())
             self.__add_time_markers__(total_duration, length, path.get_active_path()[0].addon.value)
         # self.__add_labels(event)
-    
+
     def as_geometry(self) -> QgsGeometry:
+        """Return the track as a QgsGeometry object."""
         return QgsGeometry.collectGeometry([QgsGeometry.fromPolyline(self.main_line.points()), self.addons, self.time_markers])
 
-    def __add_labels__(self, event:FlightEvent):
+    def __add_labels__(self, event: FlightEvent):
         """
         Add labels to the track.
 
@@ -159,7 +169,6 @@ class Track():
             total_length (float): The total length of the track.
             events (list[FlightEvent]): The list of FlightEvent objects representing the events on the track.
         """
-
         addons = []
         for event in events:
             # Calculate exact proportions based on time segments
@@ -168,7 +177,7 @@ class Track():
             # Calculate proportions based on time segments
             start_proportion = event.start_time / total_duration
             end_proportion = event.end_time / total_duration
-            
+
             # Convert proportions to distances along geometry
             start_distance = total_length * start_proportion
             end_distance = total_length * end_proportion
@@ -194,46 +203,50 @@ class Track():
                     continue
                 d = width * 4
 
-            dx = points[i+1].x() - points[i].x()
-            dy = points[i+1].y() - points[i].y()
-            
+            current_point = points[i]
+            next_point = points[i+1]
+            assert current_point and next_point
+            dx = next_point.x() - current_point.x()
+            dy = next_point.y() - current_point.y()
+
             # Calculate perpendicular vector
             perp_x = -dy
             perp_y = dx
-            
+
             # Normalize and scale
             length = (perp_x**2 + perp_y**2)**0.5
             perp_x = (perp_x/length) * d
             perp_y = (perp_y/length) * d
-            
+
             # Create perpendicular marker line
             marker_line = QgsLineString([
-                QgsPoint(points[i].x() - perp_x, points[i].y() - perp_y),
-                QgsPoint(points[i].x() + perp_x, points[i].y() + perp_y)
+                QgsPoint(current_point.x() - perp_x, current_point.y() - perp_y),
+                QgsPoint(current_point.x() + perp_x, current_point.y() + perp_y)
             ])
             # Add marker line to the track
             self.time_markers.addPart(marker_line, Qgis.GeometryType.Line)
-        
 
 
 class FlightEventDockWidget(QgsDockWidget):
     """
     A dockable widget that provides an editor for creating and modifying FlightEvent objects.
-    
+
     The FlightEventDockWidget allows the user to view and edit the properties of a FlightEvent,
     including its start time, end time, duration, velocity, heading, direction, and banking angle.
     The widget provides input fields, radio buttons, and a checkbox for setting these properties,
     as well as buttons for saving the changes or canceling the edit.
-    
+
     The widget emits two signals when the FlightEvent is saved or modified: `event_saved` and `event_modified`,
     which can be used by the main application to handle the changes.
     """
+
     event_saved = pyqtSignal(FlightEvent)
     event_modified = pyqtSignal(FlightEvent)
     event_input_failed = pyqtSignal(Qgis.MessageLevel, str)
+
     def __init__(self, parent=None):
         """
-        Initializes the FlightEventDockWidget.
+        Initialize the FlightEventDockWidget.
 
         Args:
             parent (QWidget, optional): The parent widget. Defaults to None.
@@ -317,7 +330,7 @@ class FlightEventDockWidget(QgsDockWidget):
         self.banking_angle.setMaxLength(3)
         self.banking_angle.setValidator(QDoubleValidator(0, 60, 2))
         self.banking_angle.setPlaceholderText("0.0")
-        
+
         form_layout.addRow("Start Time:", self.start_time_input)
         form_layout.addRow("End Time:", self.end_time_input)
         form_layout.addRow("Direction:", self.radio_button_layout)
@@ -352,21 +365,23 @@ class FlightEventDockWidget(QgsDockWidget):
         self.__update_addon(self.no_addon)
 
     def __update_addon(self, button):
+        """Callback for addon radio group clicks."""
         addon_selected = self.addon_radio_group.id(button) != FlightEvent.AddOn.Option.NONE
         self.addon_option_count.setEnabled(addon_selected)
         self.addon_option_width.setEnabled(addon_selected)
         if not addon_selected:
             self.addon_option_width.setText("100")
             self.addon_option_count.setValue(0)
-    
+
     def __update_direction(self, button):
         """Handle button group clicks."""
-        turnChecked = (self.event_radio_group.id(button) != FlightEvent.Direction.NONE)
+        turnChecked = self.event_radio_group.id(button) != FlightEvent.Direction.NONE
         self.banking_angle.setEnabled(turnChecked)
         if not turnChecked:
             self.banking_angle.setText("0.0")
 
     def toggle_event_active(self):
+        """Toggle the active state of the current event."""
         if self.current_event:
             self.current_event.isActive = self.active_checkbox.isChecked()
             self.event_modified.emit(self.current_event)
@@ -397,6 +412,7 @@ class FlightEventDockWidget(QgsDockWidget):
             self.__clear__()
 
     def refresh(self):
+        """Refresh the form to its initial state."""
         self.__clear__()
         self.current_event = None
 
@@ -426,7 +442,7 @@ class FlightEventDockWidget(QgsDockWidget):
         addon_type = FlightEvent.AddOn.Option(self.addon_radio_group.checkedId())
         addon = FlightEvent.AddOn(addon_type, addon_width, addon_count)
         try:
-            new_event =  FlightEvent(start_time, end_time, 1, direction, addon, banking_angle)
+            new_event = FlightEvent(start_time, end_time, 1, direction, addon, banking_angle)
         except (AssertionError, ValueError) as e:
             self.event_input_failed.emit(Qgis.MessageLevel.Warning, str(e))
             return
@@ -440,8 +456,10 @@ class FlightEventDockWidget(QgsDockWidget):
             self.event_saved.emit(new_event)
             self.__clear__()
 
+
 class TimelineScene(QGraphicsScene):
     """A QGraphicsScene that draws a grid and handles events."""
+
     def __init__(self, initial_grid_size=10):
         """Initialize the scene with a grid.
 
@@ -472,7 +490,6 @@ class TimelineScene(QGraphicsScene):
 
     def setGridSize(self, grid_size: int):
         """Update the grid size based on zoom level.
-        
         Args:
             grid_size (int): The new grid size.
         """
@@ -484,8 +501,10 @@ class TimelineScene(QGraphicsScene):
         self.events.append(event)
         self.addItem(event)
 
+
 class TimelineView(QGraphicsView):
     """TimelineView class for displaying the timeline."""
+
     ZOOM_STEP_SIZE = 1.1  # Scale factor for zoom in/out
     MAX_ZOOM = 75.0
     MIN_ZOOM = 1.0
@@ -504,7 +523,6 @@ class TimelineView(QGraphicsView):
 
         # Pan and zoom factors
         self.zoom_factor = self.MIN_ZOOM
-    
     def clear(self):
         """Clear the timeline view."""
         for item in self.scene.items():
@@ -515,6 +533,10 @@ class TimelineView(QGraphicsView):
         self.scene.update()
 
     def wheelEvent(self, event: QWheelEvent):
+        """Handle wheelEvent.
+
+        Inherited from QGraphicsView
+        """
         # Determine zoom direction and calculate new zoom factor
         scroll_is_positive = event.angleDelta().y() > 0
         ctrl_pressed = event.modifiers() & Qt.ControlModifier
@@ -529,7 +551,6 @@ class TimelineView(QGraphicsView):
             # Ensure zoom factor stays within bounds
             if zoom_out_of_bounds():
                 return
-            
             self.zoom_factor = new_zoom_factor
 
             self.scene.setGridSize(int(self.scene.grid_size * zoom_change))
@@ -553,14 +574,12 @@ class TimelineView(QGraphicsView):
         """Automatically scale view to fit all clips in the visible area."""
         if not self.scene.events:
             return
-            
         # Resize each event widget
         width_per_unit = self.scene.grid_size / self.GRID_SIZE
         for event_widget in self.scene.events:
             start_x = event_widget.event.start_time * width_per_unit
             width = event_widget.event.duration() * width_per_unit
             event_widget.setRect(start_x, 0, width, event_widget.rect().height())
-        
         self.scene.update()
 
     def mouseReleaseEvent(self, event: QMouseEvent):
@@ -582,13 +601,12 @@ class TimelineView(QGraphicsView):
 
 class FlightChartWidget(QgsDockWidget):
     """
-    The `FlightChartWidget` class is a docked panel that displays a table of flight events. It provides the following functionality:
-    
-    - Initializes the UI with a table to display flight events, with one column per time unit and a row for each flight path, plus an extra row for a merged path.
+    The `FlightChartWidget` displays a table of flight events.
+
+    It provides the following functionality:
+    - Initializes the UI with a table to display flight even
     - Adds new flight events to the table and updates the display.
-    - Handles cell click events to trigger the creation of a new event.
     - Adds a rectangle to the table representing a `FlightEvent`, connecting signals for hover and click actions.
-    - Adds a merged path to the table display, which represents the combined events from all the flight paths.
     - Refreshes the display when a flight event is modified.
     - Renders the flight path on a specified layer.
     """
@@ -597,14 +615,14 @@ class FlightChartWidget(QgsDockWidget):
     eventSelectionChanged = pyqtSignal(object)
     event_created = pyqtSignal(int) # emit start time of a new event
     path_changed = pyqtSignal(FlightPath)
-    time_range_changed  = pyqtSignal(int)
+    time_range_changed = pyqtSignal(int)
     log_message = pyqtSignal(Qgis.MessageLevel, str)
-    def __init__(self, canvas: QgsMapCanvas, parent=None):
+
+    def __init__(self, parent=None):
         """
         Initialize the FlightChartWidget.
 
         Args:
-            canvas (QgsMapCanvas): The map canvas for displaying flight paths.
             parent (QWidget, optional): The parent widget. Defaults to None.
         """
         super().__init__("Flight Events", parent)
@@ -615,8 +633,13 @@ class FlightChartWidget(QgsDockWidget):
         self.__flight_manager__ = FlightPathHandler()
         self.__flight_manager__.flight_path_changed.connect(self.path_changed)
         self.timeline_view.eventSelectionChanged.connect(self.eventSelectionChanged)
+        self.current_event = None
 
     def resizeEvent(self, event):
+        """Handle resize events.
+
+        Inherited from QgsDockWidget.
+        """
         super().resizeEvent(event)
         self.timeline_view.auto_scale()
 
@@ -630,18 +653,19 @@ class FlightChartWidget(QgsDockWidget):
         return self.__flight_manager__.currentId
 
     def path(self) -> FlightPath:
+        """Return the current flight path."""
         return self.__flight_manager__.path()
 
-    def set_current_id(self, id: str):
+    def set_current_id(self, layer_id: str):
         """
         Set the current flight path ID.
 
         Args:
             id (str): The ID of the flight path to set as the current.
         """
-        self.__flight_manager__.set_current_id(id)
+        self.__flight_manager__.set_current_id(layer_id)
         self.current_event = None
-    
+
     def refresh(self, name: str):
         """
         Refresh the flight events table and update the display.
@@ -654,9 +678,7 @@ class FlightChartWidget(QgsDockWidget):
             self.__refresh_table()
 
     def __refresh_table(self):
-        """
-        Refresh the flight events table and update the display.
-        """
+        """Refresh the flight events table and update the display."""
         self.timeline_view.clear()
         for flight_path in self.__flight_manager__:
             for event in flight_path:
@@ -664,17 +686,17 @@ class FlightChartWidget(QgsDockWidget):
         self.timeline_view.auto_scale()
 
     def add_path(self, path: FlightPath):
+        """Add a new flight path to the table and update the display."""
         self.__flight_manager__.add_path(path)
 
-    def add_event(self, event: FlightEvent, point = np.ndarray([3,1])):
+    def add_event(self, event: FlightEvent):
         """Add a new event to the table and update the display.
 
         Args:
             event (FlightEvent): The event to add
-            point (np.ndarray([3,1])): Optional point where the event was added. Only used as the start point the first flight path
         """
         try:
-            self.__flight_manager__.add_event(event, point)
+            self.__flight_manager__.add_event(event)
         except (AssertionError, ValueError) as e:
             self.log_message.emit(Qgis.MessageLevel.Warning, str(e))
 
@@ -687,40 +709,42 @@ class FlightChartWidget(QgsDockWidget):
         event (FlightEvent): The FlightEvent to represent in the table.
         const (bool, optional): Whether the event is constant. Defaults to False.
         """
-
         duration_ratio = event.duration()/self.__flight_manager__.path().duration()
         event_widget = FlightEventWidget(self.TRACK_HEIGHT, duration_ratio, event, const)
         self.timeline_view.scene.addEvent(event_widget)
-    
+
     def render(self, layer: QgsVectorLayer):
         """Render the flight path on the specified layer.
-        
+
         Args:
             layer (QgsVectorLayer): The layer to render the flight path on.
         """
         if not layer.isValid():
             return
-        
-        id = layer.id()
-        if id not in self.__flight_manager__:
+
+        layer_id = layer.id()
+        if layer_id not in self.__flight_manager__:
             return
 
-        layer.dataProvider().truncate()
+        provider = layer.dataProvider()
+        assert provider is not None, "Layer has no data provider"
+        provider.truncate()
 
-        track = Track(self.__flight_manager__.path(id))
+        track = Track(self.__flight_manager__.path(layer_id))
         feature = QgsFeature()
         feature.setGeometry(track.as_geometry())
-        layer.dataProvider().addFeatures([feature])
+        provider.addFeatures([feature])
         layer.updateExtents()
         layer.triggerRepaint()
 
+
 class FlightEventWidget(QGraphicsRectItem):
-    """
-    A FlightEventWidget representing a FlightEvent in a table.
-    """
-    def __init__(self, height:int, size_ratio:float, event: FlightEvent, const: bool = True):
+    """A FlightEventWidget representing a FlightEvent in a table."""
+
+    def __init__(self, height: int, size_ratio: float, event: FlightEvent, const: bool = True):
         """
         Initialize the FlightEventWidget.
+
         Parameters:
         row (int): The row index of the event.
         height (int): The height of the event rectangle.
@@ -738,7 +762,7 @@ class FlightEventWidget(QGraphicsRectItem):
         self.update_color()
         self.setAcceptHoverEvents(True)
         angleStr = f"Angle: {np.degrees(self.event.theta):.2f}," if self.event.theta else ""
-        self.tooltip = f"Start: {self.event.start_time}, End: {self.event.end_time}, Direction: {self.event.direction}, {angleStr} Addon: {self.event.addon.option}"
+        self.tooltip = f"Start: {self.event.start_time}, End: {self.event.end_time}, Direction: {self.event.direction},{angleStr} Addon: {self.event.addon.option}"
         self.setToolTip(self.tooltip)
 
     def toggle_selected(self):
@@ -750,15 +774,16 @@ class FlightEventWidget(QGraphicsRectItem):
         """Update the color of the event based on its selected state."""
         self.active_color = QColor(100, 150, 255) if self.event.isActive else QColor(200, 200, 200)
         self.setBrush(self.active_color.darker(120) if self.selected else self.active_color)
+
     def paint(self, painter, option, widget):
         """Paint the FlightEventWidget on the table.
+
         Args:
             painter (QPainter): The painter object.
             option (QStyleOptionGraphicsItem): The style option.
             widget (QWidget): The widget.
         """
         painter.setRenderHint(QPainter.Antialiasing)
-        
         # Set font with scaled size
         font = painter.font()
         font.setPixelSize(12)
@@ -767,7 +792,6 @@ class FlightEventWidget(QGraphicsRectItem):
         rect = self.boundingRect()
         painter.drawRoundedRect(rect, 1, 1)
         painter.fillRect(rect, self.brush())
-        
         padding = 5
         text_rect = rect.adjusted(padding, padding, -padding, -padding)
 
@@ -778,11 +802,11 @@ class FlightEventWidget(QGraphicsRectItem):
 
 
 class FirstPathWidget(QDockWidget):
-    """
-    A widget for adding the first flight path to the flight manager.
-    """
+    """A widget for adding the first flight path to the flight manager."""
+
     path_changed = pyqtSignal(FlightPath)
     event_input_failed = pyqtSignal(Qgis.MessageLevel, str)
+
     def __init__(self, point: QgsPoint, parent=None):
         """
         Initialize the FirstPathWidget.
@@ -820,7 +844,7 @@ class FirstPathWidget(QDockWidget):
         self.velocity_input.setText("100")
         self.velocity_input.setValidator(QIntValidator(0, 1000))
 
-        layout.addRow("Velocity [m/s]:",self.velocity_input)
+        layout.addRow("Velocity [m/s]:", self.velocity_input)
 
         self.duration_input = QLineEdit()
         self.duration_input.setText("100")
@@ -853,7 +877,7 @@ class FirstPathWidget(QDockWidget):
 
         self.top_layout.addLayout(layout)
         self.top_layout.addLayout(button_layout)
-    
+
     def setPoint(self, point: QgsPoint):
         """Set the starting point of the flight path.
 
@@ -875,13 +899,19 @@ class FirstPathWidget(QDockWidget):
         y = float(self.y_input.text().replace(",", "."))
         z = float(self.z_input.text().replace(",", "."))
         heading = np.radians(int(self.heading.text()))
-        
+
         point = np.array([[x], [y], [z]])
         try:
-            self.path_changed.emit(FlightPath(initial_position=point, initial_velocity=velocity, heading=heading, inclination=0))
+            self.path_changed.emit(FlightPath(initial_position=point,
+                                              initial_velocity=velocity,
+                                              heading=heading,
+                                              inclination=0
+                                              )
+                                   )
         except (AssertionError, ValueError) as e:
             self.event_input_failed.emit(Qgis.MessageLevel.Warning, str(e))
             return
 
     def __cancel_path(self):
+        """Cancel adding the flight path."""
         self.hide()
