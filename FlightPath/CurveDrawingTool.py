@@ -14,7 +14,9 @@ from qgis.PyQt.QtGui import QColor
 from qgis.gui import QgsMapTool, Qgis, QgisInterface, QgsMapMouseEvent, QgsRubberBand
 from qgis.core import QgsPoint, QgsMapLayer
 from FlightPath import FlightPath, FlightEvent
-from .Widgets import FlightChartWidget, FlightEventDockWidget, FirstPathWidget
+from .Widgets.FlightEventTimeline import FlightEventTimeline
+from .Widgets.FlightEventEditor import FlightEventEditor
+from .Widgets.FlightPathEditor import FlightPathEditor
 
 class CurveDrawingTool(QgsMapTool):
     """Used to create flight paths."""
@@ -29,11 +31,11 @@ class CurveDrawingTool(QgsMapTool):
         assert canvas, "Canvas must be initialized."
         super().__init__(canvas)
         self.iface = iface
-        self.first_path_widget = None
+        self.path_editor = None
         self.layers_with_path: list[str] = [] #list of layer IDs for layers containing paths
 
-        self.event_dock_widget = FlightEventDockWidget()
-        self.gantt_chart = FlightChartWidget()
+        self.event_dock_widget = FlightEventEditor()
+        self.gantt_chart = FlightEventTimeline()
         self.highlight_band = QgsRubberBand(canvas)
         self.highlight_band.setColor(QColor("green"))  # Change to red for clicked highlight
         self.highlight_band.setWidth(5)
@@ -101,7 +103,7 @@ class CurveDrawingTool(QgsMapTool):
         self.gantt_chart.render(currentLayer)
         self.gantt_chart.refresh(currentLayer.name())
 
-    def __add_first_path(self, path: FlightPath) -> None:
+    def __modify_path(self, path: FlightPath) -> None:
         """Add a new FlightPath to the Gantt chart.
 
         Note:
@@ -116,17 +118,19 @@ class CurveDrawingTool(QgsMapTool):
         layer_id = current_layer.id()
         self.gantt_chart.set_current_id(layer_id)
         if self.pathIsInitialized(layer_id):
-            self.__write_log_message__(Qgis.MessageLevel.Critical, f"id {layer_id} already exists")
-            return
-
-        self.initializePath(layer_id)
-        self.gantt_chart.add_path(path)
-        canvas.window().addDockWidget(Qt.BottomDockWidgetArea, self.gantt_chart)
-        canvas.window().addDockWidget(Qt.RightDockWidgetArea, self.event_dock_widget)
-        self.event_dock_widget.show()
+            self.gantt_chart.modify_path(path)
+        else:
+            self.initializePath(layer_id)
+            self.gantt_chart.add_path(path)
+            canvas.window().addDockWidget(Qt.BottomDockWidgetArea, self.gantt_chart)
+            canvas.window().addDockWidget(Qt.RightDockWidgetArea, self.event_dock_widget)
+            self.event_dock_widget.show()
 
     def __add_new_event(self, flight_event: FlightEvent) -> None:
-        """Adds a new FlightEvent to the Gantt chart, setting the velocity of the event to the velocity of the first FlightPath.
+        """
+        Add a new FlightEvent to the chart, 
+        setting the velocity of the event to the velocity of the first FlightPath.
+
         Args:
             flight_event (FlightEvent): The new FlightEvent to add.
         Asserts:
@@ -164,7 +168,6 @@ class CurveDrawingTool(QgsMapTool):
                 break
         canvas.refresh()
 
-
     def canvasPressEvent(self, e: QgsMapMouseEvent):
         """
         Handle mouse press events.
@@ -179,12 +182,10 @@ class CurveDrawingTool(QgsMapTool):
             point = QgsPoint(transformed_point.toMapCoordinates(e.pos()))
             point.setZ(1000.0)
             # print(point, e.pos(), e.mapPoint())
-            if not self.pathIsInitialized(self.gantt_chart.currentId()):
-                if self.first_path_widget is None:
-                    self.first_path_widget = FirstPathWidget(point)
-                    self.first_path_widget.path_changed.connect(self.__add_first_path)
-                    self.first_path_widget.event_input_failed.connect(self.__write_log_message__)
-                    canvas.window().addDockWidget(Qt.RightDockWidgetArea, self.first_path_widget)
-                else:
-                    self.first_path_widget.setPoint(point)
-                    self.first_path_widget.show()
+            if self.path_editor is None:
+                self.path_editor = FlightPathEditor(point)
+                self.path_editor.path_changed.connect(self.__modify_path)
+                self.path_editor.event_input_failed.connect(self.__write_log_message__)
+                canvas.window().addDockWidget(Qt.RightDockWidgetArea, self.path_editor)
+            else:
+                self.path_editor.setPoint(point)

@@ -1,0 +1,101 @@
+from qgis.PyQt.QtGui import (QIntValidator)
+from qgis.PyQt.QtCore import (Qt, pyqtSignal)
+from qgis.PyQt.QtWidgets import (QHBoxLayout, QRadioButton, QFormLayout,
+                                 QLineEdit, QButtonGroup, QSpinBox,
+                                 QLabel)
+
+from FlightPath import FlightEvent
+
+class FlightEventAddonInput(QFormLayout):
+    """A form for inputting FlightEvent addons."""
+
+    selectionChanged = pyqtSignal(FlightEvent.AddOn.Option)
+
+    def __init__(self):
+        super().__init__()
+        # self.form_layout = QFormLayout()
+        self.corridor = QRadioButton("Corridor")
+        self.sun_feather = QRadioButton("Sun feather")
+        self.sun_feather.setEnabled(False)
+        self.no_addon = QRadioButton("No addon")
+
+        self.button_group = QButtonGroup()
+        self.button_group.addButton(self.no_addon)
+        self.button_group.addButton(self.corridor)
+        self.button_group.addButton(self.sun_feather)
+
+        self.button_layout = QHBoxLayout()
+
+        self.button_layout.addWidget(self.no_addon)
+        self.button_layout.addWidget(self.corridor)
+        self.button_layout.addWidget(self.sun_feather)
+
+        self.button_group.setId(self.no_addon, FlightEvent.AddOn.Option.NONE)
+        self.button_group.setId(self.corridor, FlightEvent.AddOn.Option.CORRIDOR)
+        self.button_group.setId(self.sun_feather, FlightEvent.AddOn.Option.SUN_FEATHER)
+
+        self.addon_option_width = QLineEdit()
+        self.addon_option_width.setMaxLength(5)
+        self.addon_option_width.setValidator(QIntValidator(100, 10000))
+        self.addon_option_width.setPlaceholderText("100")
+        self.addon_option_width.setText("100")
+
+        self.addon_option_count = QSpinBox()
+        self.addon_option_count.setRange(1, 4)
+        self.addon_option_count.setValue(0)
+        self.addon_option_count.setSingleStep(1)
+        self.addon_option_count.setWrapping(True)
+        self.addon_option_count.setAlignment(Qt.AlignCenter)
+
+        self.addon_option_layout = QHBoxLayout()
+        option_width_label = QLabel("Width:")
+        option_count_label = QLabel("Count:")
+        self.addon_option_layout.addWidget(option_width_label)
+        self.addon_option_layout.addWidget(self.addon_option_width)
+        self.addon_option_layout.addWidget(option_count_label)
+        self.addon_option_layout.addWidget(self.addon_option_count)
+
+        self.addRow("Type:", self.button_layout)
+        self.addRow("Options:", self.addon_option_layout)
+
+        self.button_group.buttonClicked.connect(self.__update_addon)
+
+        self.no_addon.setChecked(True)
+
+    def addon(self) -> tuple[FlightEvent.AddOn.Option, int, int]:
+        """Return the selected addon option, width, and count."""
+        checkedId = self.button_group.checkedId()
+        if checkedId == FlightEvent.AddOn.Option.NONE:
+            return (
+                FlightEvent.AddOn.Option.NONE,
+                 100,
+                 1
+                )
+        width = self.addon_option_width.text()
+        if len(width) == 0:
+            raise ValueError("Please enter an addon width")
+        return (checkedId,
+                 int(width),
+                 self.addon_option_count.value()
+                )
+
+    def clear(self):
+        """Clear internal states."""
+        self.button_group.button(FlightEvent.AddOn.Option.NONE).setChecked(True)
+        self.addon_option_width.clear()
+        self.addon_option_width.setEnabled(False)
+        self.addon_option_count.setValue(0)
+        self.addon_option_count.setEnabled(False)
+
+    def set_addon(self, addon: FlightEvent.AddOn):
+        """Set the addon option, width, and count."""
+        self.button_group.button(addon.option).setChecked(True)
+        self.addon_option_width.setText(str(addon.value))
+        self.addon_option_count.setValue(addon.count)
+
+    def __update_addon(self, button):
+        """Callback for selection changed event."""
+        text_input_enabled = self.button_group.id(button) != FlightEvent.AddOn.Option.NONE
+        self.addon_option_count.setEnabled(text_input_enabled)
+        self.addon_option_width.setEnabled(text_input_enabled)
+        self.selectionChanged.emit(FlightEvent.AddOn.Option(self.button_group.id(button)))
