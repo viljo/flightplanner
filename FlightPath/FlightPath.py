@@ -104,7 +104,7 @@ class FlightPath():
             previous_event_last_position = x[:, -1].reshape((3, 1))
 
             # Make list in chronological order, i.e flip x and transpose R since they are backwards rendered
-            position_and_rotations = [[np.flip(x, 1), np.transpose(R)]] + position_and_rotations
+            position_and_rotations.insert(0,(np.flip(x, 1), np.transpose(R)))
 
         previous_event_last_position = self.initial_position
         previous_event_rotation = self.R

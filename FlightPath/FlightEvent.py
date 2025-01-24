@@ -37,6 +37,10 @@ class FlightEvent:
     """
     DEFAULT_DT = 0.1
 
+    class Type(IntEnum):
+        BY_DURATION = 0
+        BY_LENGTH = 1
+
     class Direction(IntEnum):
         """
         An enumeration representing the possible directions for a flight event.
@@ -107,7 +111,7 @@ class FlightEvent:
                     case FlightEvent.AddOn.Option.DELAY_TURN:
                         return "Delay turn"
 
-        def __init__(self, option: Option, value: float = 0, count: int = 0):
+        def __init__(self, option: Option, value: int = 0, count: int = 0):
             self.count = count
             self.value = value
             self.option = option
@@ -231,7 +235,7 @@ class FlightEvent:
         Direction.UP: __ascend_flight,
         Direction.DOWN: __descend_flight
     }
-    def __init__(self, start_time:int, end_time: int, velocity: float | np.ndarray | None = None, direction: Direction = Direction.NONE,  addon: AddOn = AddOn(AddOn.Option.NONE), theta: float = 0.0, isActive: bool = True, R: np.ndarray | None = None, dt: float = DEFAULT_DT):
+    def __init__(self, start_time:int, end_time: int, velocity: float | np.ndarray | None = None, direction: Direction = Direction.NONE,  addon: AddOn = AddOn(AddOn.Option.NONE), theta: float = 0.0, etype: Type=Type.BY_DURATION, isActive: bool = True, R: np.ndarray | None = None, dt: float = DEFAULT_DT):
         """
         Initializes a FlightEvent object with the given parameters.
         
@@ -263,6 +267,7 @@ class FlightEvent:
         self.start_time = start_time
         self.end_time = end_time
         self.dt = dt
+        self.etype = etype
         self.N = int((self.duration()/self.dt) + 1)
 
         if isinstance(velocity, np.ndarray):
