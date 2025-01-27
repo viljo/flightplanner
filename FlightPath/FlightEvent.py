@@ -1,12 +1,35 @@
-import numpy as np
-from .curve_calculations import rotationMatixAroundZaxis
+"""
+This module defines the FlightEvent class, which represents a flight event with a specific start and end time, 
+time step, rotation matrix, and generator function to calculate the flight path. It also includes nested classes 
+for Direction and AddOn options, which provide additional functionality for the flight event.
+Classes:
+    FlightEvent: Represents a flight event with various attributes and methods to calculate and render the flight path.
+    FlightEvent.Direction: An enumeration representing the possible directions for a flight event.
+    FlightEvent.AddOn: Represents an add-on option for a flight event, with nested Option enumeration for different types of add-ons.
+Functions:
+    duration(): Returns the duration of the flight event.
+    length(): Returns the length of the flight event.
+    isInPositiveTimeDomain(): Checks if the flight event is in the positive time domain.
+    overlaps_t0(): Checks if the flight event overlaps with time zero.
+    as_geometry() -> QgsGeometry: Returns a LineString object representing the flight path of the FlightEvent.
+    subsets(event: 'FlightEvent'): Checks if the current FlightEvent constitutes a subset of the provided FlightEvent.
+    strictly_subsets(event: 'FlightEvent'): Checks if the current FlightEvent strictly intersects with the provided FlightEvent.
+    initiates(event: 'FlightEvent'): Checks if the current FlightEvent starts at the same time as the provided FlightEvent.
+    concludes(event: 'FlightEvent') -> bool: Checks if the current FlightEvent ends at the same time as the provided FlightEvent.
+    overlaps(event: 'FlightEvent') -> bool: Checks if the current FlightEvent overlaps with the provided FlightEvent in time.
+    preceedes(event: 'FlightEvent') -> bool: Checks if the current FlightEvent starts before the provided FlightEvent.
+    succeeds(event: 'FlightEvent') -> bool: Checks if the current FlightEvent starts after the provided FlightEvent.
+"""
 from enum import IntEnum
+import numpy as np
 from qgis.core import QgsGeometry, QgsLineString, QgsPoint
 from qgis.utils import Qgis
+from .curve_calculations import rotationMatixAroundZaxis
 
 class FlightEvent:
     """
-    Represents a flight event with a specific start and end time, time step, rotation matrix, and generator function to calculate the flight path.
+    Represents a flight event with a specific start and end time, time step,
+    rotation matrix, and generator function to calculate the flight path.
 
     Methods:
         set_initial_position(x: numpy.ndarray): Sets the initial position of the flight event.
@@ -14,17 +37,23 @@ class FlightEvent:
     """
     DEFAULT_DT = 0.1
 
+    class Type(IntEnum):
+        BY_DURATION = 0
+        BY_LENGTH = 1
+
     class Direction(IntEnum):
         """
         An enumeration representing the possible directions for a flight event.
 
+        NONE: The flight event is not moving in an unchanged direction.
         LEFT: The flight event is moving to the left.
         RIGHT: The flight event is moving to the right.
-        NONE: The flight event is not moving in any direction.
+        UP: The flight event is moving upwards.
+        DOWN: The flight event is moving downwards.
         """
 
-        LEFT    = 0
-        NONE    = 1
+        NONE    = 0
+        LEFT    = 1
         RIGHT   = 2
         UP      = 3
         DOWN    = 4
@@ -60,8 +89,9 @@ class FlightEvent:
             SUN_FEATHER: A sun feather add-on option.
             DELAY_TURN: A delay turn add-on option.
         """
-                
+
         class Option(IntEnum):
+            """Addon option represents the possible types of add-on options."""
             NONE        = 0
             CORRIDOR    = 1
             SUN_FEATHER = 2
@@ -81,7 +111,7 @@ class FlightEvent:
                     case FlightEvent.AddOn.Option.DELAY_TURN:
                         return "Delay turn"
 
-        def __init__(self, option: Option, value: float = 0, count: int = 0):
+        def __init__(self, option: Option, value: int = 0, count: int = 0):
             self.count = count
             self.value = value
             self.option = option
@@ -92,7 +122,6 @@ class FlightEvent:
             """
             if self.option == self.Option.NONE:
                 return geo
-            
 
             if self.option == self.Option.CORRIDOR:
                 # value is the radius of the corridor
@@ -101,7 +130,7 @@ class FlightEvent:
                     # Create right parallel line
                     right_offset = geo.offsetCurve(offset, 1, Qgis.JoinStyle.Round, 1)
                     geo.addPartGeometry(right_offset)
-                    
+
                     # Create left parallel line
                     left_offset = geo.offsetCurve(-offset, 1, Qgis.JoinStyle.Round, 1)
                     geo.addPartGeometry(left_offset)
@@ -159,7 +188,6 @@ class FlightEvent:
             increment = np.array([[r*np.sin(omega * deltat)],[r*(1-np.cos(omega * deltat))], [0]]).reshape((3,))
             increment = self.R@increment
             x[:, i+1] = x[:, 0] + increment
-            delta_phi = delta_phi
 
         #  Update rotation matix
         R = self.R@rotationMatixAroundZaxis(delta_phi)
@@ -207,7 +235,7 @@ class FlightEvent:
         Direction.UP: __ascend_flight,
         Direction.DOWN: __descend_flight
     }
-    def __init__(self, start_time:int, end_time: int, velocity: float | np.ndarray | None = None, direction: Direction = Direction.NONE,  addon: AddOn = AddOn(AddOn.Option.NONE), theta: float = 0.0, isActive: bool = True, R: np.ndarray | None = None, dt: float = DEFAULT_DT):
+    def __init__(self, start_time:int, end_time: int, velocity: float | np.ndarray | None = None, direction: Direction = Direction.NONE,  addon: AddOn = AddOn(AddOn.Option.NONE), theta: float = 0.0, etype: Type=Type.BY_DURATION, isActive: bool = True, R: np.ndarray | None = None, dt: float = DEFAULT_DT):
         """
         Initializes a FlightEvent object with the given parameters.
         
@@ -228,7 +256,7 @@ class FlightEvent:
             AssertionError: If the velocity is not positive
             ValueError: If the banking angle is 0 for turning flight events.
         """
-                
+
         # assert generator is not None, "Generator must not be None."
         assert 0 <= theta <= 60, "Banking angle must be between 0 and 60 degrees."
         assert start_time != end_time, "Start and end time must not be the same."
@@ -239,6 +267,7 @@ class FlightEvent:
         self.start_time = start_time
         self.end_time = end_time
         self.dt = dt
+        self.etype = etype
         self.N = int((self.duration()/self.dt) + 1)
 
         if isinstance(velocity, np.ndarray):
@@ -247,6 +276,8 @@ class FlightEvent:
         elif not velocity:
             self.velocity = np.zeros((3,1))
         else:
+            if velocity <= 0:
+                raise ValueError("Velocity must be positive.")
             self.velocity = np.zeros((3, 1))
             self.velocity[0, 0] = velocity
         
@@ -264,6 +295,7 @@ class FlightEvent:
         self.generator = self.__generators[self.direction]
 
     def set_initial_position(self, x):
+        """Set the initial position of the flight event."""
         assert x.shape == (3, 1)
         self.initial_position = x
 
@@ -274,7 +306,7 @@ class FlightEvent:
             The duration of the flight event.
         """
         return self.end_time - self.start_time
-    
+
     def length(self):
         """
         Returns the length
@@ -282,11 +314,13 @@ class FlightEvent:
             The length of the flight event.
         """
         return self.as_geometry().length()
-    
+
     def isInPositiveTimeDomain(self):
+        """Return True if the flight event is in the positive time domain."""
         return self.start_time >= 0 and self.end_time > 0
-    
+
     def overlaps_t0(self):
+        """Return True if the flight event overlaps with time zero."""
         return self.start_time < 0 and self.end_time > 0
 
     def render_function(self):
@@ -296,22 +330,21 @@ class FlightEvent:
         Returns:
             The result of calling the generator function with the current FlightEvent instance.
         """
-            
+
         if not self.isActive or  not np.any(self.velocity):
             return self.__straight_flight()
-        
+
         if self.isInPositiveTimeDomain():
             return self.generator(self)
-        
+
         # For negative time domain
         if self.direction == self.Direction.LEFT:
             return self.__bank_right_flight()
         if self.direction == self.Direction.RIGHT:
             return self.__banking_left_flight()
-        
+
         return self.generator(self)
 
-    
     def as_geometry(self) -> QgsGeometry:
         """
         Returns a LineString object representing the flight path of the FlightEvent.
@@ -333,11 +366,12 @@ class FlightEvent:
             event (FlightEvent): The FlightEvent to compare.
 
         Returns:
-            bool: True if the current FlightEvent constitutes a subset of the provided FlightEvent time range, False otherwise.
+            bool: True if the current FlightEvent constitutes a subset of the provided FlightEvent time range,
+            False otherwise.
         """
-                
+
         return abs(self.start_time) >= abs(event.start_time) and abs(self.end_time) <= abs(event.end_time)
-    
+
     def strictly_subsets(self, event: 'FlightEvent'):
         """
         Returns True if the current FlightEvent intersects with the provided FlightEvent.
@@ -346,7 +380,7 @@ class FlightEvent:
             event (FlightEvent): The FlightEvent to compare.
         """
         return abs(self.start_time) > abs(event.start_time) and abs(self.end_time) < abs(event.end_time)
-    
+
     def initiates(self, event: 'FlightEvent'):
         """
         Returns True if the current FlightEvent starts at the same time as the provided FlightEvent.
@@ -357,7 +391,7 @@ class FlightEvent:
         Returns:
             bool: True if the current FlightEvent starts at the same time as the provided FlightEvent, False otherwise.
         """
-                
+
         return abs(self.start_time) == abs(event.start_time)
 
     def concludes(self, event: 'FlightEvent') -> bool:
@@ -379,24 +413,24 @@ class FlightEvent:
             event (FlightEvent): The FlightEvent to compare.
         """
         return self.initiates(event) and self.concludes(event)
-    
+
     def preceedes(self, event: 'FlightEvent') -> bool:
         """
         Returns True if the current FlightEvent starts before the provided FlightEvent.
         Args:
             event (FlightEvent): The FlightEvent to compare.
-            Returns:
+        Returns:
             bool: True if the current FlightEvent starts before the provided FlightEvent, False otherwise.
         """
         return self.end_time == event.start_time
-    
+
     def succeeds(self, event: 'FlightEvent') -> bool:
         """
         Returns True if the current FlightEvent starts after the provided FlightEvent.
         Args:
             event (FlightEvent): The FlightEvent to compare.
-            Returns:
+        Returns:
             bool: True if the current FlightEvent starts after the provided FlightEvent, False otherwise.
         """
-        
+
         return self.start_time == event.end_time

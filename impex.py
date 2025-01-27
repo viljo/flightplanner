@@ -22,24 +22,20 @@
  ***************************************************************************/
 """
 
+import os.path
 from osgeo import ogr,gdal
-from qgis.PyQt.QtCore import QSettings, QTranslator, QCoreApplication
+from qgis.PyQt.QtCore import QCoreApplication
 from qgis.PyQt.QtGui import QIcon
-from qgis.PyQt.QtWidgets import QAction
+from qgis.PyQt.QtWidgets import QAction, QFileDialog, QMessageBox
 
 from qgis.core import QgsProject, QgsCoordinateReferenceSystem, QgsVectorLayer, QgsRasterLayer
-from qgis.gui import QgsMapCanvas
-#from qgis.utils import iface
 
 # Initialize Qt resources from file resources.py
 # Import the code for the dialog
 from impex_dialog import ImpexDialog
 from export_dialog import ExportDialog
 from FlightPath.CurveDrawingTool import CurveDrawingTool
-import os.path
 
-from qgis.PyQt.QtWidgets import QFileDialog, QMessageBox
-from qgis.gui import QgsMessageBar
 
 
 
@@ -57,7 +53,6 @@ class Impex:
         # Save reference to the QGIS interface
         self.iface = iface
 
-        
         # Set the CRS to SWEREF 99 (EPSG:3006)
         self.crs = QgsCoordinateReferenceSystem("EPSG:3006")
 
@@ -66,11 +61,13 @@ class Impex:
 
         # Declare instance attributes
         self.actions = []
-        self.menu = self.tr(u'&Impex')
+        self.menu = self.tr('&Impex')
 
         # Check if plugin was started the first time in current QGIS session
         # Must be set in initGui() to survive plugin reloads
-        self.first_start = None
+        self.dlg_export = None
+        self.dlg_import = None
+        self.curve_tool = None
 
     # noinspection PyMethodMayBeStatic
     def tr(self, message):
@@ -171,39 +168,34 @@ class Impex:
         icon_path = ':/plugins/impex/icon.png'
         self.add_action(
             icon_path,
-            text=self.tr(u'Import'),
+            text=self.tr('Import'),
             callback=self.run_import,
             parent=self.iface.mainWindow())
 
         self.add_action(
             icon_path,
-            text=self.tr(u'Export'),
+            text=self.tr('Export'),
             callback=self.run_export,
             parent=self.iface.mainWindow())
 
         self.curve_tool = CurveDrawingTool(self.iface)
         self.add_action(
             icon_path,
-            text=self.tr(u'Curve Tool'),
+            text=self.tr('Curve Tool'),
             callback=(lambda : self.iface.mapCanvas().setMapTool(self.curve_tool)),
-            parent=self.iface.mainWindow())   
-        
+            parent=self.iface.mainWindow())
+
         self.add_action(
             icon_path,
-            text=self.tr(u'Import maps from gdb directory'),
+            text=self.tr('Import maps from gdb directory'),
             callback=self.load_gdb_directory,
             parent=self.iface.mainWindow())
-        
-            
-        # will be set False in run()
-        self.first_start_import = True
-        self.first_start_export = True
 
     def unload(self):
         """Remove the plugin menu item and icon from QGIS GUI."""
         for action in self.actions:
             self.iface.removePluginMenu(
-                self.tr(u'&Impex'),
+                self.tr('&Impex'),
                 action)
             self.iface.removeToolBarIcon(action)
 
@@ -213,19 +205,12 @@ class Impex:
         # and keep reference
         # Only create GUI ONCE in callback, so that it will only load when the
         # plugin is started
-        if self.first_start_import is True:
-            self.first_start_import = False
+        if not self.dlg_import:
             self.dlg_import = ImpexDialog(canvas=self.iface.mapCanvas())
 
         # show the dialog
         self.dlg_import.show()
         # Run the dialog event loop
-        result = self.dlg_import.exec_()
-        # See if OK was pressed
-        if result:
-            # Do something useful here - delete the line containing pass and
-            # substitute with your code.
-            pass
 
     def run_export(self):
         """Run method that performs all the real work."""
@@ -233,27 +218,19 @@ class Impex:
         # and keep reference
         # Only create GUI ONCE in callback, so that it will only load when the
         # plugin is started
-        if self.first_start_export is True:
-            self.first_start_export = False
+        if not self.dlg_export:
             self.dlg_export = ExportDialog(canvas=self.iface.mapCanvas())
 
         # show the dialog
         self.dlg_export.show()
-        # Run the dialog event loop
-        result = self.dlg_export.exec_()
-        # See if OK was pressed
-        if result:
-            # Do something useful here - delete the line containing pass and
-            # substitute with your code.
-            pass
-    
+
     def load_osm_layer(self):
         """ Loads a OpenStreetMap raster layer to the application upon startup
             Sets the map canvas crs to the crs of the project.
         """
         # URL for OpenStreetMap tiles
         url = "type=xyz&url=https://a.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        
+
         # Create a new raster layer
         osm_layer = QgsRasterLayer(url, "OpenStreetMap", "wms")
 
@@ -265,11 +242,13 @@ class Impex:
         osm_layer.setCrs(self.crs)
 
         # Add the layer to the project
-        QgsProject.instance().addMapLayer(osm_layer)
+        project_instance = QgsProject.instance()
+        assert project_instance, "Failed to get project instance"
+        project_instance.addMapLayer(osm_layer)
 
         # Set the map canvas to use the SWEREF 99 CRS
         self.iface.mapCanvas().setDestinationCrs(self.crs)
-    
+
     def load_gdb_directory(self):
         """
         Loads all layers from a selected OpenFileGDB directory into QGIS and organizes them into a layer group.
@@ -304,36 +283,46 @@ class Impex:
         """
         # Choose to use exceptions
         ogr.UseExceptions()
-        # Set GDAL configuration options 
-        gdal.SetConfigOption("OPENFILEGDB_USE_INDEX", "YES") 
-        gdal.SetConfigOption("OPENFILEGDB_SIMPLIFY_GEOMETRIES", "YES") 
-     
+        # Set GDAL configuration options
+        gdal.SetConfigOption("OPENFILEGDB_USE_INDEX", "YES")
+        gdal.SetConfigOption("OPENFILEGDB_SIMPLIFY_GEOMETRIES", "YES")
+
         # Open a file dialog to select the OpenFileGDB directory
         file_gdb_path = QFileDialog.getExistingDirectory(
             self.iface.mainWindow(), "Select OpenFileGDB Directory"
         )
 
         if not file_gdb_path or not file_gdb_path.endswith(".gdb"):
-            QMessageBox.critical(self.iface.mainWindow(), "Error", "Path choosen for .gdb import is not correct")
+            QMessageBox.critical(self.iface.mainWindow(),
+                                 "Error", 
+                                 "Path choosen for .gdb import is not correct")
             return
 
         # Get OpenFileBDB driver
         driver = ogr.GetDriverByName("OpenFileGDB")
         if not driver:
-            QMessageBox.critical(self.iface.mainWindow(), "Error", "OpenFileGDB driver for .gdb import is not available")
+            QMessageBox.critical(self.iface.mainWindow(),
+                                 "Error",
+                                 "OpenFileGDB driver for .gdb import is not available")
             return
-        
+
         # Open the OpenFileGDB driver
         data_source = driver.Open(file_gdb_path, 0)
         if not data_source:
-            QMessageBox.critical(self.iface.mainWindow(), "Error", "Folder is empty, not a correct .gdb path or otherwise failed to open with OpenFileGDB.")
+            QMessageBox.critical(self.iface.mainWindow(),
+                                 "Error", 
+                                 "Folder is empty, not a correct .gdb path or otherwise failed to open with OpenFileGDB.")
             return
-        
+
         # Create a new layer group
         layer_group_name = os.path.basename(os.path.normpath(file_gdb_path))
-        root = QgsProject.instance().layerTreeRoot()
+        project_instance = QgsProject.instance()
+        assert project_instance, "Failed to get project instance"
+        root = project_instance.layerTreeRoot()
+        assert root, "Failed to get project root"
         layer_group = root.addGroup(layer_group_name)
-        #Itterate over layers and add them to a layergroup
+        assert layer_group, "Failed to add layer group"
+        #Iterate over layers and add them to a layergroup
         for i in range(data_source.GetLayerCount()):
             layer_name = data_source.GetLayerByIndex(i).GetName()
             uri = f"{file_gdb_path}|layername={layer_name}"
@@ -342,6 +331,6 @@ class Impex:
                 self.iface.messageBar().pushMessage("Error", f"Failed to load the layer: {layer_name}")
             else:
                 #Add the layer to the current project and get its tree node
-                layer_tree_node = QgsProject.instance().addMapLayer(layer, False)
+                layer_tree_node = project_instance.addMapLayer(layer, False)
                 # Add the layer tree node to the specified group
                 layer_group.addLayer(layer_tree_node)

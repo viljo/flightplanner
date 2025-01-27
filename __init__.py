@@ -40,7 +40,7 @@ def classFactory(iface):  # pylint: disable=invalid-name
 
 if __name__ == '__main__':
     from qgis.PyQt.QtGui import QColor, QAction
-    from qgis.PyQt.QtWidgets import QMenuBar, QMainWindow, QApplication, QWidget, QVBoxLayout, QAction, QSizePolicy, QListWidget, QPushButton, QLineEdit, QLabel, QDialogButtonBox
+    from qgis.PyQt.QtWidgets import QMenuBar, QMainWindow, QApplication, QWidget, QVBoxLayout, QAction, QLineEdit, QLabel, QDialogButtonBox
     from qgis.core import QgsRectangle, QgsApplication, QgsVectorLayer, QgsProject
     from qgis.gui import QgsMapCanvas, QgsMessageBar, QgisInterface, QgsDialog
 

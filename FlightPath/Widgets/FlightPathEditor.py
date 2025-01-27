@@ -1,0 +1,116 @@
+import numpy as np
+from qgis.PyQt.QtCore import pyqtSignal, Qt
+from qgis.PyQt.QtGui import (QIntValidator,
+                             QDoubleValidator
+                             )
+
+from qgis.PyQt.QtWidgets import (QWidget,
+                                 QDockWidget,
+                                 QVBoxLayout,
+                                 QFormLayout,
+                                 QLineEdit,
+                                 )
+
+from qgis.gui import QgsDockWidget
+from qgis.core import Qgis, QgsPoint
+from ..FlightPath import FlightPath
+from .Components.SaveCancelBox import SaveCancelBox
+
+class FlightPathEditor(QgsDockWidget):
+    """A widget for adding the first flight path to the flight manager."""
+
+    path_changed = pyqtSignal(FlightPath)
+    event_input_failed = pyqtSignal(Qgis.MessageLevel, str)
+
+    def __init__(self, point: QgsPoint, parent=None):
+        """
+        Initialize the FirstPathWidget.
+
+        Args:
+            point (QgsPoint): The starting point of the flight path.
+            parent (QWidget, optional): The parent widget. Defaults to None.
+        """
+        super().__init__(parent)
+        self.setWindowTitle("Flight Path Editor")
+        self.setAllowedAreas(Qt.LeftDockWidgetArea | Qt.RightDockWidgetArea)
+        self.setFeatures(QDockWidget.DockWidgetMovable)
+        self.main_widget = QWidget()
+        self.setWidget(self.main_widget)
+        self.top_layout = QVBoxLayout()
+        layout = QFormLayout()
+        self.main_widget.setLayout(self.top_layout)
+
+        self.x_input = QLineEdit()
+        self.x_input.setText(f"{point.x():5.5f}")
+        self.x_input.setValidator(QDoubleValidator(0, 10000, 5))
+
+        self.y_input = QLineEdit()
+        self.y_input.setText(f"{point.y():5.5f}")
+        self.y_input.setValidator(QDoubleValidator(0, 10000, 5))
+
+        self.z_input = QLineEdit()
+        self.z_input.setValidator(QDoubleValidator(0, 10000, 5))
+        if point.is3D():
+            self.z_input.setText(f"{point.z():5.5f}")
+        else:
+            self.z_input.setText("0,0")
+
+        self.velocity_input = QLineEdit()
+        self.velocity_input.setText("100")
+        self.velocity_input.setValidator(QIntValidator(0, 1000))
+
+        layout.addRow("Velocity [m/s]:", self.velocity_input)
+
+        self.heading = QLineEdit()
+        self.heading.setText("0")
+        self.heading.setValidator(QIntValidator(0, 360))
+        layout.addRow("Heading [deg]:", self.heading)
+
+        layout.addRow("X", self.x_input)
+        layout.addRow("Y", self.y_input)
+        layout.addRow("Z", self.z_input)
+
+        self.save_cancel = SaveCancelBox()
+        # self.save_cancel.setAlignment(Qt.AlignRight)
+        self.save_cancel.accepted.connect(self.__add_path)
+        self.save_cancel.cancelled.connect(self.__cancel_path)
+
+        self.top_layout.addLayout(layout)
+        self.top_layout.addLayout(self.save_cancel)
+
+    def setPoint(self, point: QgsPoint):
+        """Set the starting point of the flight path.
+
+        Args:
+            point (QgsPoint): The starting point of the flight path.
+        """
+        self.x_input.setText(f"{point.x():5.5f}")
+        self.y_input.setText(f"{point.y():5.5f}")
+        if point.is3D():
+            self.z_input.setText(f"{point.z():5.5f}")
+        else:
+            self.z_input.setText("0.00")
+
+    def __add_path(self):
+        """Add the flight path to the flight manager."""
+        velocity = int(self.velocity_input.text())
+        x = float(self.x_input.text().replace(",", "."))
+        y = float(self.y_input.text().replace(",", "."))
+        z = float(self.z_input.text().replace(",", "."))
+        heading = np.radians(int(self.heading.text()))
+
+        point = np.array([[x], [y], [z]])
+        try:
+            self.path_changed.emit(FlightPath(initial_position=point,
+                                              initial_velocity=velocity,
+                                              heading=heading,
+                                              inclination=0
+                                              )
+                                   )
+            self.save_cancel.set_modify_text()
+        except (AssertionError, ValueError) as e:
+            self.event_input_failed.emit(Qgis.MessageLevel.Warning, str(e))
+
+    def __cancel_path(self):
+        """Cancel adding the flight path."""
+        pass
