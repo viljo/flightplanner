@@ -287,8 +287,8 @@ class FlightEvent:
                 raise ValueError("Velocity must be positive.")
             self.velocity = np.zeros((3, 1))
             self.velocity[0, 0] = velocity
-        
-        if direction != self.Direction.NONE and theta == 0.0:
+
+        if direction is (self.Direction.LEFT or self.Direction.RIGHT) and theta == 0.0:
             raise ValueError("Banking angle must be greater than 0 for turning flight events.")
 
         self.theta = np.radians(theta)    # Banking angle
