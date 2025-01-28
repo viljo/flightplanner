@@ -10,13 +10,10 @@ class ElevationDirectionInput(QFormLayout):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.up_turn = QRadioButton("Up")
-        self.up_turn.setEnabled(False)
 
         self.down_turn = QRadioButton("Down")
-        self.down_turn.setEnabled(False)
 
         self.no_turn = QRadioButton("Straight")
-        self.no_turn.setEnabled(False)
 
         self.button_group = QButtonGroup()
 
@@ -27,8 +24,7 @@ class ElevationDirectionInput(QFormLayout):
         self.elevation_change_input = QLineEdit()
         self.elevation_change_input.setMaxLength(5)
         self.elevation_change_input.setValidator(QIntValidator(-10000, 10000))
-        self.elevation_change_input.setPlaceholderText("0.0")
-        self.elevation_change_input.setEnabled(False)
+        self.elevation_change_input.setText("0")
 
         self.radio_button_layout = QHBoxLayout()
         self.radio_button_layout.addWidget(self.up_turn)
@@ -66,20 +62,24 @@ class ElevationDirectionInput(QFormLayout):
 
         return  (int(self.elevation_change_input.text()), FlightEvent.Direction(self.button_group.checkedId()))
 
-    def set_input(self, value:str, direction:FlightEvent.Direction) -> None:
+    def set_input(self, value:int, direction:FlightEvent.Direction) -> None:
         self.set_direction(direction)
-        self.elevation_change_input.setText(value)
+        self.elevation_change_input.setText(str(value))
 
     def set_direction(self, direction: FlightEvent.Direction) -> None:
-        self.button(direction).setChecked(True)
+        self.button_group.button(direction).setChecked(True)
 
     def direction_text(self) -> str:
-        return self.button(self.checkedId()).text()
-    
+        return self.button_group.button(self.checkedId()).text()
+
     def clear(self):
+        """Resets the state of the ElevationDirectionInput widget to its default state."""
         self.no_turn.setChecked(True)
         self.elevation_change_input.setEnabled(False)
         self.elevation_change_input.clear()
+        self.up_turn.setEnabled(False)
+        self.down_turn.setEnabled(False)
+
     def setEnabled(self, enabled: bool) -> None:
         """
         Enables or disables the ElevationDirectionInput widget.
