@@ -64,8 +64,8 @@ class FlightByDuration(FlightEventInput):
 
         self.active_checkbox.stateChanged.connect(self.toggle_event_active)
 
-        self.elevation_direction.selectionChanged.connect(self.update_elevation_direction)
-        self.planar_direction.selectionChanged.connect(self.update_planar_direction)
+        self.planar_direction.selectionChanged.connect(self.update_elevation_direction)
+        self.elevation_direction.selectionChanged.connect(self.update_planar_direction)
 
         self.__clear__()
 
