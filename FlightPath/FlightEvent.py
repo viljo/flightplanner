@@ -310,13 +310,13 @@ class FlightEvent:
         """
         return self.end_time - self.start_time
 
-    def length(self):
+    def length(self) -> float:
         """
         Returns the length
         Returns:
             The length of the flight event.
         """
-        return self.as_geometry().length()
+        return self.as_linestring().length3D()
 
     def isInPositiveTimeDomain(self):
         """Return True if the flight event is in the positive time domain."""
