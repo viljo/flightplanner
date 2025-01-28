@@ -52,9 +52,19 @@ class ElevationDirectionInput(QFormLayout):
         if not turnChecked:
             self.elevation_change_input.clear()
         self.selectionChanged.emit(FlightEvent.Direction(self.button_group.id(button)))
-    
-    def direction(self) -> FlightEvent.Direction:
-        return  FlightEvent.Direction(self.checkedId())
+
+    def direction(self) -> tuple[int, FlightEvent.Direction]:
+        """
+        Return the elevation change direction of the input.
+        Returns:
+            tuple[int, FlightEvent.Direction]: The direction and elevation change of the input.
+        """
+        if not self.elevation_change_input.isEnabled():
+            return (0, FlightEvent.Direction.NONE)
+        if self.elevation_change_input.text() == "":
+            return (0, FlightEvent.Direction.NONE)
+
+        return  (int(self.elevation_change_input.text()), FlightEvent.Direction(self.button_group.checkedId()))
 
     def set_input(self, value:str, direction:FlightEvent.Direction) -> None:
         self.set_direction(direction)
@@ -70,3 +80,12 @@ class ElevationDirectionInput(QFormLayout):
         self.no_turn.setChecked(True)
         self.elevation_change_input.setEnabled(False)
         self.elevation_change_input.clear()
+    def setEnabled(self, enabled: bool) -> None:
+        """
+        Enables or disables the ElevationDirectionInput widget.
+        Args:
+            enabled (bool): True to enable the widget, False to disable it.
+        """
+        self.up_turn.setEnabled(enabled)
+        self.down_turn.setEnabled(enabled)
+        self.no_turn.setEnabled(enabled)
