@@ -348,7 +348,7 @@ class FlightEvent:
 
         return self.generator(self)
 
-    def as_geometry(self) -> QgsGeometry:
+    def as_linestring(self) -> QgsLineString:
         """
         Returns a LineString object representing the flight path of the FlightEvent.
 
@@ -359,7 +359,7 @@ class FlightEvent:
         x, _ = self.render_function()
         for point in x.T:
             line.addVertex(QgsPoint(point[0], point[1], point[2]))
-        return QgsGeometry.fromPolyline(line)
+        return line
 
     def subsets(self, event: 'FlightEvent'):
         """
