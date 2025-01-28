@@ -94,7 +94,10 @@ class FlightByDuration(FlightEventInput):
             self.active_checkbox.setChecked(event.isActive)
             self.active_checkbox.setEnabled(True)
 
-            self.planar_direction.set_input(event.theta, event.direction)
+            if event.theta != 0:
+                self.planar_direction.set_input(event.theta, event.direction)
+            elif event.delta_elevation != 0:
+                self.elevation_direction.set_input(event.delta_elevation, event.direction)
             self.addon_option.set_addon(event.addon)
             self.save_cancel_layout.set_modify_text()
         else:
@@ -112,6 +115,7 @@ class FlightByDuration(FlightEventInput):
         self.active_checkbox.setEnabled(False)
 
         self.planar_direction.clear()
+        self.elevation_direction.clear()
         self.save_cancel_layout.clear()
         self.addon_option.clear()
 
