@@ -235,25 +235,27 @@ class FlightEvent:
         Direction.UP: __ascend_flight,
         Direction.DOWN: __descend_flight
     }
-    def __init__(self, start_time:int, end_time: int, velocity: float | np.ndarray | None = None, direction: Direction = Direction.NONE,  addon: AddOn = AddOn(AddOn.Option.NONE), theta: float = 0.0, etype: Type=Type.BY_DURATION, isActive: bool = True, R: np.ndarray | None = None, dt: float = DEFAULT_DT):
+    def __init__(self, start_time:int, end_time: int, velocity: float | np.ndarray | None = None, direction: Direction = Direction.NONE,  addon: AddOn = AddOn(AddOn.Option.NONE), theta: float = 0.0, etype: Type=Type.BY_DURATION, delta_elevation: int=0, isActive: bool = True, R: np.ndarray | None = None, dt: float = DEFAULT_DT):
         """
         Initializes a FlightEvent object with the given parameters.
         
         Args:
             start_time (int): The start time of the flight event.
             end_time (int): The end time of the flight event.
-            velocity (float | np.ndarray): The velocity of the flight event. Can be a scalar or a 3x1 vector.
-            direction (FlightEvent.Direction): The direction of the flight event.
+            velocity (float | np.ndarray): The velocity of the flight event. Can be a scalar or a 3x1 vector. Defaults to None.
+            direction (FlightEvent.Direction): The direction of the flight event. Defaults to FlightEvent.Direction.NONE.
             addon (FlightEvent.AddOn, optional): The add-on option for the flight event. Defaults to FlightEvent.AddOn(FlightEvent.AddOn.Option.NONE).
-            dt (float, optional): The time step for the flight event. Defaults to FlightEvent.DEFAULT_DT.
             theta (float, optional): The banking angle, in degrees, for the flight event. Must be between 0 and 60. Defaults to 0.0.
+            etype (FlightEvent.Type, optional): The type of the flight event. Defaults to FlightEvent.Type.BY_DURATION.
+            delta_elevation (int, optional): The elevation change for the flight event. Defaults to 0.
             R (np.ndarray | None, optional): The rotation matrix for the flight event. Defaults to None.
             isActive (bool, optional): Whether the flight event is active. Defaults to True.
+            dt (float, optional): The time step for the flight event. Defaults to FlightEvent.DEFAULT_DT.
         
         Raises:
             AssertionError: If the banking angle is not between 0 and 1, or if the start and end times are the same.
-            AssertionError: If the velocity is not a scalar or a 3x1 vector.
-            AssertionError: If the velocity is not positive
+            ValueError: If the velocity is not a scalar or a 3x1 vector.
+            ValueError: If the velocity is not positive
             ValueError: If the banking angle is 0 for turning flight events.
         """
 
@@ -290,6 +292,7 @@ class FlightEvent:
         self.isActive = isActive          # State of FE
         self.direction = direction
         self.addon = addon
+        self.delta_elevation = delta_elevation
 
         # Generator can set a action for the flight path
         self.generator = self.__generators[self.direction]
