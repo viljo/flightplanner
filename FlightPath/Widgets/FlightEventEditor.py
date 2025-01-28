@@ -47,17 +47,18 @@ class FlightEventEditor(QgsDockWidget):
         Args:
             event (FlightEvent, optional): The event to load. Defaults to None.
         Note:
-            Calls the currect tab's load_event method.
+            - Calls the currect tab's load_event method.
+            - Shows the tab used to create the event, based on `event.etype`.
         """
         if not event:
             return
 
         if event.etype == FlightEvent.Type.BY_DURATION:
             self.__flight_by_duration.load_event(event)
-            self.main_widget.setTabVisible(self.__flight_by_duration, True)
+            self.main_widget.setCurrentWidget(self.__flight_by_duration)
         elif event.etype == FlightEvent.Type.BY_LENGTH:
             self.__flight_by_length.load_event(event)
-            self.main_widget.setTabVisible(self.__flight_by_length, True)
+            self.main_widget.setCurrentWidget(self.__flight_by_length)
 
     def refresh(self):
         """Refresh the form to its initial state."""
