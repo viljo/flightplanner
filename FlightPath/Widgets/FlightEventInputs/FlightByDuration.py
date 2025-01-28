@@ -121,9 +121,11 @@ class FlightByDuration(FlightEventInput):
         end_time = int(self.end_time_input.text())
 
         try:
-            banking_angle, direction = self.planar_direction.direction()
+            banking_angle, planar_direction = self.planar_direction.direction()
             addon = FlightEvent.AddOn(*self.addon_option.addon())
-            new_event = FlightEvent(start_time, end_time, 1, direction, addon, banking_angle, FlightEvent.Type.BY_DURATION)
+            elevation_change, elevation_direction = self.elevation_direction.direction()
+            direction = elevation_direction if elevation_direction != FlightEvent.Direction.NONE else planar_direction
+            new_event = FlightEvent(start_time, end_time, 1, direction, addon, banking_angle, FlightEvent.Type.BY_DURATION, elevation_change)
         except (AssertionError, ValueError) as e:
             self.event_input_failed.emit(Qgis.MessageLevel.Warning, str(e))
             return
