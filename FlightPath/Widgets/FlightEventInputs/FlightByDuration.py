@@ -64,7 +64,20 @@ class FlightByDuration(FlightEventInput):
 
         self.active_checkbox.stateChanged.connect(self.toggle_event_active)
 
+        self.elevation_direction.selectionChanged.connect(self.update_elevation_direction)
+        self.planar_direction.selectionChanged.connect(self.update_planar_direction)
+
         self.__clear__()
+
+    def update_planar_direction(self, direction: FlightEvent.Direction):
+        """Enable or disable the planar direction input based on the selected direction."""
+        enable_planar_direction = direction == FlightEvent.Direction.NONE
+        self.planar_direction.setEnabled(enable_planar_direction)
+
+    def update_elevation_direction(self, direction: FlightEvent.Direction):
+        """Enable or disable the elevation direction input based on the selected direction."""
+        enable_elevation_direction = direction == FlightEvent.Direction.NONE
+        self.elevation_direction.setEnabled(enable_elevation_direction)
 
     def toggle_event_active(self):
         """Toggle the active state of the current event."""
