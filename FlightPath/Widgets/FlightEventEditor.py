@@ -9,7 +9,7 @@ class FlightEventEditor(QgsDockWidget):
     """
     A dockable widget that provides an editor for creating and modifying FlightEvent objects.
 
-    The FlightEventDockWidget allows the user to view and edit the properties of a FlightEvent,
+    The FlightEventEditor allows the user to view and edit the properties of a FlightEvent,
     including its start time, end time, duration, velocity, heading, direction, and banking angle.
     The widget provides input fields, radio buttons, and a checkbox for setting these properties,
     as well as buttons for saving the changes or canceling the edit.
@@ -22,7 +22,7 @@ class FlightEventEditor(QgsDockWidget):
     event_input_failed = pyqtSignal(Qgis.MessageLevel, str)
 
     def __init__(self, parent=None):
-        """Wraps all of the widgets in a tab widget."""
+        """Wraps all of the FlightEvent input widgets in a tab widget."""
         super().__init__("Flight Event Editor", parent)
         self.main_widget = QgsTabWidget(self)
         self.main_widget.setElideMode(Qt.ElideRight)
