@@ -105,8 +105,7 @@ class FlightByDuration(FlightEventInput):
 
     def refresh(self):
         """Refresh the form to its initial state."""
-        self.__clear__()
-        self.current_event = None
+        self.load_event(None)
 
     def __clear__(self):
         self.start_time_input.setText("0")
