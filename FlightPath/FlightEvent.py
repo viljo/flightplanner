@@ -61,7 +61,7 @@ class FlightEvent:
         def __repr__(self) -> str:
             return str(self)
 
-        def __str__(self):
+        def __str__(self) -> str:
             match self:
                 case FlightEvent.Direction.LEFT:
                     return "Left"
