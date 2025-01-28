@@ -195,37 +195,42 @@ class FlightEvent:
 
     def __ascend_flight(self):
         assert self.direction == FlightEvent.Direction.UP, "Ascend flight must be upward"
-        g = 9.81                                     # Gravity constant
-        r = self.velocity[0, 0]**2/(g*np.tan(abs(self.theta)))  # Turning radius caused by turn
-        omega = g*np.tan(abs(self.theta))/self.velocity[0, 0]   # Angular velocity
-        delta_phi = omega*self.duration()       # Rotation caused by turn
-        x = np.zeros((3, self. N))
-        x[:, 0] = self.initial_position.reshape((3,))
+        x = np.zeros((3, self.N))
+        x[:, 0] = self.initial_position.reshape((3, ))
+
+        # Calculate vertical velocity component based on desired end elevation
+        target_elevation = x[2, 0] + self.delta_elevation
+        vertical_velocity = (target_elevation - x[2, 0]) / self.duration()
+
+        # Create velocity vector with vertical component
+        velocity_vector = self.velocity.copy()
+        velocity_vector[2, 0] = vertical_velocity
+
+        # Apply rotated velocity for each step
         for i in range(0, self.N-1):
-            deltat = self.dt*(i+1)
-            increment = np.array([[r*np.sin(omega * deltat)], [-r*(1-np.cos(omega * deltat))], [0]])
-            increment = self.R@increment
-            x[:, i+1] = x[:, 0] + increment.reshape((3, ))
-            delta_phi = -delta_phi
-        #  Update rotation matix
-        R = self.R@rotationMatixAroundZaxis(delta_phi)
+            x[:, i+1] = x[:, i] + (self.R@(np.multiply(velocity_vector, self.dt))).reshape((3,))
+
+        R = self.R
         return x, R
 
     def __descend_flight(self):
         assert self.direction == FlightEvent.Direction.DOWN, "Decending flight must be downward"
-        g = 9.81                                     # Gravity constant
-        r = self.velocity[0, 0]**2/(g*np.tan(abs(self.theta)))  # Turning radius caused by turn
-        omega = g*np.tan(abs(self.theta))/self.velocity[0, 0]   # Angular velocity
-        delta_phi = omega*self.duration()       # Rotation caused by turn
-        x = np.zeros((3, self. N))
-        x[:, 0] = self.initial_position.reshape((3,))
+        x = np.zeros((3, self.N))
+        x[:, 0] = self.initial_position.reshape((3, ))
+
+        # Calculate vertical velocity component based on desired end elevation
+        target_elevation = x[2, 0] + self.delta_elevation
+        vertical_velocity = (target_elevation - x[2, 0]) / self.duration()
+
+        # Create velocity vector with vertical component
+        velocity_vector = self.velocity.copy()
+        velocity_vector[2, 0] = vertical_velocity
+
+        # Apply rotated velocity for each step
         for i in range(0, self.N-1):
-            deltat = self.dt*(i+1)
-            increment = np.array([[r*np.sin(omega * deltat)], [-r*(1-np.cos(omega * deltat))], [0]])
-            increment = self.R@increment
-            x[:, i+1 ] = x[:, 0] + increment.reshape((3, ))
-            #  Update rotation matix
-        R = self.R@rotationMatixAroundZaxis(delta_phi)
+            x[:, i+1] = x[:, i] + (self.R@(np.multiply(velocity_vector, self.dt))).reshape((3,))
+
+        R = self.R
         return x, R
 
     __generators = {
