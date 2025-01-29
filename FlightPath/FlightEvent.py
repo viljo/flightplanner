@@ -336,13 +336,7 @@ class FlightEvent:
 
         if self.isInPositiveTimeDomain():
             return self.generator(self)
-
-        # For negative time domain
-        if self.direction == self.Direction.LEFT:
-            return self.__bank_right_flight()
-        if self.direction == self.Direction.RIGHT:
-            return self.__banking_left_flight()
-
+        
         return self.generator(self)
 
     def as_geometry(self) -> QgsGeometry:
