@@ -50,7 +50,7 @@ class FlightPath():
 
         if heading is None:
             heading = 0
-        self.R = rotationMatixAroundZaxis(heading + np.radians(90), inclination)
+        self.R = rotationMatixAroundZaxis(heading, inclination)
         self.positive_flight_events: list[FlightEvent] = []
         self.negative_flight_events: list[FlightEvent] = []
 
@@ -94,17 +94,34 @@ class FlightPath():
         position_and_rotations = []
         # Set initial position and rotation, initially transposing rotation to render backwards
         previous_event_last_position = self.initial_position
-        previous_event_rotation = np.transpose(self.R)
+        previous_event_rotation = self.R
+
 
         for event in self.negative_flight_events:
-            event.set_initial_position(previous_event_last_position)
+            event.set_initial_position(np.zeros((3,1)))
             event.R = previous_event_rotation
             x, R = event.render_function()
-            previous_event_rotation = R
-            previous_event_last_position = x[:, -1].reshape((3, 1))
+            
+            x_rotated = np.zeros(x.shape)   
+            #Move so that end position is at x,y,z = 0
+            for i in range(x.shape[1]):
+                #Subtract last postition from the vector
+                x[:,i] = x[:,i] - x[:,-1] 
 
-            # Make list in chronological order, i.e flip x and transpose R since they are backwards rendered
-            position_and_rotations.insert(0,(np.flip(x, 1), np.transpose(R)))
+            for i in range(x.shape[1]):
+                #Apply rotation from 0,0 (last position)
+                x_rotated[:,i] = np.transpose(R)@x[:,i]
+                #Translate
+                x_rotated[:,i] = np.add(x_rotated[:,i], previous_event_last_position.reshape((3,)))
+
+            x = x_rotated
+            
+            previous_event_rotation = R
+            previous_event_last_position = x_rotated[:,0].reshape((3,1))
+
+            position_and_rotations = [[x,R]] + position_and_rotations
+
+
 
         previous_event_last_position = self.initial_position
         previous_event_rotation = self.R
@@ -114,9 +131,16 @@ class FlightPath():
             event.R = previous_event_rotation
             x, R = event.render_function()
             previous_event_rotation = R
-            previous_event_last_position = x[:, -1].reshape((3, 1))
-            # Make list
-            position_and_rotations.append((x, R))
+            previous_event_last_position = x[:,-1].reshape((3,1))
+            #Make list
+            position_and_rotations.append((x,R))
+            print("First position (pos event)", x[:,0])
+
+        i = 0 
+        for (x,R) in position_and_rotations:
+            print("Rot", i)
+            print(R)
+            i = i+1
 
         return position_and_rotations
 
@@ -158,6 +182,18 @@ class FlightPath():
         # Have event velocity be set the the initial velocity of the path
         # TODO Fix event velocity handling
         new_event.velocity = self.initial_velocity
+
+    def event_cmp_func(current_event: FlightEvent, next_event: FlightEvent):
+        """ Compares current event with upcoming event, ensuring physical quantities are being adhered to """
+
+        # Events starting in t=0, need to adhere to initial settings of the path? Add self as input?
+
+        # Conservation of position, ensured by path itself. 
+
+        # Conservation of momentum p = mv. Since mass is the same 
+
+
+        
 
     def __iter__(self):
         """Return an iterator object that can be used to iterate over the flight events in the flight path."""
