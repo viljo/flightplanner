@@ -1,5 +1,4 @@
 from qgis.PyQt.QtGui import (QIntValidator)
-from qgis.PyQt.QtCore import (pyqtSignal)
 from qgis.PyQt.QtWidgets import (QFormLayout, QLineEdit, QVBoxLayout, QCheckBox)
 from qgis.gui import Qgis
 from FlightPath import FlightEvent
@@ -12,9 +11,6 @@ from ..Components.FlightEventAddonInput import FlightEventAddonInput
 
 class FlightByDuration(FlightEventInput):
     """A form for inputting FlightByDuration by start and end times."""
-    event_saved = pyqtSignal(FlightEvent)
-    event_modified = pyqtSignal(FlightEvent)
-    event_input_failed = pyqtSignal(Qgis.MessageLevel, str)
 
     def __init__(self, parent=None):
         """
@@ -112,14 +108,14 @@ class FlightByDuration(FlightEventInput):
             addon = FlightEvent.AddOn(*self.addon_option.addon())
             new_event = FlightEvent(start_time, end_time, 1, direction, addon, banking_angle, FlightEvent.Type.BY_DURATION)
         except (AssertionError, ValueError) as e:
-            self.event_input_failed.emit(Qgis.MessageLevel.Warning, str(e))
+            super().event_input_failed.emit(Qgis.MessageLevel.Warning, str(e))
             return
         if self.current_event:
             # Update existing event
             self.current_event = new_event
-            self.event_modified.emit(self.current_event)
-            self.load_event(None)  # Clear the form
+            super().event_modified.emit(self.current_event)
+            self.load_event(self.current_event)
         else:
             # Create a new FlightEvent
-            self.event_saved.emit(new_event)
+            super().event_saved.emit(new_event)
             self.__clear__()
