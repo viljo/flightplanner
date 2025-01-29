@@ -7,20 +7,29 @@ class Velocity():
     
     class Type(IntEnum):
         """Unit of velocity."""
-        MPS = 0
-        FTS = 1
+        MS = 0
+        FS = 1
         KMH = 2
         KNOTS = 3
         MPH = 4
         MACH = 5
 
-    MPS_TO_FTS = 0.3048
-    MPS_TO_KMH = 0.277778
-    MPS_TO_KNOTS = 0.514444
-    MPS_TO_MPH = 0.44704
-    MPS_TO_MACH = 343.0
+        def __str__(self):
+            match (self):
+                case self.MS: return "m/s"
+                case self.FS: return "f/s"
+                case self.KMH: return "kmh"
+                case self.KNOTS: return "kn"
+                case self.MPH: return "mph"
+                case self.MACH: return "mach"
 
-    def __init__(self, velocity: float, vtype: Type=Type.MPS):
+    MS_TO_FS = 0.3048
+    MS_TO_KMH = 0.277778
+    MS_TO_KNOTS = 0.514444
+    MS_TO_MPH = 0.44704
+    MS_TO_MACH = 343.0
+
+    def __init__(self, velocity: float, vtype: Type=Type.MS):
         """
         Initializes a `Velocity` object with the given velocity.
         Args:
@@ -34,56 +43,56 @@ class Velocity():
         """
         Return the velocity in meters per second.
         """
-        if self.vtype == Velocity.Type.MPS:
+        if self.vtype == Velocity.Type.MS:
             return self.velocity
-        if self.vtype == Velocity.Type.FTS:
-            return self.velocity * self.MPS_TO_FTS
+        if self.vtype == Velocity.Type.FS:
+            return self.velocity * self.MS_TO_FS
         if self.vtype == Velocity.Type.KMH:
-            return self.velocity * self.MPS_TO_KMH
+            return self.velocity * self.MS_TO_KMH
         if self.vtype == Velocity.Type.KNOTS:
-            return self.velocity * self.MPS_TO_KNOTS
+            return self.velocity * self.MS_TO_KNOTS
         if self.vtype == Velocity.Type.MPH:
-            return self.velocity * self.MPS_TO_MPH
+            return self.velocity * self.MS_TO_MPH
         if self.vtype == Velocity.Type.MACH:
-            return self.velocity * self.MPS_TO_MACH
+            return self.velocity * self.MS_TO_MACH
         return self.velocity
 
     def as_feet_per_second(self) -> float:
         """
         Return the velocity in feet per second.
         """
-        return self.as_meters_per_second() / self.MPS_TO_FTS
+        return self.as_meters_per_second() / self.MS_TO_FS
 
     def as_kilometers_per_hour(self) -> float:
         """
         Return the velocity in kilometers per hour.
         """
-        return self.as_meters_per_second() / self.MPS_TO_KMH
+        return self.as_meters_per_second() / self.MS_TO_KMH
 
     def as_knots(self) -> float:
         """
         Return the velocity in knots.
         """
-        return self.as_meters_per_second() / self.MPS_TO_KNOTS
+        return self.as_meters_per_second() / self.MS_TO_KNOTS
 
     def as_miles_per_hour(self) -> float:
         """
         Return the velocity in miles per hour.
         """
-        return self.as_meters_per_second() / self.MPS_TO_MPH
+        return self.as_meters_per_second() / self.MS_TO_MPH
 
     def as_mach(self) -> float:
         """
         Return the velocity in Mach.
         """
-        return self.as_meters_per_second() / self.MPS_TO_MACH
-    
+        return self.as_meters_per_second() / self.MS_TO_MACH
+
     def as_vector(self) -> np.ndarray:
         """
         Return the velocity as a 3D vector in meters per second.
         """
         return np.array([[self.as_meters_per_second()], [0], [0]])
-    
+
     def __eq__(self, other: object) -> bool:
         if isinstance(other, Velocity):
             return math.isclose(self.as_meters_per_second(), other.as_meters_per_second())

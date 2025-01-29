@@ -15,6 +15,7 @@ from qgis.gui import QgsDockWidget
 from qgis.core import Qgis, QgsPoint
 from ..FlightPath import FlightPath
 from .Components.SaveCancelBox import SaveCancelBox
+from .Components.VelocityInput import VelocityInput
 
 class FlightPathEditor(QgsDockWidget):
     """A widget for adding the first flight path to the flight manager."""
@@ -55,11 +56,9 @@ class FlightPathEditor(QgsDockWidget):
         else:
             self.z_input.setText("0,0")
 
-        self.velocity_input = QLineEdit()
-        self.velocity_input.setText("100")
-        self.velocity_input.setValidator(QIntValidator(0, 1000))
+        self.velocity_input = VelocityInput()
 
-        layout.addRow("Velocity [m/s]:", self.velocity_input)
+        layout.addRow("Velocity:", self.velocity_input)
 
         self.heading = QLineEdit()
         self.heading.setText("0")
@@ -93,7 +92,7 @@ class FlightPathEditor(QgsDockWidget):
 
     def __add_path(self):
         """Add the flight path to the flight manager."""
-        velocity = int(self.velocity_input.text())
+        velocity = self.velocity_input.velocity().as_meters_per_second()
         x = float(self.x_input.text().replace(",", "."))
         y = float(self.y_input.text().replace(",", "."))
         z = float(self.z_input.text().replace(",", "."))
