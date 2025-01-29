@@ -71,14 +71,14 @@ class FlightPath():
             return 0
         return sum([e.duration() for e in self.get_path()])
 
-    def length(self):
+    def length(self) -> float:
         """
         Return the length.
 
         Returns:
             The length of the flight path.
         """
-        return self.as_linestring().length()
+        return self.as_linestring().length3D()
 
     def render(self) -> list[tuple[np.ndarray, np.ndarray]]:
         """
