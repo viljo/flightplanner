@@ -74,11 +74,9 @@ class ElevationDirectionInput(QFormLayout):
 
     def clear(self):
         """Resets the state of the ElevationDirectionInput widget to its default state."""
-        self.no_turn.setChecked(True)
         self.elevation_change_input.setEnabled(False)
-        self.elevation_change_input.clear()
-        self.up_turn.setEnabled(False)
-        self.down_turn.setEnabled(False)
+        self.setEnabled(True)
+        self.set_input(0, FlightEvent.Direction.NONE)
 
     def setEnabled(self, enabled: bool) -> None:
         """

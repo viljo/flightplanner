@@ -1,3 +1,4 @@
+from FlightPath.Widgets.Components.VelocityInput import VelocityInput
 from qgis.PyQt.QtGui import (QIntValidator)
 from qgis.PyQt.QtWidgets import (QFormLayout, QLineEdit, QVBoxLayout)
 from qgis.gui import Qgis
@@ -29,6 +30,8 @@ class FlightByLength(FlightEventInput):
 
         self.addon_input = FlightEventAddonInput()
 
+        self.delta_velocity = VelocityInput(0)
+
         self.length_input = QLineEdit()
         self.length_input.setMaxLength(5)
         self.length_input.setValidator(QIntValidator(1, 10000))
@@ -52,6 +55,7 @@ class FlightByLength(FlightEventInput):
         self.save_cancel_box.clear()
         self.addon_input.clear()
         self.length_input.clear()
+        self.delta_velocity.clear()
     
     def refresh(self):
         """Refresh the form to its initial state."""
