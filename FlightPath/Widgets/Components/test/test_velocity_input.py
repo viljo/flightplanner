@@ -28,10 +28,10 @@ def test_clear_resets_widget_state(qapp):
 
     v_input.clear()
 
-    assert not v_input.velocity_input.text()
+    assert int(v_input.velocity_input.text()) == 0
     assert v_input.selection.currentIndex() == 0
 
-def test_velocity_raises_after_clear(qapp):
+def test_velocity_is_zero_after_clear(qapp):
 
     v_input = VelocityInput()
 
@@ -39,5 +39,13 @@ def test_velocity_raises_after_clear(qapp):
 
     v_input.clear()
 
-    with pytest.raises(ValueError):
-        _ = v_input.velocity()
+    v = v_input.velocity()
+    assert v.is_zero()
+
+def test_is_zero_after_clear(qapp):
+    v_input = VelocityInput()
+
+    v_input.set_input(Velocity(100,Velocity.Type.KNOTS))
+
+    v_input.clear()
+    assert v_input.is_zero()

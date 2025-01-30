@@ -4,7 +4,7 @@ import numpy as np
 
 class Velocity():
     """Wraps common velocity units and provides conversion methods."""
-    
+
     class Type(IntEnum):
         """Unit of velocity."""
         MS = 0
@@ -93,6 +93,9 @@ class Velocity():
         """
         return np.array([[self.as_meters_per_second()], [0], [0]])
 
+    def is_zero(self):
+        return math.isclose(self.as_meters_per_second(), 0)
+
     def __eq__(self, other: object) -> bool:
         if isinstance(other, Velocity):
             return math.isclose(self.as_meters_per_second(), other.as_meters_per_second())
@@ -101,3 +104,19 @@ class Velocity():
         if isinstance(other, np.ndarray):
             return math.isclose(self.as_meters_per_second(), other[0, 0])
         return False
+
+    def __sub__(self, other: object) -> 'Velocity':
+        if isinstance(other, Velocity):
+            ms_result = self.as_meters_per_second() - other.as_meters_per_second()
+            return Velocity(ms_result, self.vtype)
+        if isinstance(other, (int, float)):
+            return Velocity(self.velocity - other, self.vtype)
+        return NotImplemented
+
+    def __add__(self, other: object) -> 'Velocity':
+        if isinstance(other, Velocity):
+            ms_result = self.as_meters_per_second() + other.as_meters_per_second()
+            return Velocity(ms_result, self.vtype)
+        if isinstance(other, (int, float)):
+            return Velocity(self.velocity + other, self.vtype)
+        return NotImplemented
