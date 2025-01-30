@@ -24,6 +24,7 @@ from enum import IntEnum
 import numpy as np
 from qgis.core import QgsGeometry, QgsLineString, QgsPoint
 from qgis.utils import Qgis
+from Units.Velocity import Velocity
 from .curve_calculations import rotationMatixAroundZaxis
 
 class FlightEvent:
@@ -150,17 +151,20 @@ class FlightEvent:
 
     def __straight_flight(self):
         x = np.zeros((3, self.N))
+        velocity_change_step = self.delta_velocity.as_meters_per_second() / self.N
         x[:, 0] = self.initial_position.reshape((3, ))
+        v = self.velocity.as_vector()
         for i in range(0, self.N-1):
-            x[:, i+1] = x[:, i] + (self.R@(np.multiply(self.velocity, self.dt))).reshape((3,))
+            v[0,0] -= velocity_change_step
+            x[:, i+1] = x[:, i] + (self.R@(np.multiply(v, self.dt))).reshape((3,))
         R = self.R  # Rotation stays the same for straight flight
         return x, R
 
     def __bank_right_flight(self):
         #assert self.direction == FlightEvent.Direction.RIGHT, "Bank right flight only works for RIGHT direction"
         g = 9.81                                     # Gravity constant
-        r = self.velocity[0, 0]**2/(g*np.tan(abs(self.theta)))  # Turning radius caused by turn
-        omega = g*np.tan(abs(self.theta))/self.velocity[0, 0]   # Angular velocity
+        r = self.velocity.as_meters_per_second()**2/(g*np.tan(abs(self.theta)))  # Turning radius caused by turn
+        omega = g*np.tan(abs(self.theta))/self.velocity.as_meters_per_second()   # Angular velocity
         delta_phi = omega*self.duration()       # Rotation caused by turn
         x = np.zeros((3, self. N))
         x[:, 0] = self.initial_position.reshape((3,))
@@ -178,8 +182,8 @@ class FlightEvent:
     def __banking_left_flight(self):
         #assert self.direction == FlightEvent.Direction.LEFT, "Banking left flight only works for LEFT direction"
         g = 9.81                                     # Gravity constant
-        r = self.velocity[0, 0]**2/(g*np.tan(abs(self.theta)))  # Turning radius caused by turn
-        omega = g*np.tan(abs(self.theta))/self.velocity[0, 0]   # Angular velocity
+        r = self.velocity.as_meters_per_second()**2/(g*np.tan(abs(self.theta)))  # Turning radius caused by turn
+        omega = g*np.tan(abs(self.theta))/self.velocity.as_meters_per_second()   # Angular velocity
         delta_phi = omega*self.duration()       # Rotation caused by turn
         x = np.zeros((3, self. N))
         x[:, 0] = self.initial_position.reshape((3,))
@@ -203,7 +207,7 @@ class FlightEvent:
         vertical_velocity = (target_elevation - x[2, 0]) / self.duration()
 
         # Create velocity vector with vertical component
-        velocity_vector = self.velocity.copy()
+        velocity_vector = self.velocity.as_vector()
         velocity_vector[2, 0] = vertical_velocity
 
         # Apply rotated velocity for each step
@@ -223,7 +227,7 @@ class FlightEvent:
         vertical_velocity = (target_elevation - x[2, 0]) / self.duration()
 
         # Create velocity vector with vertical component
-        velocity_vector = self.velocity.copy()
+        velocity_vector = self.velocity.as_vector()
         velocity_vector[2, 0] = vertical_velocity
 
         # Apply rotated velocity for each step
@@ -240,26 +244,36 @@ class FlightEvent:
         Direction.UP: __ascend_flight,
         Direction.DOWN: __descend_flight
     }
-    def __init__(self, start_time:int, end_time: int, velocity: float | np.ndarray | None = None, direction: Direction = Direction.NONE,  addon: AddOn = AddOn(AddOn.Option.NONE), theta: float = 0.0, etype: Type=Type.BY_DURATION, delta_elevation: int=0, isActive: bool = True, R: np.ndarray | None = None, dt: float = DEFAULT_DT):
+    def __init__(self, start_time:int, end_time: int,
+                 velocity: Velocity = Velocity(0),
+                 direction: Direction = Direction.NONE,
+                 addon: AddOn = AddOn(AddOn.Option.NONE),
+                 theta: float = 0.0, etype: Type=Type.BY_DURATION,
+                 delta_elevation: int=0,
+                 delta_velocity: Velocity = Velocity(0),
+                 isActive: bool = True,
+                 R: np.ndarray | None = None,
+                 dt: float = DEFAULT_DT
+                ):
         """
         Initializes a FlightEvent object with the given parameters.
         
         Args:
             start_time (int): The start time of the flight event.
             end_time (int): The end time of the flight event.
-            velocity (float | np.ndarray): The velocity of the flight event. Can be a scalar or a 3x1 vector. Defaults to None.
+            velocity (Velocity): The velocity of the flight event. Can be a scalar or a 3x1 vector. Defaults to Velocity(0).
             direction (FlightEvent.Direction): The direction of the flight event. Defaults to FlightEvent.Direction.NONE.
             addon (FlightEvent.AddOn, optional): The add-on option for the flight event. Defaults to FlightEvent.AddOn(FlightEvent.AddOn.Option.NONE).
             theta (float, optional): The banking angle, in degrees, for the flight event. Must be between 0 and 60. Defaults to 0.0.
             etype (FlightEvent.Type, optional): The type of the flight event. Defaults to FlightEvent.Type.BY_DURATION.
             delta_elevation (int, optional): The elevation change for the flight event. Defaults to 0.
+            delta_velocity (int, optional): The velocity change for the flight event. Defaults to 0.
             R (np.ndarray | None, optional): The rotation matrix for the flight event. Defaults to None.
             isActive (bool, optional): Whether the flight event is active. Defaults to True.
             dt (float, optional): The time step for the flight event. Defaults to FlightEvent.DEFAULT_DT.
         
         Raises:
             AssertionError: If the banking angle is not between 0 and 1, or if the start and end times are the same.
-            ValueError: If the velocity is not a scalar or a 3x1 vector.
             ValueError: If the velocity is not positive
             ValueError: If the banking angle is 0 for turning flight events.
         """
@@ -277,16 +291,7 @@ class FlightEvent:
         self.etype = etype
         self.N = int((self.duration()/self.dt) + 1)
 
-        if isinstance(velocity, np.ndarray):
-            assert velocity.shape == (3, 1), "Velocity must be 3x1 vector."
-            self.velocity = velocity
-        elif not velocity:
-            self.velocity = np.zeros((3,1))
-        else:
-            if velocity <= 0:
-                raise ValueError("Velocity must be positive.")
-            self.velocity = np.zeros((3, 1))
-            self.velocity[0, 0] = velocity
+        self.velocity = velocity
 
         if direction is (self.Direction.LEFT or self.Direction.RIGHT) and theta == 0.0:
             raise ValueError("Banking angle must be greater than 0 for turning flight events.")
@@ -298,6 +303,7 @@ class FlightEvent:
         self.direction = direction
         self.addon = addon
         self.delta_elevation = delta_elevation
+        self.delta_velocity = delta_velocity
 
         # Generator can set a action for the flight path
         self.generator = self.__generators[self.direction]
@@ -306,6 +312,10 @@ class FlightEvent:
         """Set the initial position of the flight event."""
         assert x.shape == (3, 1)
         self.initial_position = x
+
+    def end_velocity(self) -> Velocity:
+        """Return calculated end velocity."""
+        return self.velocity - self.delta_velocity
 
     def duration(self):
         """
@@ -339,7 +349,7 @@ class FlightEvent:
             The result of calling the generator function with the current FlightEvent instance.
         """
 
-        if not self.isActive or  not np.any(self.velocity):
+        if not self.isActive:
             return self.__straight_flight()
 
         if self.isInPositiveTimeDomain():
