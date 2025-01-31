@@ -95,7 +95,22 @@ def test_flight_path_render_straight_line_with_correct_distance_2():
     assert expected_distance == distance
 
 
-#def test_flight_path_conservation_of_position_between_flight_events():
-#def test_flight_path_conservation_of_velocity_between_flight_events():
-#def test_flight_path_conservation_of_rotataion_matrix_between_flight_events():
+def test_flight_path_banked_events_in_positive_and_negative_domain_has_same_shape():
+    FP = FlightPath(initial_position=np.zeros((3,1)), initial_velocity=np.array([[150],[0],[0]]))
+    FE1 = FlightEvent(start_time=0, end_time=10,direction=FlightEvent.Direction.LEFT, theta=0.3)
+    FE2 = FlightEvent(start_time=-10, end_time=0,direction=FlightEvent.Direction.LEFT, theta=0.3)
+
+    FP.add_event(FE1)
+    FP.add_event(FE2)
+
+    render = FP.render()
+
+    x1 = render[0][0]
+    x2 = render[1][0] 
+    
+    
+    x3 = np.subtract(x2, np.transpose(x1[:,-1]))
+
+
+    np.testing.assert_array_equal(x1, x2, strict=True)
 

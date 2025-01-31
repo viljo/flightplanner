@@ -1,5 +1,4 @@
 from qgis.PyQt.QtGui import (QIntValidator)
-from qgis.PyQt.QtCore import (pyqtSignal)
 from qgis.PyQt.QtWidgets import (QFormLayout, QLineEdit, QVBoxLayout)
 from qgis.gui import Qgis
 from FlightPath import FlightEvent
@@ -11,9 +10,6 @@ from ..Components.SaveCancelBox import SaveCancelBox
 
 class FlightByLength(FlightEventInput):
     """A form for inputting FlightByLength by length and velocity."""
-    event_saved = pyqtSignal(FlightEvent)
-    event_modified = pyqtSignal(FlightEvent)
-    event_input_failed = pyqtSignal(Qgis.MessageLevel, str)
 
     def __init__(self, parent=None):
         """Initialize the FlightByLength.
@@ -77,8 +73,8 @@ class FlightByLength(FlightEventInput):
             # length = int(self.length_input.text().replace('.',','))
             # addon = FlightEvent.AddOn(*self.addon_input.addon())
             print("Add event by duration is not yet implemeted")
-            # self.event_saved(FlightEvent(0, 1, 1, planar_direction, addon, planar_angle))
+            # super().event_saved(FlightEvent(0, 1, 1, planar_direction, addon, planar_angle))
         except (AssertionError, ValueError) as e:
-            self.event_input_failed.emit(str(e))
+            super().event_input_failed.emit(str(e))
         self.__clear__()
         super().save_event()
