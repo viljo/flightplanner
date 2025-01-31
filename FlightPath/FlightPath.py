@@ -15,7 +15,7 @@ class FlightPath():
     It provides methods to render and plot the flight path.
     """
 
-    def __init__(self, initial_position: np.ndarray, initial_velocity: np.ndarray | int, heading: float | None = None, inclination: float | None = None):
+    def __init__(self, initial_position: np.ndarray, initial_velocity: np.ndarray | float, heading: float | None = None, inclination: float | None = None):
         """
         Initializes a `FlightPath` object with the given parameters.
 
