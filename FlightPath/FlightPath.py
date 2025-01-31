@@ -50,13 +50,13 @@ class FlightPath():
 
         if heading is None:
             heading = 0
-        self.R = rotationMatixAroundZaxis(heading, inclination)
+        self.R = rotationMatixAroundZaxis(heading + np.radians(90))
         self.positive_flight_events: list[FlightEvent] = []
         self.negative_flight_events: list[FlightEvent] = []
 
     def get_path(self) -> list[FlightEvent]:
         """
-        Return the path in the form of a list of FlightEvents.
+        Return the path in the form of a list of FlightEvents in chronological order.
         """
 
         return list(reversed(self.negative_flight_events)) + self.positive_flight_events
@@ -92,56 +92,52 @@ class FlightPath():
        """
 
         position_and_rotations = []
-        # Set initial position and rotation, initially transposing rotation to render backwards
+
         previous_event_last_position = self.initial_position
         previous_event_rotation = self.R
 
-
+        # The negative flight events are rendered from (0,0,0) with no inital rotataion so that the rotation
+        # can be applied after moving the endpoint of the curve to (0,0,0). The initail point is then added to
+        # translate the curve
         for event in self.negative_flight_events:
+            #Render all the events at (0,0) with no initial rotation
             event.set_initial_position(np.zeros((3,1)))
-            event.R = previous_event_rotation
+            event.R = np.eye(3)
             x, R = event.render_function()
-            
-            x_rotated = np.zeros(x.shape)   
-            #Move so that end position is at x,y,z = 0
+            #Update R
+            R = np.transpose(R)@previous_event_rotation
             for i in range(x.shape[1]):
                 #Subtract last postition from the vector
                 x[:,i] = x[:,i] - x[:,-1] 
+                #Apply rotation
+                x[:,i] = R@x[:,i]
+                #Add initial position
+                x[:,i] = x[:,i] + previous_event_last_position.reshape((3,))
 
-            for i in range(x.shape[1]):
-                #Apply rotation from 0,0 (last position)
-                x_rotated[:,i] = np.transpose(R)@x[:,i]
-                #Translate
-                x_rotated[:,i] = np.add(x_rotated[:,i], previous_event_last_position.reshape((3,)))
-
-            x = x_rotated
-            
+            #Update variables for next loop
+            previous_event_last_position = x[:,0].reshape((3,1))
             previous_event_rotation = R
-            previous_event_last_position = x_rotated[:,0].reshape((3,1))
-
+            #Update initial position and rotation of the event
+            event.set_initial_position(x[:,0].reshape((3,1)))
+            event.R = R
+            #Add to list
             position_and_rotations = [[x,R]] + position_and_rotations
 
-
-
+        #Update variables for
         previous_event_last_position = self.initial_position
         previous_event_rotation = self.R
-
+        # For the positive events, the rotation can be applied and kept track of during rendering
         for event in self.positive_flight_events:
+            #Set initial conditions and render
             event.set_initial_position(previous_event_last_position)
             event.R = previous_event_rotation
             x, R = event.render_function()
+            #Update variables
             previous_event_rotation = R
             previous_event_last_position = x[:,-1].reshape((3,1))
-            #Make list
+            #Add to list
             position_and_rotations.append((x,R))
-            print("First position (pos event)", x[:,0])
-
-        i = 0 
-        for (x,R) in position_and_rotations:
-            print("Rot", i)
-            print(R)
-            i = i+1
-
+       
         return position_and_rotations
 
     def as_linestring(self) -> QgsLineString:
