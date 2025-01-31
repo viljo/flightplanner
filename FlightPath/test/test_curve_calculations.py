@@ -64,9 +64,13 @@ def test_rotationMatixAroundZaxis_gives_I_when_theta_is_2pi():
 def test_rotationMatixAroundZaxis_multiplication():
     theta = np.radians(30)
 
-    R0 = rotationMatixAroundZaxis(0)
+    R0 = rotationMatixAroundZaxis(np.radians(20))
     R1 = rotationMatixAroundZaxis(theta)
     R2 = rotationMatixAroundZaxis(-theta)
 
     assert np.allclose(R0@R1@R2,R0, rtol=1e-10, atol=1e-10)
     assert np.allclose(R1@R2@R0,R0, rtol=1e-10, atol=1e-10)
+
+    assert np.allclose(R1@R2@R0,R0, rtol=1e-10, atol=1e-10)
+
+   
