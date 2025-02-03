@@ -62,6 +62,21 @@ class FlightByDuration(FlightEventInput):
 
         self.active_checkbox.stateChanged.connect(self.toggle_event_active)
 
+        self.planar_direction.selectionChanged.connect(self.update_elevation_direction)
+        self.elevation_direction.selectionChanged.connect(self.update_planar_direction)
+
+        self.__clear__()
+
+    def update_planar_direction(self, direction: FlightEvent.Direction):
+        """Enable or disable the planar direction input based on the selected direction."""
+        enable_planar_direction = direction == FlightEvent.Direction.NONE
+        self.planar_direction.setEnabled(enable_planar_direction)
+
+    def update_elevation_direction(self, direction: FlightEvent.Direction):
+        """Enable or disable the elevation direction input based on the selected direction."""
+        enable_elevation_direction = direction == FlightEvent.Direction.NONE
+        self.elevation_direction.setEnabled(enable_elevation_direction)
+
     def toggle_event_active(self):
         """Toggle the active state of the current event."""
         if self.current_event:
@@ -75,7 +90,10 @@ class FlightByDuration(FlightEventInput):
             self.start_time_input.setText(str(event.start_time))
             self.end_time_input.setText(str(event.end_time))
 
-            self.planar_direction.set_input(event.theta, event.direction)
+            if event.theta != 0:
+                self.planar_direction.set_input(event.theta, event.direction)
+            elif event.delta_elevation != 0:
+                self.elevation_direction.set_input(event.delta_elevation, event.direction)
             self.addon_option.set_addon(event.addon)
             self.panel_buttons.set_update_text()
             self.panel_buttons.set_button_visible(PanelButtons.Buttons.REMOVE, True)
@@ -97,6 +115,7 @@ class FlightByDuration(FlightEventInput):
         self.active_checkbox.clear()
 
         self.planar_direction.clear()
+        self.elevation_direction.clear()
         self.panel_buttons.clear()
         self.addon_option.clear()
 
@@ -111,9 +130,11 @@ class FlightByDuration(FlightEventInput):
         end_time = int(self.end_time_input.text())
 
         try:
-            banking_angle, direction = self.planar_direction.direction()
+            banking_angle, planar_direction = self.planar_direction.direction()
             addon = FlightEvent.AddOn(*self.addon_option.addon())
-            new_event = FlightEvent(start_time, end_time, 1, direction, addon, banking_angle, FlightEvent.Type.BY_DURATION)
+            elevation_change, elevation_direction = self.elevation_direction.direction()
+            direction = elevation_direction if elevation_direction != FlightEvent.Direction.NONE else planar_direction
+            new_event = FlightEvent(start_time, end_time, 1, direction, addon, banking_angle, FlightEvent.Type.BY_DURATION, elevation_change)
         except (AssertionError, ValueError) as e:
             super().event_input_failed.emit(Qgis.MessageLevel.Warning, str(e))
             return

@@ -43,7 +43,7 @@ class FlightEventAddonInput(QFormLayout):
 
         self.addon_option_count = QSpinBox()
         self.addon_option_count.setRange(1, 4)
-        self.addon_option_count.setValue(0)
+        self.addon_option_count.setValue(1)
         self.addon_option_count.setSingleStep(1)
         self.addon_option_count.setWrapping(True)
         self.addon_option_count.setAlignment(Qt.AlignCenter)
@@ -85,7 +85,7 @@ class FlightEventAddonInput(QFormLayout):
         self.button_group.button(FlightEvent.AddOn.Option.NONE).setChecked(True)
         self.addon_option_width.clear()
         self.addon_option_width.setEnabled(False)
-        self.addon_option_count.setValue(0)
+        self.addon_option_count.setValue(1)
         self.addon_option_count.setEnabled(False)
 
     def set_addon(self, addon: FlightEvent.AddOn):
@@ -93,6 +93,10 @@ class FlightEventAddonInput(QFormLayout):
         self.button_group.button(addon.option).setChecked(True)
         self.addon_option_width.setText(str(addon.value))
         self.addon_option_count.setValue(addon.count)
+        option_enabled = addon.option != FlightEvent.AddOn.Option.NONE
+        self.addon_option_count.setEnabled(option_enabled)
+        self.addon_option_width.setEnabled(option_enabled)
+
 
     def __update_addon(self, button):
         """Callback for selection changed event."""
