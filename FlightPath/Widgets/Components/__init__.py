@@ -1,4 +1,4 @@
 # from .ElevationDirectionInput import ElevationDirectionInput
 # from .FlightEventAddonInput import FlightEventAddonInput
 # from .PlanarDirectionInput import PlanarDirectionInput
-# from .SaveCancelBox import SaveCancelBox
+# from .PanelButtons import PanelButtons

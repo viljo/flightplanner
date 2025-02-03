@@ -148,15 +148,45 @@ class FlightPath():
                 linestring.addVertex(QgsPoint(p[0], p[1], p[2]))
         return linestring
 
+    def remove_event(self, event: FlightEvent):
+        """
+        Removes a FlightEvent from the FlightPath.
+
+        Args:
+            event (FlightEvent): The FlightEvent to remove.
+        Raises:
+            ValueError: If the event is not in the path.
+        Note:
+            Will update the start and end times of the events after the removed event.
+        """
+        def update_times(events, event, duration):
+            if not event in events:
+                return
+            index = events.index(event)
+            events.remove(event)
+            if index < len(events):
+                for i in range(index, len(events)):
+                    events[i].start_time += duration
+                    events[i].end_time += duration
+
+        if event not in self.get_path():
+            raise ValueError("Event not in path")
+
+        update_times(self.positive_flight_events, event, -event.duration())
+        update_times(self.negative_flight_events, event, event.duration())
+
     def add_event(self, new_event: FlightEvent):
         """
         Add FlightEvent to FlightPath.
 
-        Is not responsible for updating rotation matrices of FlightEvents
-        (that is done by render())
 
-        Note: A flight event can only be added inside another FlightEvent and
-        within the FlightPath itself
+        Args:
+            new_event (FlightEvent): The FlightEvent to add.
+        Note:
+            A flight event can only be added inside another FlightEvent and within
+            the FlightPath itself.
+
+            Is not responsible for updating rotation matices of FlightEvents (that is done by render())
         """
         assert not new_event.overlaps_t0(), "New event start_time must not overlap t=0"
 

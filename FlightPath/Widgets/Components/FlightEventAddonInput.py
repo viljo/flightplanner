@@ -12,6 +12,7 @@ class FlightEventAddonInput(QFormLayout):
     selectionChanged = pyqtSignal(FlightEvent.AddOn.Option)
 
     def __init__(self):
+        """Initialize the FlightEventAddonInput."""
         super().__init__()
         # self.form_layout = QFormLayout()
         self.corridor = QRadioButton("Corridor")
@@ -60,7 +61,7 @@ class FlightEventAddonInput(QFormLayout):
 
         self.button_group.buttonClicked.connect(self.__update_addon)
 
-        self.no_addon.setChecked(True)
+        self.clear()
 
     def addon(self) -> tuple[FlightEvent.AddOn.Option, int, int]:
         """Return the selected addon option, width, and count."""
