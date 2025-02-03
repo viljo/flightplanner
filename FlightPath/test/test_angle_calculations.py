@@ -13,8 +13,7 @@ def test_straight_flight_no_heading():
     addon = FlightEvent.AddOn(FlightEvent.AddOn.Option.NONE, 1, 1)
     flight_path = FlightPath(initial_position, 100, inclination)
     flight_path.add_event(FlightEvent(start_time=start_time, end_time=end_time, velocity=100, direction=direction, addon=addon))
-
     path = flight_path.get_path()
     assert len(path) == 1
     x, _ = flight_path.render()[-1]
-    assert x[0] == np.array([[0], [0], [0]])
+    assert np.allclose(x[0], np.array([[0], [0], [0]]))

@@ -12,7 +12,7 @@ Usage:
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtGui import QColor
 from qgis.gui import QgsMapTool, Qgis, QgisInterface, QgsMapMouseEvent, QgsRubberBand
-from qgis.core import QgsPoint, QgsMapLayer
+from qgis.core import QgsPoint, QgsMapLayer, QgsGeometry
 from FlightPath import FlightPath, FlightEvent
 from .Widgets.FlightEventTimeline import FlightEventTimeline
 from .Widgets.FlightEventEditor import FlightEventEditor
@@ -171,7 +171,7 @@ class CurveDrawingTool(QgsMapTool):
         self.highlight_band.reset()
         for e in path:
             if e is event:
-                self.highlight_band.addGeometry(e.as_geometry())
+                self.highlight_band.addGeometry(QgsGeometry.fromPolyline(e.as_linestring().points()))
                 break
         canvas.refresh()
 

@@ -79,4 +79,10 @@ class PlanarDirectionInput(QFormLayout):
 
     def clear(self):
         self.banking_angle.setEnabled(False)
+        self.setEnabled(True)
         self.set_input(0.0, FlightEvent.Direction.NONE)
+
+    def setEnabled(self, enabled: bool):
+        self.left_turn.setEnabled(enabled)
+        self.right_turn.setEnabled(enabled)
+        self.no_turn.setEnabled(enabled)

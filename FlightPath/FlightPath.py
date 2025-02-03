@@ -4,7 +4,7 @@ Classes:
     FlightPath: Represents a flight path and provides methods to render and manipulate it."""
 import numpy as np
 from qgis.core import QgsLineString, QgsPoint
-from .curve_calculations import rotationMatixAroundZaxis
+from .curve_calculations import rotationMatrix
 from .FlightEvent import FlightEvent
 
 
@@ -50,7 +50,7 @@ class FlightPath():
 
         if heading is None:
             heading = 0
-        self.R = rotationMatixAroundZaxis(heading + np.radians(90))
+        self.R = rotationMatrix(heading + np.radians(90), inclination)
         self.positive_flight_events: list[FlightEvent] = []
         self.negative_flight_events: list[FlightEvent] = []
 
@@ -71,14 +71,14 @@ class FlightPath():
             return 0
         return sum([e.duration() for e in self.get_path()])
 
-    def length(self):
+    def length(self) -> float:
         """
         Return the length.
 
         Returns:
             The length of the flight path.
         """
-        return self.as_linestring().length()
+        return self.as_linestring().length3D()
 
     def render(self) -> list[tuple[np.ndarray, np.ndarray]]:
         """

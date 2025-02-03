@@ -1,6 +1,6 @@
 from FlightPath import FlightPath, FlightEvent
 import numpy as np
-from FlightPath.curve_calculations import rotationMatixAroundZaxis
+from FlightPath.curve_calculations import rotationMatrix
 import pytest
 
 
@@ -10,7 +10,7 @@ def test_a_flight_path_constructor_input_heading_generates_correct_rotation_matr
     heading = 0.045
 
     FP = FlightPath(initial_position, velocity, heading)
-    assert np.allclose(FP.R, rotationMatixAroundZaxis(heading+ np.radians(90)), rtol=1e-10, atol=1e-10)
+    assert np.allclose(FP.R, rotationMatrix(heading+ np.radians(90)), rtol=1e-10, atol=1e-10)
     ############################### ^Det här borde vi kolla på^  #################################
 
 def test_flight_path_constructor_heading_is_none_rotation_matrix_is_identity_matrix():
@@ -63,7 +63,6 @@ def test_flight_path_render_straight_line_with_correct_distance():
     x = render[0][0]
 
     assert FE.direction == FlightEvent.Direction.NONE
-
     assert len(x[:,]) == 3
     assert np.linalg.norm(x[:,0]) == 0
     distance = np.linalg.norm(x[:,-1]) - np.linalg.norm(x[:,0])
@@ -98,6 +97,64 @@ def test_flight_path_remove_event():
     assert FE1 not in FP.get_path()
     assert FE2 in FP.get_path()
 
+
+def test_flight_path_right_turn():
+    FP = FlightPath(initial_position=np.zeros((3,1)), initial_velocity=150)
+    FE = FlightEvent(start_time=0, end_time=10, direction=FlightEvent.Direction.RIGHT, theta=30)
+    FP.add_event(FE)
+
+    render = FP.render()
+    x = render[0][0]
+    velocity = FE.velocity[0,0]
+
+    # Check start and end positions
+    assert np.allclose(x[:,0], np.zeros(3))
+    # Check turning radius
+    g = 9.81
+    r = velocity**2/(g*np.tan(FE.theta))
+    omega = g*np.tan(FE.theta)/velocity
+    delta_phi = omega * FE.duration()  # Positive for left turn
+    final_pos = x[:,-1]
+    # using the fact that FlightPaths are rotated 90 degrees (True North)
+    expected_pos = [
+        r*(1-np.cos(delta_phi)),
+        r*np.sin(delta_phi),
+        0
+    ]
+    assert np.allclose(final_pos, expected_pos, rtol=1e-2)
+
+def test_flight_path_left_turn():
+    FP = FlightPath(initial_position=np.zeros((3,1)), initial_velocity=150)
+    FE = FlightEvent(start_time=0, end_time=10, direction=FlightEvent.Direction.LEFT, theta=45)
+    FP.add_event(FE)
+
+    render = FP.render()
+    x = render[0][0]
+    velocity = FE.velocity[0,0]
+
+    g = 9.81
+    r = velocity**2/(g*np.tan(FE.theta))
+    omega = g*np.tan(FE.theta)/velocity
+    delta_phi = -omega * FE.duration()  # Negative for left turn
+    final_pos = x[:,-1]
+    # using the fact that FlightPaths are rotated 90 degrees (True North)
+    expected_pos = [
+        -r*(1-np.cos(delta_phi)),
+        -r*np.sin(delta_phi),
+        0
+    ]
+    assert np.allclose(final_pos, expected_pos, rtol=1e-2)
+
+def test_flight_path_turn_rotation():
+    FP = FlightPath(initial_position=np.zeros((3,1)), initial_velocity=150)
+    FE = FlightEvent(start_time=0, end_time=10, direction=FlightEvent.Direction.RIGHT, theta=30)
+    FP.add_event(FE)
+    
+    render = FP.render()
+    R = render[0][1]
+    
+    # Check final rotation matrix is orthogonal
+    assert np.allclose(R @ R.T, np.eye(3), rtol=1e-10)
 def test_flight_path_remove_nonexistent_event():
     FP = FlightPath(initial_position=np.zeros((3,1)), initial_velocity=np.array([[150],[0],[0]]))
     FE1 = FlightEvent(start_time=0, end_time=10)
