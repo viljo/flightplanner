@@ -62,6 +62,11 @@ class TimelineScene(QGraphicsScene):
         self.events.append(event)
         self.addItem(event)
 
+    def removeEvent(self, event: FlightEventBlock):
+        """Remove an event from the scene."""
+        self.events.remove(event)
+        self.removeItem(event)
+
 class TimelineView(QGraphicsView):
     """TimelineView class for displaying the timeline."""
 
@@ -264,6 +269,16 @@ class FlightEventTimeline(QgsDockWidget):
             self.__flight_manager__.add_event(event)
         except (AssertionError, ValueError) as e:
             self.log_message.emit(Qgis.MessageLevel.Warning, str(e))
+
+    def remove_event(self, event: FlightEvent):
+        """Remove an event from the table and update the display.
+        Args:
+            event (FlightEvent): The event to remove
+        """
+        if not event:
+            return
+
+        self.__flight_manager__.remove_event(event)
 
     def add_event_rectangle(self, event: FlightEvent, const: bool = False):
         """

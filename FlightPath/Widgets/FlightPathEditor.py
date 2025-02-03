@@ -14,7 +14,7 @@ from qgis.PyQt.QtWidgets import (QWidget,
 from qgis.gui import QgsDockWidget
 from qgis.core import Qgis, QgsPoint
 from ..FlightPath import FlightPath
-from .Components.SaveCancelBox import SaveCancelBox
+from .Components.PanelButtons import PanelButtons
 from .Components.VelocityInput import VelocityInput
 
 class FlightPathEditor(QgsDockWidget):
@@ -69,13 +69,12 @@ class FlightPathEditor(QgsDockWidget):
         layout.addRow("Y", self.y_input)
         layout.addRow("Z", self.z_input)
 
-        self.save_cancel = SaveCancelBox()
-        # self.save_cancel.setAlignment(Qt.AlignRight)
-        self.save_cancel.accepted.connect(self.__add_path)
-        self.save_cancel.cancelled.connect(self.__cancel_path)
+        self.panel_buttons = PanelButtons()
+        self.panel_buttons.accepted.connect(self.__add_path)
+        self.panel_buttons.cancelled.connect(self.__cancel_path)
 
         self.top_layout.addLayout(layout)
-        self.top_layout.addLayout(self.save_cancel)
+        self.top_layout.addLayout(self.panel_buttons)
 
     def setPoint(self, point: QgsPoint):
         """Set the starting point of the flight path.
@@ -106,7 +105,7 @@ class FlightPathEditor(QgsDockWidget):
                                               inclination=0
                                               )
                                    )
-            self.save_cancel.set_modify_text()
+            self.panel_buttons.set_update_text()
         except (AssertionError, ValueError) as e:
             self.event_input_failed.emit(Qgis.MessageLevel.Warning, str(e))
 

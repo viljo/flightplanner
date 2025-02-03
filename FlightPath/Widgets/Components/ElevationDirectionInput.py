@@ -5,9 +5,15 @@ from qgis.PyQt.QtWidgets import (QHBoxLayout, QRadioButton, QFormLayout,
 from FlightPath import FlightEvent
 
 class ElevationDirectionInput(QFormLayout):
+    """A form for inputting elevation direction."""
 
     selectionChanged = pyqtSignal(FlightEvent.Direction)
     def __init__(self, parent=None):
+        """Initialize the ElevationDirectionInput.
+
+        Args:
+            parent (QWidget, optional): The parent widget. Defaults to None.
+        """
         super().__init__(parent)
         self.up_turn = QRadioButton("Up")
         self.up_turn.setEnabled(False)
