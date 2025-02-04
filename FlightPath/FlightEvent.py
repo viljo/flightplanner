@@ -25,7 +25,7 @@ import numpy as np
 from qgis.core import QgsGeometry, QgsLineString, QgsPoint
 from qgis.utils import Qgis
 from Units.Velocity import Velocity
-from .curve_calculations import rotationMatixAroundZaxis
+from .curve_calculations import rotationMatrix
 
 class FlightEvent:
     """
@@ -154,11 +154,12 @@ class FlightEvent:
         velocity_change_step = self.delta_velocity.as_meters_per_second() / self.N
         x[:, 0] = self.initial_position.reshape((3, ))
         v = self.velocity.as_vector()
+        step = (self.R@(np.subtract(np.multiply(v, self.dt), velocity_change_step))).reshape((3,))
         for i in range(0, self.N-1):
-            v[0,0] -= velocity_change_step
-            x[:, i+1] = x[:, i] + (self.R@(np.multiply(v, self.dt))).reshape((3,))
+            x[:, i+1] = x[:, i] + step
         R = self.R  # Rotation stays the same for straight flight
         return x, R
+    
 
     def __bank_right_flight(self):
         #assert self.direction == FlightEvent.Direction.RIGHT, "Bank right flight only works for RIGHT direction"
@@ -173,10 +174,9 @@ class FlightEvent:
             increment = np.array([[r*np.sin(omega * deltat)], [-r*(1-np.cos(omega * deltat))], [0]])
             increment = self.R@increment
             x[:, i+1] = x[:, 0] + increment.reshape((3, ))
-            delta_phi = -delta_phi
 
         #  Update rotation matix
-        R = self.R@rotationMatixAroundZaxis(delta_phi)
+        R = self.R@rotationMatrix(-delta_phi)
         return x, R
 
     def __banking_left_flight(self):
@@ -194,48 +194,29 @@ class FlightEvent:
             x[:, i+1] = x[:, 0] + increment
 
         #  Update rotation matix
-        R = self.R@rotationMatixAroundZaxis(delta_phi)
+        R = self.R@rotationMatrix(delta_phi)
         return x, R
 
     def __ascend_flight(self):
-        assert self.direction == FlightEvent.Direction.UP, "Ascend flight must be upward"
         x = np.zeros((3, self.N))
-        x[:, 0] = self.initial_position.reshape((3, ))
+        x[:, 0] = self.initial_position.reshape((3,))
 
-        # Calculate vertical velocity component based on desired end elevation
-        target_elevation = x[2, 0] + self.delta_elevation
-        vertical_velocity = (target_elevation - x[2, 0]) / self.duration()
+        v = self.velocity.as_meters_per_second()
 
-        # Create velocity vector with vertical component
-        velocity_vector = self.velocity.as_vector()
-        velocity_vector[2, 0] = vertical_velocity
-
-        # Apply rotated velocity for each step
+        angle = np.arcsin(self.delta_elevation / ((self.duration()) * v))
+        step = [
+             np.cos(angle) * v * self.dt,
+             0 ,
+             np.sin(angle) * v * self.dt]
+        
         for i in range(0, self.N-1):
-            x[:, i+1] = x[:, i] + (self.R@(np.multiply(velocity_vector, self.dt))).reshape((3,))
+            x[:, i+1] = x[:, i] + self.R@step
 
         R = self.R
         return x, R
-
+    
     def __descend_flight(self):
-        assert self.direction == FlightEvent.Direction.DOWN, "Decending flight must be downward"
-        x = np.zeros((3, self.N))
-        x[:, 0] = self.initial_position.reshape((3, ))
-
-        # Calculate vertical velocity component based on desired end elevation
-        target_elevation = x[2, 0] + self.delta_elevation
-        vertical_velocity = (target_elevation - x[2, 0]) / self.duration()
-
-        # Create velocity vector with vertical component
-        velocity_vector = self.velocity.as_vector()
-        velocity_vector[2, 0] = vertical_velocity
-
-        # Apply rotated velocity for each step
-        for i in range(0, self.N-1):
-            x[:, i+1] = x[:, i] + (self.R@(np.multiply(velocity_vector, self.dt))).reshape((3,))
-
-        R = self.R
-        return x, R
+        return self.__ascend_flight()
 
     __generators = {
         Direction.NONE: __straight_flight,
@@ -354,13 +335,7 @@ class FlightEvent:
 
         if self.isInPositiveTimeDomain():
             return self.generator(self)
-
-        # For negative time domain
-        if self.direction == self.Direction.LEFT:
-            return self.__bank_right_flight()
-        if self.direction == self.Direction.RIGHT:
-            return self.__banking_left_flight()
-
+        
         return self.generator(self)
 
     def as_linestring(self) -> QgsLineString:

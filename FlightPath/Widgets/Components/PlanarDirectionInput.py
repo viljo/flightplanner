@@ -6,10 +6,16 @@ from qgis.PyQt.QtWidgets import (QHBoxLayout, QRadioButton, QFormLayout,
 from FlightPath import FlightEvent
 
 class PlanarDirectionInput(QFormLayout):
+    """A form for inputting planar direction."""
 
     selectionChanged = pyqtSignal(FlightEvent.Direction)
 
     def __init__(self, parent=None):
+        """Initialize the PlanarDirectionInput.
+
+        Args:
+            parent: (QWidget | None)
+        """
         super().__init__(parent)
         self.left_turn = QRadioButton("Left")
         self.right_turn = QRadioButton("Right")

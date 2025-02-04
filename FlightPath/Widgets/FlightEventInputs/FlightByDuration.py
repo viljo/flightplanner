@@ -1,15 +1,16 @@
 from FlightPath.Widgets.Components.VelocityInput import VelocityInput
 from Units import Velocity
 from qgis.PyQt.QtGui import (QIntValidator)
-from qgis.PyQt.QtWidgets import (QFormLayout, QLineEdit, QVBoxLayout, QCheckBox)
+from qgis.PyQt.QtWidgets import (QFormLayout, QLineEdit, QVBoxLayout)
 from qgis.gui import Qgis
 from FlightPath import FlightEvent
-from .FlightEventInput import FlightEventInput
+from FlightPath.Widgets.FlightEventInputs.FlightEventInput import FlightEventInput
 
-from ..Components.SaveCancelBox import SaveCancelBox
-from ..Components.ElevationDirectionInput import ElevationDirectionInput
-from ..Components.PlanarDirectionInput import PlanarDirectionInput
-from ..Components.FlightEventAddonInput import FlightEventAddonInput
+from FlightPath.Widgets.Components.PanelButtons import PanelButtons
+from FlightPath.Widgets.Components.ElevationDirectionInput import ElevationDirectionInput
+from FlightPath.Widgets.Components.PlanarDirectionInput import PlanarDirectionInput
+from FlightPath.Widgets.Components.FlightEventAddonInput import FlightEventAddonInput
+from FlightPath.Widgets.Components.EventActiveCheckBox import EventActiveCheckBox
 
 class FlightByDuration(FlightEventInput):
     """A form for inputting FlightByDuration by start and end times."""
@@ -30,7 +31,7 @@ class FlightByDuration(FlightEventInput):
         # Fields for FlightEvent properties
         self.start_time_input = QLineEdit()
         self.end_time_input = QLineEdit()
-        self.active_checkbox = QCheckBox("Active")
+        self.active_checkbox = EventActiveCheckBox()
         self.planar_direction = PlanarDirectionInput()
         self.addon_option = FlightEventAddonInput()
         self.elevation_direction = ElevationDirectionInput()
@@ -55,11 +56,12 @@ class FlightByDuration(FlightEventInput):
 
         layout.addLayout(form_layout)
         # Buttons for saving changes
-        self.save_cancel_layout = SaveCancelBox()
-        self.save_cancel_layout.accepted.connect(self.save_event)
-        self.save_cancel_layout.cancelled.connect(self.load_event)
+        self.panel_buttons = PanelButtons()
+        self.panel_buttons.accepted.connect(self.save_event)
+        self.panel_buttons.removed.connect(self.__remove_current_event)
+        self.panel_buttons.cancelled.connect(self.__cancelled)
 
-        layout.addLayout(self.save_cancel_layout)
+        layout.addLayout(self.panel_buttons)
 
         # Initialize event placeholder
         self.current_event = None  # Holds the current event being edited
@@ -104,8 +106,6 @@ class FlightByDuration(FlightEventInput):
         if event:
             self.start_time_input.setText(str(event.start_time))
             self.end_time_input.setText(str(event.end_time))
-            self.active_checkbox.setChecked(event.isActive)
-            self.active_checkbox.setEnabled(True)
 
             if event.theta != 0:
                 self.planar_direction.set_input(event.theta, event.direction)
@@ -117,25 +117,35 @@ class FlightByDuration(FlightEventInput):
                 self.update_directions()
                 self.delta_velocity.set_input(event.delta_velocity)
             self.addon_option.set_addon(event.addon)
-            self.save_cancel_layout.set_modify_text()
+            self.panel_buttons.set_update_text()
+            self.panel_buttons.set_button_visible(PanelButtons.Buttons.REMOVE, True)
+            self.active_checkbox.set_active(event.isActive)
         else:
             self.__clear__()
 
     def refresh(self):
         """Refresh the form to its initial state."""
+        self.__clear__()
+
+    def __cancelled(self):
+        """Callback for when cancel button is clicked."""
         self.load_event(None)
 
     def __clear__(self):
-        self.start_time_input.setText("0")
-        self.end_time_input.setText("0")
-        self.active_checkbox.setChecked(True)
-        self.active_checkbox.setEnabled(False)
+        self.start_time_input.clear()
+        self.end_time_input.clear()
+        self.active_checkbox.clear()
 
         self.planar_direction.clear()
         self.elevation_direction.clear()
         self.delta_velocity.clear()
-        self.save_cancel_layout.clear()
+        self.panel_buttons.clear()
         self.addon_option.clear()
+
+        self.current_event = None
+        self.panel_buttons.clear()
+        self.panel_buttons.set_button_visible(PanelButtons.Buttons.REMOVE, False)
+        self.active_checkbox.clear()
 
     def save_event(self):
         """Save the current form data back to the event or create a new one."""
@@ -161,3 +171,9 @@ class FlightByDuration(FlightEventInput):
             # Create a new FlightEvent
             super().event_saved.emit(new_event)
             self.__clear__()
+
+    def __remove_current_event(self)-> None:
+        """Callback for then remove button is clicked."""
+        if self.current_event:
+            super().event_removed.emit(self.current_event)
+            self.refresh()

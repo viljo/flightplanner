@@ -26,8 +26,13 @@ class Temperature():
         """
         self.ttype = ttype
         self.temperature = temperature
+
     def as_kelvin(self) -> float:
-        """Converts the temperature of the `Temperature` object to Kelvin."""
+        """
+        Return the temperature in kelvin.
+        """
+        if self.ttype == Temperature.Type.KELVIN:
+            return self.temperature
         if self.ttype == Temperature.Type.CELSIUS:
             return self.temperature + self.CELSIUS_TO_KELVIN_OFFSET
         if self.ttype == Temperature.Type.FAHRENHEIT:

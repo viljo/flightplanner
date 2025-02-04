@@ -19,6 +19,7 @@ class FlightEventEditor(QgsDockWidget):
     """
     event_saved = pyqtSignal(FlightEvent)
     event_modified = pyqtSignal(FlightEvent)
+    event_removed =  pyqtSignal(FlightEvent)
     event_input_failed = pyqtSignal(Qgis.MessageLevel, str)
 
     def __init__(self, parent=None):
@@ -31,12 +32,15 @@ class FlightEventEditor(QgsDockWidget):
         self.__flight_by_duration = FlightByDuration()
         self.main_widget.addTab(self.__flight_by_duration, "By duration")
         self.__flight_by_duration.event_saved.connect(self.event_saved)
+        self.__flight_by_duration.event_removed.connect(self.event_removed)
         self.__flight_by_duration.event_modified.connect(self.event_modified)
         self.__flight_by_duration.event_input_failed.connect(self.event_input_failed)
+
 
         self.__flight_by_length = FlightByLength()
         self.main_widget.addTab(self.__flight_by_length, "By length")
         self.__flight_by_length.event_saved.connect(self.event_saved)
+        self.__flight_by_length.event_removed.connect(self.event_removed)
         self.__flight_by_length.event_modified.connect(self.event_modified)
         self.__flight_by_length.event_input_failed.connect(self.event_input_failed)
     

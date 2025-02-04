@@ -18,4 +18,4 @@ def test_straight_flight_no_heading():
     path = flight_path.get_path()
     assert len(path) == 1
     x, _ = flight_path.render()[-1]
-    assert x[0] == np.array([[0], [0], [0]])
+    assert np.allclose(x[0], np.array([[0], [0], [0]]))

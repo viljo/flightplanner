@@ -12,6 +12,7 @@ class VelocityInput(QHBoxLayout):
         super().__init__(parent)
 
         self.velocity_input = QLineEdit(str(default_value))
+        self.velocity_input.setText("100")
         self.velocity_input.setValidator(QIntValidator(-10000,10000))
         self.selection = QComboBox()
         self.selection.addItems([str(v) for v in Velocity.Type])

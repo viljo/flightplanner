@@ -4,7 +4,7 @@ import numpy as np
 
 class Velocity():
     """Wraps common velocity units and provides conversion methods."""
-
+    
     class Type(IntEnum):
         """Unit of velocity."""
         MS = 0
@@ -36,6 +36,9 @@ class Velocity():
             velocity (float): The velocity of the object.
             vtype (Type): The type of the velocity unit.
         """
+        if velocity < 0:
+            raise ValueError("Velocity cannot be negative.")
+
         self.vtype = vtype
         self.velocity = velocity
 
@@ -93,7 +96,10 @@ class Velocity():
         """
         return np.array([[self.as_meters_per_second()], [0], [0]])
 
-    def is_zero(self):
+    def is_zero(self) -> bool:
+        """
+        Return True if the velocity is zero, or very close to zero, meters per second.
+        """
         return math.isclose(self.as_meters_per_second(), 0)
 
     def __eq__(self, other: object) -> bool:
