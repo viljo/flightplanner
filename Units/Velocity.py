@@ -36,8 +36,6 @@ class Velocity():
             velocity (float): The velocity of the object.
             vtype (Type): The type of the velocity unit.
         """
-        if velocity < 0:
-            raise ValueError("Velocity cannot be negative.")
 
         self.vtype = vtype
         self.velocity = velocity
@@ -107,22 +105,39 @@ class Velocity():
             return math.isclose(self.as_meters_per_second(), other.as_meters_per_second())
         if isinstance(other, (int, float)):
             return math.isclose(self.as_meters_per_second(), other)
-        if isinstance(other, np.ndarray):
+        if isinstance(other, np.ndarray) and other.shape == (3, 1):
             return math.isclose(self.as_meters_per_second(), other[0, 0])
         return False
+    
 
     def __sub__(self, other: object) -> 'Velocity':
         if isinstance(other, Velocity):
-            ms_result = self.as_meters_per_second() - other.as_meters_per_second()
-            return Velocity(ms_result, self.vtype)
+            ret = self.velocity - other.__type_to_value__(self.vtype)
+            return Velocity(ret, self.vtype)
+            
         if isinstance(other, (int, float)):
             return Velocity(self.velocity - other, self.vtype)
         return NotImplemented
 
     def __add__(self, other: object) -> 'Velocity':
         if isinstance(other, Velocity):
-            ms_result = self.as_meters_per_second() + other.as_meters_per_second()
-            return Velocity(ms_result, self.vtype)
+            ret = self.velocity + other.__type_to_value__(self.vtype)
+            return Velocity(ret, self.vtype)
         if isinstance(other, (int, float)):
             return Velocity(self.velocity + other, self.vtype)
         return NotImplemented
+
+    def __type_to_value__(self, type:Type):
+        """Return the conversion method mapped to `Type`"""
+        if type == self.Type.MS:
+            return self.as_meters_per_second()
+        if type == self.Type.FS:
+            return self.as_feet_per_second()
+        if type == self.Type.KMH:
+            return self.as_kilometers_per_hour()
+        if type == self.Type.KNOTS:
+            return self.as_knots()
+        if type == self.Type.MPH:
+            return self.as_miles_per_hour()
+        if type == self.Type.MACH:
+            return self.as_mach()
