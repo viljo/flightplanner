@@ -171,7 +171,6 @@ class FlightEvent:
             increment = np.array([[r*np.sin(omega * deltat)], [-r*(1-np.cos(omega * deltat))], [0]])
             increment = self.R@increment
             x[:, i+1] = x[:, 0] + increment.reshape((3, ))
-        delta_phi = -delta_phi 
 
         #  Update rotation matix
         R = self.R@rotationMatrix(-delta_phi)

@@ -114,14 +114,15 @@ class FlightPath():
                 #Add initial position
                 x[:,i] = x[:,i] + previous_event_last_position.reshape((3,))
 
-            #Update variables for next loop
-            previous_event_last_position = x[:,0].reshape((3,1))
-            previous_event_rotation = R
             #Update initial position and rotation of the event
             event.set_initial_position(x[:,0].reshape((3,1)))
             event.R = R
             #Add to list
-            position_and_rotations = [[x,R]] + position_and_rotations
+            position_and_rotations.insert(0,(x,previous_event_rotation))
+            #Update variables for next loop
+            previous_event_last_position = x[:,0].reshape((3,1))
+            previous_event_rotation = R
+
 
         #Update variables for
         previous_event_last_position = self.initial_position
