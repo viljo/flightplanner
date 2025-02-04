@@ -127,17 +127,17 @@ class Velocity():
             return Velocity(self.velocity + other, self.vtype)
         return NotImplemented
 
-    def __type_to_value__(self, type:Type):
+    def __type_to_value__(self, vtype:Type):
         """Return the conversion method mapped to `Type`"""
-        if type == self.Type.MS:
+        if vtype == self.Type.MS:
             return self.as_meters_per_second()
-        if type == self.Type.FS:
+        if vtype == self.Type.FS:
             return self.as_feet_per_second()
-        if type == self.Type.KMH:
+        if vtype == self.Type.KMH:
             return self.as_kilometers_per_hour()
-        if type == self.Type.KNOTS:
+        if vtype == self.Type.KNOTS:
             return self.as_knots()
-        if type == self.Type.MPH:
+        if vtype == self.Type.MPH:
             return self.as_miles_per_hour()
-        if type == self.Type.MACH:
+        if vtype == self.Type.MACH:
             return self.as_mach()
