@@ -154,7 +154,7 @@ class FlightEvent:
         velocity_change_step = self.delta_velocity.as_meters_per_second() / self.N
         x[:, 0] = self.initial_position.reshape((3, ))
         v = self.velocity.as_vector()
-        step = (self.R@(np.add(np.multiply(v, self.dt), velocity_change_step))).reshape((3,))
+        step = (self.R@( v * self.dt + velocity_change_step **2 / 2)).reshape((3,))
         for i in range(0, self.N-1):
             x[:, i+1] = x[:, i] + step
         R = self.R  # Rotation stays the same for straight flight

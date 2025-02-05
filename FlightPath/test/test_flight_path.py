@@ -601,8 +601,8 @@ def test_flight_path_velocity_increase_between_events():
     assert FE2.end_velocity() == new_velocity
     step = FE2.delta_velocity.as_meters_per_second() / FE2.N
     fe1_length = initial_velocity.as_meters_per_second() * FE1.duration()
-    fe2_length = FE2.duration() * initial_velocity.as_meters_per_second() + (step * FE2.N+1)
-    assert int(FP.length()) == int(fe1_length + fe2_length)
+    fe2_length = FE2.duration() * FE2.velocity.as_meters_per_second() + (step * FE2.N+1)
+    assert FP.length() == fe1_length + fe2_length
 
 def test_flight_path_velocity_decrease_between_events():
     initial_velocity = Velocity(200)
@@ -618,10 +618,19 @@ def test_flight_path_velocity_decrease_between_events():
 
     assert FE1.velocity == initial_velocity
     assert FE2.end_velocity()  == new_velocity
-    step = FE2.delta_velocity.as_meters_per_second() / FE2.N
-    fe1_length = initial_velocity.as_meters_per_second() * FE1.duration()
-    fe2_length = FE1.duration() * initial_velocity.as_meters_per_second() + (step * FE2.N+1)
-    assert int(FP.length()) == int(fe1_length + fe2_length)
+    velocity_change_step = FE2.delta_velocity.as_meters_per_second() / FE2.N
+    print(velocity_change_step)
+    step = (velocity_change_step) /2
+    print(step)
+    fe1_length = FE1.velocity.as_meters_per_second() * FE1.duration()
+    assert fe1_length == 2000
+    assert FE1.length() == 2000
+    fe2_length = FE2.duration() * (FE2.velocity + FE2.end_velocity()).as_meters_per_second() / 2
+    assert fe2_length == 1750
+    assert FE2.length() == 1750
+
+    assert fe2_length < fe1_length
+    assert np.isclose(FP.length(), fe1_length + fe2_length)
 
 def test_flight_path_event_made_from_events_initial_position_and_rotation_has_correct_shape():
     FP = FlightPath(initial_position=np.array([[3.78],[-432.0],[400.2]]), initial_velocity=Velocity(150))
