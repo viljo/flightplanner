@@ -14,7 +14,8 @@ from qgis.PyQt.QtWidgets import (QWidget,
 from qgis.gui import QgsDockWidget
 from qgis.core import Qgis, QgsPoint
 from ..FlightPath import FlightPath
-from .Components.SaveCancelBox import SaveCancelBox
+from .Components.PanelButtons import PanelButtons
+from .Components.VelocityInput import VelocityInput
 
 class FlightPathEditor(QgsDockWidget):
     """A widget for adding the first flight path to the flight manager."""
@@ -55,11 +56,9 @@ class FlightPathEditor(QgsDockWidget):
         else:
             self.z_input.setText("0,0")
 
-        self.velocity_input = QLineEdit()
-        self.velocity_input.setText("100")
-        self.velocity_input.setValidator(QIntValidator(0, 1000))
+        self.velocity_input = VelocityInput()
 
-        layout.addRow("Velocity [m/s]:", self.velocity_input)
+        layout.addRow("Velocity:", self.velocity_input)
 
         self.heading = QLineEdit()
         self.heading.setText("0")
@@ -70,13 +69,12 @@ class FlightPathEditor(QgsDockWidget):
         layout.addRow("Y", self.y_input)
         layout.addRow("Z", self.z_input)
 
-        self.save_cancel = SaveCancelBox()
-        # self.save_cancel.setAlignment(Qt.AlignRight)
-        self.save_cancel.accepted.connect(self.__add_path)
-        self.save_cancel.cancelled.connect(self.__cancel_path)
+        self.panel_buttons = PanelButtons()
+        self.panel_buttons.accepted.connect(self.__add_path)
+        self.panel_buttons.cancelled.connect(self.__cancel_path)
 
         self.top_layout.addLayout(layout)
-        self.top_layout.addLayout(self.save_cancel)
+        self.top_layout.addLayout(self.panel_buttons)
 
     def setPoint(self, point: QgsPoint):
         """Set the starting point of the flight path.
@@ -93,7 +91,7 @@ class FlightPathEditor(QgsDockWidget):
 
     def __add_path(self):
         """Add the flight path to the flight manager."""
-        velocity = int(self.velocity_input.text())
+        velocity = self.velocity_input.velocity().as_meters_per_second()
         x = float(self.x_input.text().replace(",", "."))
         y = float(self.y_input.text().replace(",", "."))
         z = float(self.z_input.text().replace(",", "."))
@@ -107,7 +105,7 @@ class FlightPathEditor(QgsDockWidget):
                                               inclination=0
                                               )
                                    )
-            self.save_cancel.set_modify_text()
+            self.panel_buttons.set_update_text()
         except (AssertionError, ValueError) as e:
             self.event_input_failed.emit(Qgis.MessageLevel.Warning, str(e))
 

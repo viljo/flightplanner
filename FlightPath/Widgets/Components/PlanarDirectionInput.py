@@ -6,10 +6,16 @@ from qgis.PyQt.QtWidgets import (QHBoxLayout, QRadioButton, QFormLayout,
 from FlightPath import FlightEvent
 
 class PlanarDirectionInput(QFormLayout):
+    """A form for inputting planar direction."""
 
     selectionChanged = pyqtSignal(FlightEvent.Direction)
 
     def __init__(self, parent=None):
+        """Initialize the PlanarDirectionInput.
+
+        Args:
+            parent: (QWidget | None)
+        """
         super().__init__(parent)
         self.left_turn = QRadioButton("Left")
         self.right_turn = QRadioButton("Right")
@@ -73,4 +79,10 @@ class PlanarDirectionInput(QFormLayout):
 
     def clear(self):
         self.banking_angle.setEnabled(False)
+        self.setEnabled(True)
         self.set_input(0.0, FlightEvent.Direction.NONE)
+
+    def setEnabled(self, enabled: bool):
+        self.left_turn.setEnabled(enabled)
+        self.right_turn.setEnabled(enabled)
+        self.no_turn.setEnabled(enabled)

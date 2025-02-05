@@ -9,6 +9,7 @@ class FlightEventInput(QWidget):
     event_saved = pyqtSignal(FlightEvent)
     event_modified = pyqtSignal(FlightEvent)
     event_input_failed = pyqtSignal(Qgis.MessageLevel, str)
+    event_removed = pyqtSignal(FlightEvent)
     def refresh(self):
         """Refresh the form to its initial state."""
 
@@ -17,3 +18,6 @@ class FlightEventInput(QWidget):
 
     def save_event(self):
         """Save the current form data back to the event or create a new one."""
+
+    def __remove_current_event(self):
+        """Remove the currently selected event."""

@@ -12,7 +12,7 @@ Usage:
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtGui import QColor
 from qgis.gui import QgsMapTool, Qgis, QgisInterface, QgsMapMouseEvent, QgsRubberBand
-from qgis.core import QgsPoint, QgsMapLayer
+from qgis.core import QgsPoint, QgsMapLayer, QgsGeometry
 from FlightPath import FlightPath, FlightEvent
 from .Widgets.FlightEventTimeline import FlightEventTimeline
 from .Widgets.FlightEventEditor import FlightEventEditor
@@ -50,6 +50,7 @@ class CurveDrawingTool(QgsMapTool):
 
         self.event_dock_widget.event_modified.connect(self.__render_path)
         self.event_dock_widget.event_modified.connect(self.__eventSelectionChanged__)
+        self.event_dock_widget.event_removed.connect(self.__remove_event)
         self.gantt_chart.path_changed.connect(self.__render_path)
         canvas.currentLayerChanged.connect(self.__set_current_layer)
 
@@ -126,6 +127,12 @@ class CurveDrawingTool(QgsMapTool):
             canvas.window().addDockWidget(Qt.RightDockWidgetArea, self.event_dock_widget)
             self.event_dock_widget.show()
 
+    def __remove_event(self, flight_event: FlightEvent) -> None:
+        """Callback for when events are to be removed."""
+        self.gantt_chart.remove_event(flight_event)
+        self.__render_path()
+        self.__eventSelectionChanged__(None)
+
     def __add_new_event(self, flight_event: FlightEvent) -> None:
         """
         Add a new FlightEvent to the chart, 
@@ -164,7 +171,7 @@ class CurveDrawingTool(QgsMapTool):
         self.highlight_band.reset()
         for e in path:
             if e is event:
-                self.highlight_band.addGeometry(e.as_geometry())
+                self.highlight_band.addGeometry(QgsGeometry.fromPolyline(e.as_linestring().points()))
                 break
         canvas.refresh()
 
