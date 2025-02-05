@@ -585,6 +585,45 @@ def test_flight_path_events_has_same_shape_as_flight_event():
     assert np.allclose(x1[:,0].reshape((3,1)), FP.initial_position, rtol=1e-10, atol=1e-10) 
     assert np.allclose(x2[:,-1].reshape((3,1)), FP.initial_position, rtol=1e-10, atol=1e-10) 
 
+
+def test_flight_path_velocity_increase_between_events():
+    initial_velocity = Velocity(150)
+    new_velocity = Velocity(200)
+    FP = FlightPath(initial_position=np.zeros((3,1)), initial_velocity=initial_velocity)
+
+    FE1 = FlightEvent(start_time=0, end_time=10)
+    FE2 = FlightEvent(start_time=10, end_time=20, delta_velocity=new_velocity - initial_velocity)
+
+    FP.add_event(FE1)
+    FP.add_event(FE2)
+
+    assert FE1.velocity == initial_velocity
+    assert FE2.end_velocity() == new_velocity
+    step = FE2.delta_velocity.as_meters_per_second() / FE2.N
+    fe1_length = initial_velocity.as_meters_per_second() * FE1.duration()
+    fe2_length = FE2.duration() * initial_velocity.as_meters_per_second() + (step * FE2.N+1)
+    assert int(FP.length()) == int(fe1_length + fe2_length)
+
+def test_flight_path_velocity_decrease_between_events():
+    initial_velocity = Velocity(200)
+    new_velocity = Velocity(150)
+    delta_velocity = new_velocity - initial_velocity
+    FP = FlightPath(initial_position=np.zeros((3,1)), initial_velocity=initial_velocity)
+
+    FE1 = FlightEvent(start_time=0, end_time=10)
+    FE2 = FlightEvent(start_time=10, end_time=20, delta_velocity=delta_velocity)
+
+    FP.add_event(FE1)
+    FP.add_event(FE2)
+
+    assert FE1.velocity == initial_velocity
+    assert FE2.end_velocity()  == new_velocity
+    step = FE2.delta_velocity.as_meters_per_second() / FE2.N
+    fe1_length = initial_velocity.as_meters_per_second() * FE1.duration()
+    fe2_length = FE1.duration() * initial_velocity.as_meters_per_second() + (step * FE2.N+1)
+    assert int(FP.length()) == int(fe1_length + fe2_length)
+
+def test_flight_path_event_made_from_events_initial_position_and_rotation_has_correct_shape():
     FP = FlightPath(initial_position=np.array([[3.78],[-432.0],[400.2]]), initial_velocity=Velocity(150))
 
     FE1 = FlightEvent(start_time=0, end_time=10,direction=FlightEvent.Direction.LEFT, theta=0.3)
