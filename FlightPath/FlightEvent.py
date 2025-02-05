@@ -154,7 +154,7 @@ class FlightEvent:
         velocity_change_step = self.delta_velocity.as_meters_per_second() / self.N
         x[:, 0] = self.initial_position.reshape((3, ))
         v = self.velocity.as_vector()
-        step = (self.R@(np.subtract(np.multiply(v, self.dt), velocity_change_step))).reshape((3,))
+        step = (self.R@(np.add(np.multiply(v, self.dt), velocity_change_step))).reshape((3,))
         for i in range(0, self.N-1):
             x[:, i+1] = x[:, i] + step
         R = self.R  # Rotation stays the same for straight flight
@@ -248,7 +248,7 @@ class FlightEvent:
             theta (float, optional): The banking angle, in degrees, for the flight event. Must be between 0 and 60. Defaults to 0.0.
             etype (FlightEvent.Type, optional): The type of the flight event. Defaults to FlightEvent.Type.BY_DURATION.
             delta_elevation (int, optional): The elevation change for the flight event. Defaults to 0.
-            delta_velocity (int, optional): The velocity change for the flight event. Defaults to 0.
+            delta_velocity (Velocity, optional): The velocity change for the flight event. Defaults to Velocity(0).
             R (np.ndarray | None, optional): The rotation matrix for the flight event. Defaults to None.
             isActive (bool, optional): Whether the flight event is active. Defaults to True.
             dt (float, optional): The time step for the flight event. Defaults to FlightEvent.DEFAULT_DT.
@@ -296,7 +296,7 @@ class FlightEvent:
 
     def end_velocity(self) -> Velocity:
         """Return calculated end velocity."""
-        return self.velocity - self.delta_velocity
+        return self.velocity + self.delta_velocity
 
     def duration(self):
         """

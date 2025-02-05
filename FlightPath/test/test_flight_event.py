@@ -105,7 +105,7 @@ def test_flight_event_direction_right():
 
 def test_flight_event_right_turn():
     velocity = 150
-    FE = FlightEvent(start_time=0, end_time=10, velocity=Velocity(velocity), direction=FlightEvent.Direction.RIGHT, theta=30)
+    FE = FlightEvent(start_time=0, end_time=10, velocity=Velocity(velocity), direction=FlightEvent.Direction.RIGHT, theta=np.radians(30))
     FE.set_initial_position(np.zeros((3,1)))
     x, R = FE.render_function()
 
@@ -117,7 +117,7 @@ def test_flight_event_right_turn():
     r = velocity**2/(g*np.tan(FE.theta))
     omega = g*np.tan(FE.theta)/velocity
     delta_phi = -omega * FE.duration()  # Negative for right turn
-    expected_R = rotationMatrixAroundZaxis(delta_phi)
+    expected_R = rotationMatrix(delta_phi)
     assert np.allclose(R, expected_R, rtol=1e-10)
     expected_pos = [
         r*np.sin(omega * FE.duration()),
@@ -125,12 +125,12 @@ def test_flight_event_right_turn():
         0
     ]
     final_pos = x[:,-1]
-    assert np.allclose(final_pos, expected_pos, rtol=1e-2)
+    assert np.allclose(final_pos, expected_pos)
 
 
 def test_flight_event_left_turn():
     velocity = 150
-    FE = FlightEvent(start_time=0, end_time=10, velocity=Velocity(velocity), direction=FlightEvent.Direction.LEFT, theta=45)
+    FE = FlightEvent(start_time=0, end_time=10, velocity=Velocity(velocity), direction=FlightEvent.Direction.LEFT, theta=np.radians(45))
     FE.set_initial_position(np.zeros((3,1)))
     x, R = FE.render_function()
 
@@ -139,8 +139,8 @@ def test_flight_event_left_turn():
     r = velocity**2/(g*np.tan(FE.theta))
     omega = g*np.tan(FE.theta)/velocity
     delta_phi = omega * FE.duration()  # Positive for left turn
-    expected_R = rotationMatrix(delta_phi)
-    assert np.allclose(R, expected_R, rtol=1e-10)
+    expected_R = FE.R@rotationMatrix(delta_phi)
+    assert np.allclose(R, expected_R)
 
     final_pos = x[:,-1]
     expected_pos = FE.initial_position + [
@@ -148,7 +148,7 @@ def test_flight_event_left_turn():
         r*(1-np.cos(delta_phi)),
         0
     ]
-    assert np.allclose(final_pos, expected_pos, rtol=1e-2)
+    assert np.allclose(final_pos, expected_pos)
 
 def test_flight_event_turn_rotation():
     FE = FlightEvent(start_time=0, end_time=10, velocity=Velocity(150), direction=FlightEvent.Direction.RIGHT, theta=30)

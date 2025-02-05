@@ -73,7 +73,38 @@ def test_rotationMatixAroundZaxis_multiplication():
 
     assert np.allclose(R0@R1@R2,R0, rtol=1e-10, atol=1e-10)
     assert np.allclose(R1@R2@R0,R0, rtol=1e-10, atol=1e-10)
+    assert np.allclose(R1@R0@R2,R0, rtol=1e-10, atol=1e-10)
 
-    assert np.allclose(R1@R2@R0,R0, rtol=1e-10, atol=1e-10)
+
+def test_rotationMatixAroundZaxis_multiplication_transpose():
+    theta = np.radians(30)
+
+    R0 = rotationMatixAroundZaxis(np.radians(20))
+    R1 = rotationMatixAroundZaxis(theta)
+    R2 = rotationMatixAroundZaxis(-theta)
+
+    assert np.allclose(R0@R1@np.transpose(R1),R0, rtol=1e-10, atol=1e-10)
+    assert np.allclose(R0@np.transpose(R1)@R1,R0, rtol=1e-10, atol=1e-10)
+
+    assert np.allclose(R1@np.transpose(R1)@R0,R0, rtol=1e-10, atol=1e-10)
+    assert np.allclose(np.transpose(R1)@R1@R0,R0, rtol=1e-10, atol=1e-10)
+
+    assert np.allclose(R1@R0@np.transpose(R1),R0, rtol=1e-10, atol=1e-10)
+    assert np.allclose(np.transpose(R1)@R0@R1,R0, rtol=1e-10, atol=1e-10)
+
+    assert np.allclose(np.transpose(R1)@R0@R1,R0, rtol=1e-10, atol=1e-10)
+    assert np.allclose(R1@R0@np.transpose(R1),R0, rtol=1e-10, atol=1e-10)
+
+    assert np.allclose(np.transpose(R2)@R0@R2,R0, rtol=1e-10, atol=1e-10)
+    assert np.allclose(R2@R0@np.transpose(R2),R0, rtol=1e-10, atol=1e-10)
+
 
    
+def test_rotationMatixAroundZaxis_multiplication_transpose_is_same_as_negative_angle():
+    theta = np.radians(30)
+
+    R1 = rotationMatixAroundZaxis(theta)
+    R2 = rotationMatixAroundZaxis(-theta)
+
+    assert np.allclose(R1.transpose(),R2, rtol=1e-10, atol=1e-10)
+
