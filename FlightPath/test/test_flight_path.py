@@ -600,9 +600,13 @@ def test_flight_path_velocity_increase_between_events():
     assert FE1.velocity == initial_velocity
     assert FE2.end_velocity() == new_velocity
     step = FE2.delta_velocity.as_meters_per_second() / FE2.N
-    fe1_length = initial_velocity.as_meters_per_second() * FE1.duration()
-    fe2_length = FE2.duration() * FE2.velocity.as_meters_per_second() + (step * FE2.N+1)
-    assert FP.length() == fe1_length + fe2_length
+    fe1_length = FE1.velocity.as_meters_per_second() * FE1.duration()
+    fe2_length = FE2.duration() * (FE2.velocity.as_meters_per_second()+FE2.end_velocity().as_meters_per_second())*0.5
+    expected_length = fe1_length + fe2_length
+    assert FP.length()  == FE1.length() + FE2.length()
+    assert FE1.length() == 1500
+    assert FE2.length() == 1750
+    assert FP.length() == expected_length
 
 def test_flight_path_velocity_decrease_between_events():
     initial_velocity = Velocity(200)
