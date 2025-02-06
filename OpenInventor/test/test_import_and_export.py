@@ -1,5 +1,6 @@
+# pylint: disable=missing-module-docstring
+# pylint: disable=missing-function-docstring
 import OpenInventor as oi
-from qgis.core import QgsPoint
 data = """Separator {
     DrawStyle {
         linewidth 2.0

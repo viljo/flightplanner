@@ -1,6 +1,8 @@
-from FlightPath.curve_calculations import rotationMatrix, rotationMatixAroundZaxis
+# pylint: disable=missing-module-docstring
+# pylint: disable=missing-function-docstring
 import random
 import numpy as np
+from FlightPath.curve_calculations import rotationMatrix, rotationMatrixAroundZaxis
 
 
 def test_rotationMatix_is_square():
@@ -67,9 +69,9 @@ def test_rotation_matrix_zero_angles():
 def test_rotationMatixAroundZaxis_multiplication():
     theta = np.radians(30)
 
-    R0 = rotationMatixAroundZaxis(np.radians(20))
-    R1 = rotationMatixAroundZaxis(theta)
-    R2 = rotationMatixAroundZaxis(-theta)
+    R0 = rotationMatrixAroundZaxis(np.radians(20))
+    R1 = rotationMatrixAroundZaxis(theta)
+    R2 = rotationMatrixAroundZaxis(-theta)
 
     assert np.allclose(R0@R1@R2,R0, rtol=1e-10, atol=1e-10)
     assert np.allclose(R1@R2@R0,R0, rtol=1e-10, atol=1e-10)
@@ -79,9 +81,9 @@ def test_rotationMatixAroundZaxis_multiplication():
 def test_rotationMatixAroundZaxis_multiplication_transpose():
     theta = np.radians(30)
 
-    R0 = rotationMatixAroundZaxis(np.radians(20))
-    R1 = rotationMatixAroundZaxis(theta)
-    R2 = rotationMatixAroundZaxis(-theta)
+    R0 = rotationMatrixAroundZaxis(np.radians(20))
+    R1 = rotationMatrixAroundZaxis(theta)
+    R2 = rotationMatrixAroundZaxis(-theta)
 
     assert np.allclose(R0@R1@np.transpose(R1),R0, rtol=1e-10, atol=1e-10)
     assert np.allclose(R0@np.transpose(R1)@R1,R0, rtol=1e-10, atol=1e-10)
@@ -98,13 +100,10 @@ def test_rotationMatixAroundZaxis_multiplication_transpose():
     assert np.allclose(np.transpose(R2)@R0@R2,R0, rtol=1e-10, atol=1e-10)
     assert np.allclose(R2@R0@np.transpose(R2),R0, rtol=1e-10, atol=1e-10)
 
-
-   
 def test_rotationMatixAroundZaxis_multiplication_transpose_is_same_as_negative_angle():
     theta = np.radians(30)
 
-    R1 = rotationMatixAroundZaxis(theta)
-    R2 = rotationMatixAroundZaxis(-theta)
+    R1 = rotationMatrixAroundZaxis(theta)
+    R2 = rotationMatrixAroundZaxis(-theta)
 
     assert np.allclose(R1.transpose(),R2, rtol=1e-10, atol=1e-10)
-
