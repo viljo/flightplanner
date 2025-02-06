@@ -37,13 +37,20 @@ class Track():
 
     def as_geometry(self) -> QgsGeometry:
         """Return the track as a QgsGeometry object."""
-        return QgsGeometry.collectGeometry([QgsGeometry.fromPolyline(self.main_line.points()), QgsGeometry.fromPolyline(self.t0_marker.points()), self.addons, self.time_markers])
+        return QgsGeometry.collectGeometry(
+            [
+                QgsGeometry.fromPolyline(self.main_line.points()),
+                QgsGeometry.fromPolyline(self.t0_marker.points()),
+                self.addons, self.time_markers
+            ]
+        )
 
     def as_linestring(self) -> QgsLineString:
         """Return the track as a QgsLineString object."""
         return self.main_line
 
     def __add_t0_marker(self, path: FlightPath) -> QgsLineString:
+        """Add a marker at the t0 position."""
         d = path.get_active_path()[0].addon.value * 2 if path.get_active_path() else 50
 
         perp_heading = math.atan2(path.R[1, 0], path.R[1, 1]) + math.radians(90)

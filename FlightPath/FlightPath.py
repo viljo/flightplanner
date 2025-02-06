@@ -4,8 +4,9 @@ Classes:
     FlightPath: Represents a flight path and provides methods to render and manipulate it."""
 import numpy as np
 from qgis.core import QgsLineString, QgsPoint
+from Units.Velocity import Velocity
+from FlightPath.FlightEvent import FlightEvent
 from .curve_calculations import rotationMatrix
-from .FlightEvent import FlightEvent
 
 
 class FlightPath():
@@ -15,7 +16,12 @@ class FlightPath():
     It provides methods to render and plot the flight path.
     """
 
-    def __init__(self, initial_position: np.ndarray, initial_velocity: np.ndarray | float, heading: float | None = None, inclination: float | None = None):
+    def __init__(self,
+                 initial_position: np.ndarray,
+                 initial_velocity: Velocity,
+                 heading: float | None = None,
+                 inclination: float | None = None
+                 ):
         """
         Initializes a `FlightPath` object with the given parameters.
 
@@ -40,13 +46,7 @@ class FlightPath():
 
         assert initial_position.shape == (3,1), "Initial position must be a 3D vector."
         self.initial_position = initial_position
-        if isinstance(initial_velocity, np.ndarray):
-            assert initial_velocity.shape == (3, 1), "Velocity must be 3x1 vector."
-            self.initial_velocity = initial_velocity
-        else:
-            self.initial_velocity = np.zeros((3, 1))
-            assert initial_velocity > 0, "Velocity must be positive."
-            self.initial_velocity[0, 0] = initial_velocity
+        self.initial_velocity = initial_velocity
 
         if heading is None:
             heading = 0
@@ -108,7 +108,7 @@ class FlightPath():
             R = np.transpose(R)@previous_event_rotation
             for i in range(x.shape[1]):
                 #Subtract last postition from the vector
-                x[:,i] = x[:,i] - x[:,-1] 
+                x[:,i] = x[:,i] - x[:,-1]
                 #Apply rotation
                 x[:,i] = R@x[:,i]
                 #Add initial position
@@ -138,7 +138,7 @@ class FlightPath():
             previous_event_last_position = x[:,-1].reshape((3,1))
             #Add to list
             position_and_rotations.append((x,R))
-       
+
         return position_and_rotations
 
     def as_linestring(self) -> QgsLineString:
@@ -187,40 +187,33 @@ class FlightPath():
             A flight event can only be added inside another FlightEvent and within
             the FlightPath itself.
 
-            Is not responsible for updating rotation matices of FlightEvents (that is done by render())
+            Is not responsible for updating rotation matices of FlightEvents
+            (that is done by render())
         """
         assert not new_event.overlaps_t0(), "New event start_time must not overlap t=0"
+        new_event.velocity = self.initial_velocity
 
         if new_event.isInPositiveTimeDomain():
             if not self.positive_flight_events:
                 assert new_event.start_time == 0, "First event must adhere to t=0"
-                self.positive_flight_events.append(new_event)
             else:
-                assert new_event.succeeds(self.positive_flight_events[-1]), f"New event (start_time={new_event.start_time}, end_time={new_event.end_time}) is not eligiable to add to path, where last event has end time={self.positive_flight_events[-1].end_time}"
-                self.positive_flight_events.append(new_event)
+                previous_event = self.positive_flight_events[-1]
+                assert new_event.succeeds(previous_event),(
+                    f"New event (start_time={new_event.start_time}, end_time={new_event.end_time})"
+                    f"is not eligiable to add to path, where last event has end time={previous_event.end_time}")
+                new_event.velocity = previous_event.end_velocity()
+            self.positive_flight_events.append(new_event)
         else:
             if not self.negative_flight_events:
                 assert new_event.end_time == 0, "First event must adhere to t=0"
-                self.negative_flight_events.append(new_event)
             else:
-                assert new_event.preceedes(self.negative_flight_events[-1]), f"New event (start_time={new_event.start_time}, end_time={new_event.end_time}) is not eligiable to add to path, where last event has start time={self.negative_flight_events[-1].start_time}"
-                self.negative_flight_events.append(new_event)
+                previous_event = self.negative_flight_events[-1]
+                assert new_event.preceedes(previous_event),(
+                    f"New event (start_time={new_event.start_time}, end_time={new_event.end_time})"
+                    f"is not eligiable to add to path, where last event has start time={previous_event.start_time}")
+                new_event.velocity = previous_event.end_velocity()
+            self.negative_flight_events.append(new_event)
 
-        # Have event velocity be set the the initial velocity of the path
-        # TODO Fix event velocity handling
-        new_event.velocity = self.initial_velocity
-
-    def event_cmp_func(current_event: FlightEvent, next_event: FlightEvent):
-        """ Compares current event with upcoming event, ensuring physical quantities are being adhered to """
-
-        # Events starting in t=0, need to adhere to initial settings of the path? Add self as input?
-
-        # Conservation of position, ensured by path itself. 
-
-        # Conservation of momentum p = mv. Since mass is the same 
-
-
-        
 
     def __iter__(self):
         """Return an iterator object that can be used to iterate over the flight events in the flight path."""

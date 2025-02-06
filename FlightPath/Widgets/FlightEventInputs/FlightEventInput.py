@@ -1,3 +1,4 @@
+#pylint: disable=missing-module-docstring
 from qgis.PyQt.QtWidgets import (QWidget)
 from qgis.PyQt.QtCore import (pyqtSignal)
 from qgis.gui import Qgis
@@ -20,4 +21,5 @@ class FlightEventInput(QWidget):
         """Save the current form data back to the event or create a new one."""
 
     def __remove_current_event(self):
+        #pylint: disable=unused-private-member
         """Remove the currently selected event."""

@@ -69,13 +69,19 @@ class ElevationDirectionInput(QFormLayout):
         return  (int(self.elevation_change_input.text()), FlightEvent.Direction(self.button_group.checkedId()))
 
     def set_input(self, value:int, direction:FlightEvent.Direction) -> None:
+        """Set the input value and direction of the ElevationDirectionInput widget."""
         self.set_direction(direction)
         self.elevation_change_input.setText(str(value))
 
     def set_direction(self, direction: FlightEvent.Direction) -> None:
+        """
+        Set the `direction` of the ElevationDirectionInput widget.
+        I.e select the radio button mapped to the `direction`.\
+        """
         self.button_group.button(direction).setChecked(True)
 
     def direction_text(self) -> str:
+        """Return the text of the currently selected radio button."""
         return self.button_group.button(self.checkedId()).text()
 
     def clear(self):
