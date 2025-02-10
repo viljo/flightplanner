@@ -134,7 +134,7 @@ def convert_to_meters_per_second_squared(value, unit: AccelerationUnit):
     """
     if unit == AccelerationUnit.FEET_PER_SECOND_SQUARED:
         return value * 0.3048
-    elif unit == 'g'
+    elif unit == 'g':
         return value * 9.81
     elif unit == AccelerationUnit.STANDARD_GRAVITY_SWEDEN:
         return value * 9.82
