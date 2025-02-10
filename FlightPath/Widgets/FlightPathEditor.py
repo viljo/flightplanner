@@ -117,3 +117,11 @@ class FlightPathEditor(QgsDockWidget):
 
     def __cancel_path(self):
         """Cancel adding the flight path."""
+        self.clear()
+
+    def clear(self):
+        """Reset widget to its default state."""
+        self.panel_buttons.clear()
+        self.x_input.clear()
+        self.y_input.clear()
+        self.z_input.clear()

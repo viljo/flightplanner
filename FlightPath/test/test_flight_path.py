@@ -169,8 +169,8 @@ def test_flight_path_remove_nonexistent_event():
 
 def test_flight_path_remove_all_events():
     FP = FlightPath(initial_position=np.zeros((3,1)), initial_velocity=Velocity(150))
-    FE1 = FlightEvent(start_time=0, end_time=10)
-    FE2 = FlightEvent(start_time=10, end_time=20)
+    FE1 = FlightEvent(start_time=-10, end_time=0)
+    FE2 = FlightEvent(start_time=0, end_time=10)
     FP.add_event(FE1)
     FP.add_event(FE2)
 
@@ -652,3 +652,42 @@ def test_flight_path_event_made_from_events_initial_position_and_rotation_has_co
 
     assert np.allclose(x1, x1_remake, rtol=1e-10, atol=1e-10)
 
+def test_flight_path_add_discontinuous_event_throws_error():
+    FP = FlightPath(initial_position=np.array([[3.78],[-432.0],[400.2]]), initial_velocity=Velocity(150))
+    FE1 = FlightEvent(start_time=-10, end_time=10,direction=FlightEvent.Direction.LEFT, theta=0.3)
+    with pytest.raises(AssertionError):
+        FP.add_event(FE1)
+
+def test_flight_path_add_discontinuous_positive_events_throws_error():
+    FP = FlightPath(initial_position=np.array([[3.78],[-432.0],[400.2]]), initial_velocity=Velocity(150))
+    FE1 = FlightEvent(start_time=0, end_time=10,direction=FlightEvent.Direction.LEFT, theta=0.3)
+    FE2 = FlightEvent(start_time=20, end_time=30,direction=FlightEvent.Direction.LEFT, theta=0.3)
+    FP.add_event(FE1)
+    
+    with pytest.raises(AssertionError):
+        FP.add_event(FE2)
+
+def test_flight_path_add_discontinuous_negative_events_throws_error():
+    FP = FlightPath(initial_position=np.array([[3.78],[-432.0],[400.2]]), initial_velocity=Velocity(150))
+    FE1 = FlightEvent(start_time=-10, end_time=0,direction=FlightEvent.Direction.LEFT, theta=0.3)
+    FE2 = FlightEvent(start_time=-30, end_time=20,direction=FlightEvent.Direction.LEFT, theta=0.3)
+    FP.add_event(FE1)
+    
+    with pytest.raises(AssertionError):
+        FP.add_event(FE2)
+
+def test_flight_path_duration_is_zero_when_no_events_added():
+    FP = FlightPath(initial_position=np.array([[3.78],[-432.0],[400.2]]), initial_velocity=Velocity(150))
+    assert FP.duration() == 0
+
+def test_flight_path_length_is_zero_when_no_events_added():
+    FP = FlightPath(initial_position=np.array([[3.78],[-432.0],[400.2]]), initial_velocity=Velocity(150))
+    assert FP.length() == 0
+
+def test_flight_path_length_is_not_zero_when_events_are_inactive():
+    FP = FlightPath(initial_position=np.array([[3.78],[-432.0],[400.2]]), initial_velocity=Velocity(150))
+    assert FP.duration() == 0
+    FE1 = FlightEvent(start_time=0, end_time=10,direction=FlightEvent.Direction.LEFT, theta=0.3, isActive=False)
+    FP.add_event(FE1)
+    assert FP.duration() == 10
+    assert FP.length() == 1500

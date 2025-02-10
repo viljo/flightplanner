@@ -79,11 +79,15 @@ class CurveDrawingTool(QgsMapTool):
         Set the current layer to the given layer.
         """
         self.gantt_chart.set_current_id(layer.id())
+        if not self.pathIsInitialized(layer.id()):
+            self.event_dock_widget.hide()
+            if self.path_editor is None:
+                self.__write_log_message__(Qgis.MessageLevel.Critical, "path editor isnt initialized!")
+                return
+            self.path_editor.clear()
         self.gantt_chart.refresh(layer.name())
         self.event_dock_widget.refresh()
         self.__highlight_event_on_map(None)
-        if not self.pathIsInitialized(layer.id()):
-            self.event_dock_widget.hide()
 
     def __write_log_message__(self, messageLevel: Qgis.MessageLevel, error_message: str) -> None:
         """
