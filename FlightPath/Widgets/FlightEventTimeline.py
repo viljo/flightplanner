@@ -10,12 +10,14 @@ from qgis.PyQt.QtCore import (Qt,
 from qgis.PyQt.QtWidgets import (QGraphicsView,
                                  QGraphicsScene
                                  )
-from qgis.core import (Qgis, QgsVectorLayer, QgsFeature)
+from qgis.core import (Qgis,
+                       QgsVectorLayer
+                       )
 from qgis.gui import QgsDockWidget
 from FlightPath import FlightPath, FlightEvent
-from ..FlightPathHandler import FlightPathHandler
-from ..Track import Track
-from .FlightEventBlock import FlightEventBlock
+from FlightPath.FlightPathHandler import FlightPathHandler
+from FlightPath.Track import Track
+from FlightPath.Widgets.FlightEventBlock import FlightEventBlock
 
 
 class TimelineScene(QGraphicsScene):
@@ -306,13 +308,5 @@ class FlightEventTimeline(QgsDockWidget):
         if layer_id not in self.__flight_manager__:
             return
 
-        provider = layer.dataProvider()
-        assert provider is not None, "Layer has no data provider"
-        provider.truncate()
-
         track = Track(self.__flight_manager__.path(layer_id))
-        feature = QgsFeature()
-        feature.setGeometry(track.as_geometry())
-        provider.addFeatures([feature])
-        layer.updateExtents()
-        layer.triggerRepaint()
+        track.render(layer)
