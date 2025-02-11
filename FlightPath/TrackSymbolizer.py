@@ -41,7 +41,7 @@ class TrackInfo:
         self.addon: GeometrySymbol = GeometrySymbol(color, 0.5, Qt.PenStyle.DashLine)
         self.time_marker: GeometrySymbol = GeometrySymbol(QColor(100, 100, 100), 1)
 
-class FlightPathSymbolizer:
+class TrackSymbolizer:
     """
     A class representing a renderer for a flight path.
     """

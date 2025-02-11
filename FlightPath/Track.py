@@ -3,10 +3,12 @@ from qgis.core import (QgsGeometry,
                         QgsPoint,
                         QgsPointXY,
                         Qgis,
-                        QgsLineString
+                        QgsLineString,
+                        QgsVectorLayer
                         )
 from FlightPath import FlightPath
 from FlightPath.FlightEvent import FlightEvent
+from FlightPath.TrackSymbolizer import TrackSymbolizer
 
 
 class Track():
@@ -35,15 +37,14 @@ class Track():
             self.__add_time_markers__(total_duration, length, path.get_active_path()[0].addon.value)
         # self.__add_labels(event)
 
-    def as_geometry(self) -> QgsGeometry:
+    def geometries(self) -> list[QgsGeometry]:
         """Return the track as a QgsGeometry object."""
-        return QgsGeometry.collectGeometry(
-            [
+        return [
                 QgsGeometry.fromPolyline(self.main_line.points()),
                 QgsGeometry.fromPolyline(self.t0_marker.points()),
                 self.addons, self.time_markers
             ]
-        )
+        #)
 
     def as_linestring(self) -> QgsLineString:
         """Return the track as a QgsLineString object."""
@@ -146,3 +147,20 @@ class Track():
             ])
             # Add marker line to the track
             self.time_markers.addPart(marker_line, Qgis.GeometryType.Line)
+
+    def render(self, layer: QgsVectorLayer) -> None:
+        """
+        Render the track on the given layer.
+        """
+        # feature = QgsFeature()
+        layer.startEditing()
+        # track_geometries = self.geometries()
+        symbolizer = TrackSymbolizer(layer)
+        symbolizer.set_features(self.geometries())
+        layer.setRenderer(symbolizer.renderer)
+
+        # Commit changes to save edits
+        layer.commitChanges()
+
+        layer.updateExtents()
+        layer.triggerRepaint()
