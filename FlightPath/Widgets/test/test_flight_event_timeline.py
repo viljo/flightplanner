@@ -1,5 +1,5 @@
 #pylint disable=missing-function-docstring
-from os import path
+
 import numpy as np
 from qgis.PyQt.QtTest import QSignalSpy
 from qgis.core import QgsVectorLayer, QgsProject
@@ -39,14 +39,14 @@ def test_timeline_is_cleared_when_layer_is_changed(qapp):
     timeline.set_current_id(path_layer_1.id())
     timeline.refresh(path_layer_1.id())
     assert len(path_changed_spy) == 1
-    assert path_changed_spy[-1] == path_1
+    assert path_changed_spy[-1][0] == path_1
     assert timeline.currentId() == path_layer_1.id()
     assert timeline.path() == path_1
 
     timeline.set_current_id(path_layer_2.id())
     timeline.refresh(path_layer_2.id())
     assert len(path_changed_spy) == 2
-    assert path_changed_spy[-1] == path_2
+    assert path_changed_spy[-1][0] == path_2
     assert timeline.currentId() == path_layer_2.id()
     assert timeline.path() == path_2
 

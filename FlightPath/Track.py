@@ -1,9 +1,11 @@
 import math
+from operator import ne
 from qgis.core import (QgsGeometry,
                         QgsPoint,
                         QgsPointXY,
                         Qgis,
-                        QgsLineString
+                        QgsLineString,
+                        QgsGeometryUtils
                         )
 from FlightPath import FlightPath
 from FlightPath.FlightEvent import FlightEvent
@@ -115,34 +117,48 @@ class Track():
             length (float): The length of the track.
             width (float): The width of the track.
         """
-        points = [self.main_line.interpolatePoint(length * (d/duration)) for d in range(1, duration + 1)]
-        for i in range(0, len(points)-1):
-            # Get direction vector between current and next point
-            d = width
-            if i > 10:
-                if i % 30 != 0:
-                    continue
-                d = width * 4
 
-            current_point = points[i]
-            next_point = points[i+1]
-            assert current_point and next_point
-            dx = next_point.x() - current_point.x()
-            dy = next_point.y() - current_point.y()
+        points = [self.main_line.interpolatePoint(length * (d/duration)) for d in range(0, duration + 1)]
 
-            # Calculate perpendicular vector
-            perp_x = -dy
-            perp_y = dx
+        # Find t0 intersection point
+        t0_point = QgsGeometryUtils.closestPoint(self.main_line, self.t0_marker.interpolatePoint(self.t0_marker.length() / 2))
 
-            # Normalize and scale
-            length = (perp_x**2 + perp_y**2)**0.5
-            perp_x = (perp_x/length) * d
-            perp_y = (perp_y/length) * d
+        # Find closest point index to t0
+        t0_index = min(range(len(points)), key=lambda i: points[i].distance(t0_point))
+
+        current_point = points[0]
+        next_point = points[1]
+        assert current_point is not None, "Current point is None"
+        assert next_point is not None, "Next point is None"
+        dx = next_point.x() - current_point.x()
+        dy = next_point.y() - current_point.y()
+
+        # Calculate perpendicular vector
+        perp_x = -dy
+        perp_y = dx
+
+        # Normalize and scale
+        length = (perp_x**2 + perp_y**2)**0.5
+        perp_x = (perp_x/length)
+        perp_y = (perp_y/length)
+
+        # Add markers in both directions
+        for i, current_point in enumerate(points):
+            # Calculate marker size
+            d = width * 4 if abs(i - t0_index) % 30 == 0 else width
+
+            # Skip small markers except for every 10th
+            if abs(i - t0_index) > 10 and abs(i - t0_index) % 30 != 0:
+                continue
+
+            next_point = points[i+1] if i < len(points)-1 else points[i-1]
+
+            assert next_point is not None
+            assert current_point is not None
 
             # Create perpendicular marker line
             marker_line = QgsLineString([
-                QgsPoint(current_point.x() - perp_x, current_point.y() - perp_y),
-                QgsPoint(current_point.x() + perp_x, current_point.y() + perp_y)
+                QgsPoint(current_point.x() - perp_x * d, current_point.y() - perp_y * d),
+                QgsPoint(current_point.x() + perp_x * d, current_point.y() + perp_y * d)
             ])
-            # Add marker line to the track
             self.time_markers.addPart(marker_line, Qgis.GeometryType.Line)

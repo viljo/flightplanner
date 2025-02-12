@@ -2,7 +2,7 @@
 # pylint: disable=missing-function-docstring
 import pytest
 import numpy as np
-from qgis.core import QgsPoint
+from qgis.core import QgsPoint, QgsGeometryUtils
 from Units import Velocity
 from FlightPath import FlightPath, FlightEvent, Track
 
@@ -30,3 +30,13 @@ def test_straight_then_30_degree_to_the_left():
     endpoint = track.endPoint()
     assert int(endpoint.y()) == 9537
     assert int(endpoint.x()) == -2623
+
+def test_track_time_markers_is_centered_on_t0():
+    path = FlightPath(np.array([[0], [0], [0]]), Velocity(100))
+    path.add_event(FlightEvent(0, 100))
+    path.add_event(FlightEvent(-100, 0))
+    track = Track(path)
+    t0_point = QgsGeometryUtils.closestPoint(track.main_line, track.t0_marker.interpolatePoint(track.t0_marker.length() / 2))
+    # t0 should be in the middle of the path, because the path is symmetrical
+    mid_path = track.main_line.interpolatePoint(track.main_line.length() / 2)
+    assert t0_point == mid_path
