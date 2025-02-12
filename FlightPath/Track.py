@@ -126,22 +126,6 @@ class Track():
         # Find closest point index to t0
         t0_index = min(range(len(points)), key=lambda i: points[i].distance(t0_point))
 
-        current_point = points[0]
-        next_point = points[1]
-        assert current_point is not None, "Current point is None"
-        assert next_point is not None, "Next point is None"
-        dx = next_point.x() - current_point.x()
-        dy = next_point.y() - current_point.y()
-
-        # Calculate perpendicular vector
-        perp_x = -dy
-        perp_y = dx
-
-        # Normalize and scale
-        length = (perp_x**2 + perp_y**2)**0.5
-        perp_x = (perp_x/length)
-        perp_y = (perp_y/length)
-
         # Add markers in both directions
         for i, current_point in enumerate(points):
             # Calculate marker size
@@ -155,6 +139,17 @@ class Track():
 
             assert next_point is not None
             assert current_point is not None
+            dx = next_point.x() - current_point.x()
+            dy = next_point.y() - current_point.y()
+
+            # Calculate perpendicular vector
+            perp_x = -dy
+            perp_y = dx
+
+            # Normalize and scale
+            length = (perp_x**2 + perp_y**2)**0.5
+            perp_x = (perp_x/length)
+            perp_y = (perp_y/length)
 
             # Create perpendicular marker line
             marker_line = QgsLineString([
