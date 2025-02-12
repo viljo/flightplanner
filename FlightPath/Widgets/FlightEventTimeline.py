@@ -242,19 +242,20 @@ class FlightEventTimeline(QgsDockWidget):
         self.setWindowTitle(f"Flight Events [{name}]")
         if self.__flight_manager__.currentId in self.__flight_manager__:
             self.__refresh_table()
+        else:
+            self.timeline_view.clear()
 
     def __refresh_table(self):
         """Refresh the flight events table and update the display."""
         self.timeline_view.clear()
-        for flight_path in self.__flight_manager__:
-            for event in flight_path:
-                self.add_event_rectangle(event)
+        for event in self.__flight_manager__:
+            self.add_event_rectangle(event)
         self.timeline_view.auto_scale()
 
     def add_path(self, path: FlightPath):
         """Add a new flight path to the table and update the display."""
         self.__flight_manager__.add_path(path)
-    
+
     def modify_path(self, path: FlightPath):
         """Modify the current path."""
         self.__flight_manager__.modify_path(path)
@@ -265,15 +266,14 @@ class FlightEventTimeline(QgsDockWidget):
         Args:
             event (FlightEvent): The event to add
         """
-        try:
-            self.__flight_manager__.add_event(event)
-        except (AssertionError, ValueError) as e:
-            self.log_message.emit(Qgis.MessageLevel.Warning, str(e))
+        self.__flight_manager__.add_event(event)
 
-    def remove_event(self, event: FlightEvent):
+    def remove_event(self, event: FlightEvent | None):
         """Remove an event from the table and update the display.
         Args:
-            event (FlightEvent): The event to remove
+            event (FlightEvent | None): The event to remove
+        Note:
+            If event is None, no events will be removed.
         """
         if not event:
             return

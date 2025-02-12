@@ -34,17 +34,24 @@ class FlightPathHandler(QObject):
             self.flight_paths[self.currentId] = [path]
 
     def modify_path(self, path: FlightPath):
-        """Modify the current path using parameters from `path`."""
+        """Modify the current path using parameters from `path`.
+        
+        Args:
+            path (FlightPath): The new path to use.
+        Note:
+            Does not overwrite the current path. Instead, it modifies the current path using the parameters from `path`.
+            This method emits the `flight_path_changed` signal.
+        """
         current: FlightPath = self.flight_paths[self.currentId][0]
         current.initial_position = path.initial_position
         current.R = path.R
         current.initial_velocity = path.initial_velocity
 
         self.flight_path_changed.emit(path)
-    
+
     def remove_event(self, event: FlightEvent):
         """Remove `event` from the current path."""
-        current: FlightPath = self.flight_paths[self.currentId][0]
+        current: FlightPath = self.path()
         if event in current:
             current.remove_event(event)
 
@@ -53,6 +60,8 @@ class FlightPathHandler(QObject):
 
         Args:
             event (FlightEvent): The event to add.
+        Note:
+            Will not add event if the current id doess not exist.
         """
         if self.currentId in self.flight_paths:
             self.flight_paths[self.currentId][0].add_event(event)
@@ -80,17 +89,17 @@ class FlightPathHandler(QObject):
         self.currentId = layer_id
 
         if layer_id in self.flight_paths:
-            self.flight_path_changed.emit(self.flight_paths[layer_id][0])
+            self.flight_path_changed.emit(self[layer_id])
 
         return True
 
-    def __getitem__(self, layer_id) -> list[FlightPath]:
+    def __getitem__(self, layer_id) -> FlightPath:
         """Return a FlightPath based on `layer_id`."""
-        return self.flight_paths[layer_id]
+        return self.path(layer_id)
 
     def __iter__(self):
         """Return an iterator for the current layer id."""
-        return iter(self.flight_paths[self.currentId])
+        return iter(self[self.currentId])
 
     def __len__(self) -> int:
         """Return the ammount of FlightEvents connected to the current layer id."""

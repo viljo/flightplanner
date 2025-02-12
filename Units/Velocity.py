@@ -1,10 +1,11 @@
 from enum import IntEnum
 import math
+from typing import Callable
 import numpy as np
 
 class Velocity():
     """Wraps common velocity units and provides conversion methods."""
-    
+
     class Type(IntEnum):
         """Unit of velocity."""
         MS = 0
@@ -36,6 +37,7 @@ class Velocity():
             velocity (float): The velocity of the object.
             vtype (Type): The type of the velocity unit.
         """
+
         self.vtype = vtype
         self.velocity = velocity
 
@@ -93,11 +95,60 @@ class Velocity():
         """
         return np.array([[self.as_meters_per_second()], [0], [0]])
 
+    def is_zero(self) -> bool:
+        """
+        Return True if the velocity is zero, or very close to zero, meters per second.
+        """
+        return math.isclose(self.as_meters_per_second(), 0)
+
     def __eq__(self, other: object) -> bool:
         if isinstance(other, Velocity):
             return math.isclose(self.as_meters_per_second(), other.as_meters_per_second())
         if isinstance(other, (int, float)):
-            return math.isclose(self.as_meters_per_second(), other)
-        if isinstance(other, np.ndarray):
+            return math.isclose(self.velocity, other)
+        if isinstance(other, np.ndarray) and other.shape == (3, 1):
             return math.isclose(self.as_meters_per_second(), other[0, 0])
         return False
+
+    def __sub__(self, other: object) -> 'Velocity':
+        return __arithmetic_operation__(self, other, lambda x, y: x - y)
+
+    def __add__(self, other: object) -> 'Velocity':
+        return __arithmetic_operation__(self, other, lambda x, y: x + y)
+
+    def __mul__(self, other: object) -> 'Velocity':
+        return __arithmetic_operation__(self, other, lambda x, y: x * y)
+
+    def __truediv__(self, other: object) -> 'Velocity':
+        return __arithmetic_operation__(self, other, lambda x, y: x / y)
+
+def __type_to_value__(self: Velocity, vtype: Velocity.Type):
+    """Return the conversion method mapped to `Type`"""
+    if vtype == Velocity.Type.MS:
+        return self.as_meters_per_second()
+    if vtype == Velocity.Type.FS:
+        return self.as_feet_per_second()
+    if vtype == Velocity.Type.KMH:
+        return self.as_kilometers_per_hour()
+    if vtype == Velocity.Type.KNOTS:
+        return self.as_knots()
+    if vtype == Velocity.Type.MPH:
+        return self.as_miles_per_hour()
+    if vtype == Velocity.Type.MACH:
+        return self.as_mach()
+
+def __arithmetic_operation__(left: Velocity, right: object, operation:Callable[[float, float], float]) -> 'Velocity':
+    """Return the result of `operation`, using `left` and `right`.
+    
+    Args:
+        left(Velocity): The left-hand object. The returned `Velocity` will have its vtype set to `left.vtype`.
+        right(Velocity | int | float): The right-hand object used in the `operation`
+        operation(Callable[[float, float], float]): The `operation` to be called using `left` and `right`.
+        Most likely a lambda.
+    """
+    if isinstance(right, Velocity):
+        ret = operation(left.velocity, __type_to_value__(right, left.vtype))
+        return Velocity(ret, left.vtype)
+    if isinstance(right, (int, float)):
+        return Velocity(operation(left.velocity, right), left.vtype)
+    return NotImplemented

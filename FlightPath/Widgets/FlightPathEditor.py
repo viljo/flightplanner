@@ -1,3 +1,9 @@
+"""
+This module contains the FlightPathEditor, which is a dock widget that allows the user to edit a FlightPath object.
+The FlightPathEditor inherits from QgsDockWidget and provides a graphical interface for editing a FlightPath object.
+The FlightPathEditor provides methods for editing the FlightPath object, including adding and removing FlightEvents,
+and editing the FlightPath properties.
+"""
 import numpy as np
 from qgis.PyQt.QtCore import pyqtSignal, Qt
 from qgis.PyQt.QtGui import (QIntValidator,
@@ -91,7 +97,7 @@ class FlightPathEditor(QgsDockWidget):
 
     def __add_path(self):
         """Add the flight path to the flight manager."""
-        velocity = self.velocity_input.velocity().as_meters_per_second()
+        velocity = self.velocity_input.velocity()
         x = float(self.x_input.text().replace(",", "."))
         y = float(self.y_input.text().replace(",", "."))
         z = float(self.z_input.text().replace(",", "."))
@@ -111,4 +117,11 @@ class FlightPathEditor(QgsDockWidget):
 
     def __cancel_path(self):
         """Cancel adding the flight path."""
-        pass
+        self.clear()
+
+    def clear(self):
+        """Reset widget to its default state."""
+        self.panel_buttons.clear()
+        self.x_input.clear()
+        self.y_input.clear()
+        self.z_input.clear()

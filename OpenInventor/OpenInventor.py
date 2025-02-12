@@ -1,12 +1,27 @@
+from collections.abc import Sequence
+import math
+from qgis.core import (QgsTextFormat,
+                       QgsExpression,
+                       QgsExpressionContext,
+                       QgsAnnotationPointTextItem,
+                       QgsGeometryCollection,
+                       QgsMapLayer,
+                       QgsVectorLayer,
+                       QgsRenderContext,
+                       QgsLineSymbolLayer,
+                       QgsWkbTypes
+                       )
+from qgis.core import (QgsLineString,
+                       QgsPointXY,
+                       QgsPoint,
+                       QgsFeature,
+                       QgsGeometry,
+                       QgsLineSymbol,
+                       QgsSingleSymbolRenderer
+                       )
+from qgis.PyQt.QtGui import QColor, QFont, QPainter, QPen
 from .lexer import lexer
 from .parser import parser
-from typing import List
-from qgis.core import QgsTextFormat, QgsExpression, QgsExpressionContext, QgsAnnotationPointTextItem, QgsAnnotationLayer, QgsGeometryCollection, QgsMapLayer, QgsVectorLayer, QgsRenderContext, QgsLineSymbolLayer, QgsWkbTypes, QgsFeatureRequest
-from qgis.core import QgsLineString, QgsPointXY, QgsPoint, QgsFeature, QgsGeometry, QgsLineSymbol, QgsSingleSymbolRenderer
-from qgis.PyQt.QtWidgets import QWidget
-from qgis.PyQt.QtGui import QColor, QFont
-import math
-import os
 
 type Value = str | int | float | list[float] | list[int]
 
@@ -30,7 +45,7 @@ def get_labels(layer: QgsVectorLayer) -> list[QgsAnnotationPointTextItem]:
     if settings is None:
         return []
 
-    format = QgsTextFormat(settings.format())
+    f = QgsTextFormat(settings.format())
 
     types = [QgsWkbTypes.Point, QgsWkbTypes.PointZ]
     for feature in features:
@@ -47,7 +62,7 @@ def get_labels(layer: QgsVectorLayer) -> list[QgsAnnotationPointTextItem]:
             if value is None or len(value) == 0:
                 continue
             item = QgsAnnotationPointTextItem(str(value), QgsPointXY(geom.get()))
-            item.setFormat(format)
+            item.setFormat(f)
             labels.append(item)
     return labels
 
@@ -135,10 +150,12 @@ class TimeScaleLineWidget(QgsGeometryCollection):
     def get_tick_interval(self, t):
         """Get the tick interval based on the time, using a progressive scale."""
         # Use a logarithmic or exponential scale for the tick interval progression
-        scale_factor = 1 + (math.log(1 + t) / math.log(1 + self.max_time)) * (self.max_tick_interval - self.min_tick_interval)
+        delta_tick_interval = self.max_tick_interval - self.min_tick_interval
+        scale_factor = 1 + (math.log(1 + t) / math.log(1 + self.max_time)) * delta_tick_interval
         return self.min_tick_interval * scale_factor
 
     def paintEvent(self, event):
+        #pylint: disable=unused-argument
         """Paint the time scale line widget."""
         painter = QPainter()
         pen = QPen(self.color, 2)
@@ -151,7 +168,6 @@ class TimeScaleLineWidget(QgsGeometryCollection):
 
         # Now draw the time ticks along the line
         current_time = 0
-        current_pos = end_x  # Start at the end of the line (t0)
 
         while current_time <= self.max_time:
             # Calculate the current tick interval
@@ -209,6 +225,7 @@ class Property:
         return self.name < other.name
 
     def __repr__(self, level=0) -> str:
+        #pylint: disable=line-too-long
         """Export a Property as string."""
         indents = f"{"\t" * level}"
         if self.name == "point":
@@ -328,6 +345,7 @@ class Node():
 
     @staticmethod
     def fromQGisAnnotations(annotations: list[QgsAnnotationPointTextItem], height:float = 100000):
+        # pylint: disable=line-too-long
         """
         Create Node data from a list of annotations.
 
@@ -344,9 +362,9 @@ class Node():
             if t.point().isEmpty():
                 return None
             root = Node("Separator")
-            format = t.format()
-            color: QColor = format.color()
-            font: QFont = format.font()
+            f = t.format()
+            color: QColor = f.color()
+            font: QFont = f.font()
             isBold: bool = font.bold()
             isItalic: bool = font.italic()
             style = "NONE"
@@ -485,7 +503,7 @@ class Node():
 class OpenInventor():
     """Used to import and export OpenInventor data."""
 
-    def __init__(self, node: Node = None):
+    def __init__(self, node: Node | None = None):
         """Create an OpenInventor object using an optional root node."""
         self.root = node
 
@@ -499,7 +517,7 @@ class OpenInventor():
             return NotImplemented
         return self.root == other.root
 
-    def set_root(self, node: Node):
+    def set_root(self, node: Node | None):
         """Set root node. Over-writes current unconditionally."""
         self.root = node
 
@@ -509,13 +527,14 @@ class OpenInventor():
 
         Returns a list of QgsVectorLayers.
         """
+        assert self.root is not None
         return self.root.toVectorLayers()
 
     @staticmethod
-    def fromString(str: str):
+    def fromString(input_str: str):
         """Create an OpenInventor from a string."""
-        lexer.input(str)
-        res = parser.parse(str)
+        lexer.input(input_str)
+        res = parser.parse(input_str)
         ret = OpenInventor()
 
         def parseChildren(data) -> Node:
@@ -533,9 +552,9 @@ class OpenInventor():
         return ret
 
     @staticmethod
-    def fromQGisLayers(layers: list[QgsMapLayer]):
+    def fromQGisLayers(layers: Sequence[QgsMapLayer]):
         """
-        Create OpenInventor from a list of QgsMapLayers.
+        Create OpenInventor from a Sequence of QgsMapLayers.
 
         Will only use vector layers.
         Returns None if no vector layers are found.
