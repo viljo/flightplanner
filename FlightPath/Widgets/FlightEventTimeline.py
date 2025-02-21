@@ -11,13 +11,14 @@ from qgis.PyQt.QtWidgets import (QGraphicsView,
                                  QGraphicsScene
                                  )
 from qgis.PyQt.QtSvg import QGraphicsSvgItem
-from qgis.core import (Qgis, QgsVectorLayer, QgsFeature)
+from qgis.core import (Qgis,
+                       QgsVectorLayer
+                       )
 from qgis.gui import QgsDockWidget
 from FlightPath import FlightPath, FlightEvent
-from ..FlightPathHandler import FlightPathHandler
-from ..Track import Track
-from .FlightEventBlock import FlightEventBlock, FlightEventPopupBlock
-
+from FlightPath.FlightPathHandler import FlightPathHandler
+from FlightPath.Track import Track
+from FlightPath.Widgets.FlightEventBlock import FlightEventBlock, FlightEventPopupBlock
 
 class TimelineScene(QGraphicsScene):
     """A QGraphicsScene that draws a grid and handles events."""
@@ -170,7 +171,7 @@ class TimelineView(QGraphicsView):
                 self.eventAddEventBefore.emit(this_item.parentItem().event)
             if this_item.popup_side == FlightEventPopupBlock.PopupSide.RIGHT:
                 self.eventAddEventAfter.emit(this_item.parentItem().event)
-    
+
         if item and isinstance(item, FlightEventBlock):
             item.toggle_selected()
             if item.selected:
@@ -291,7 +292,11 @@ class FlightEventTimeline(QgsDockWidget):
         Args:
             event (FlightEvent): The event to add
         """
-        self.__flight_manager__.add_event(event)
+        try:
+            self.__flight_manager__.add_event(event)
+        except (AssertionError,ValueError) as e:
+            self.log_message.emit(Qgis.MessageLevel.Critical, str(e))
+            return
 
     def remove_event(self, event: FlightEvent | None):
         """Remove an event from the table and update the display.
@@ -331,13 +336,5 @@ class FlightEventTimeline(QgsDockWidget):
         if layer_id not in self.__flight_manager__:
             return
 
-        provider = layer.dataProvider()
-        assert provider is not None, "Layer has no data provider"
-        provider.truncate()
-
         track = Track(self.__flight_manager__.path(layer_id))
-        feature = QgsFeature()
-        feature.setGeometry(track.as_geometry())
-        provider.addFeatures([feature])
-        layer.updateExtents()
-        layer.triggerRepaint()
+        track.render(layer)

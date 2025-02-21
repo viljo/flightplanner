@@ -11,5 +11,9 @@
     ],
     "python.analysis.diagnosticSeverityOverrides": {
         "reportAttributeAccessIssue": "none",
-    }
+    },
+    "python.analysis.autoFormatStrings": true,
+    "python.analysis.exclude": [
+        "C:\\OSGeo4W\\apps\\qgis-ltr\\python\\qgis",
+    ]
 }

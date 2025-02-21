@@ -34,14 +34,21 @@ class CurveDrawingTool(QgsMapTool):
         self.path_editor = None
         self.layers_with_path: list[str] = [] #list of layer IDs for layers containing paths
 
-        self.event_dock_widget = FlightEventEditor()
-        self.gantt_chart = FlightEventTimeline()
+        self.event_dock_widget = None
+        self.gantt_chart = None
         self.highlight_band = QgsRubberBand(canvas)
         self.highlight_band.setColor(QColor("green"))  # Change to red for clicked highlight
         self.highlight_band.setWidth(5)
+        canvas.currentLayerChanged.connect(self.__set_current_layer)
 
+    def __lazy_load_objects(self):
+        """Connect signals to event handlers."""
 
-        # Connect signals
+        if self.event_dock_widget and self.gantt_chart:
+            return
+        self.event_dock_widget = FlightEventEditor()
+        self.gantt_chart = FlightEventTimeline()
+
         self.gantt_chart.eventSelectionChanged.connect(self.__eventSelectionChanged__)
         self.event_dock_widget.event_saved.connect(self.__add_new_event)
         self.event_dock_widget.event_saved.connect(self.__render_path)
@@ -52,7 +59,6 @@ class CurveDrawingTool(QgsMapTool):
         self.event_dock_widget.event_modified.connect(self.__eventSelectionChanged__)
         self.event_dock_widget.event_removed.connect(self.__remove_event)
         self.gantt_chart.path_changed.connect(self.__render_path)
-        canvas.currentLayerChanged.connect(self.__set_current_layer)
 
         self.gantt_chart.log_message.connect(self.__write_log_message__)
         self.event_dock_widget.event_input_failed.connect(self.__write_log_message__)
@@ -74,18 +80,24 @@ class CurveDrawingTool(QgsMapTool):
         Args:
             event (FlightEvent): The clicked flight event.
         """
+        self.__lazy_load_objects()
+        assert self.event_dock_widget is not None
         self.event_dock_widget.load_event(event)
         self.__highlight_event_on_map(event)
 
-    def __set_current_layer(self, layer: QgsMapLayer):
+    def __set_current_layer(self, layer: QgsMapLayer | None):
         """
         Set the current layer to the given layer.
         """
+        if layer is None:
+            return
+        self.__lazy_load_objects()
+        assert self.gantt_chart is not None
+        assert self.event_dock_widget is not None
         self.gantt_chart.set_current_id(layer.id())
         if not self.pathIsInitialized(layer.id()):
             self.event_dock_widget.hide()
             if self.path_editor is None:
-                self.__write_log_message__(Qgis.MessageLevel.Critical, "path editor isnt initialized!")
                 return
             self.path_editor.clear()
         self.gantt_chart.refresh(layer.name())
@@ -108,6 +120,10 @@ class CurveDrawingTool(QgsMapTool):
         assert canvas, "Canvas must be initialized."
         currentLayer = canvas.currentLayer()
         assert currentLayer, "Current layer must be initialized."
+
+        self.__lazy_load_objects()
+        assert self.gantt_chart is not None
+        assert self.event_dock_widget is not None
         self.gantt_chart.render(currentLayer)
         self.gantt_chart.refresh(currentLayer.name())
 
@@ -124,6 +140,8 @@ class CurveDrawingTool(QgsMapTool):
         current_layer = canvas.currentLayer()
         assert current_layer, "Current layer must be initialized."
         layer_id = current_layer.id()
+        assert self.gantt_chart, "Gantt chart must be initialized."
+        assert self.event_dock_widget, "Event dock widget must be initialized."
         self.gantt_chart.set_current_id(layer_id)
         if self.pathIsInitialized(layer_id):
             self.gantt_chart.modify_path(path)
@@ -136,6 +154,7 @@ class CurveDrawingTool(QgsMapTool):
 
     def __remove_event(self, flight_event: FlightEvent) -> None:
         """Callback for when events are to be removed."""
+        assert self.gantt_chart, "Gantt chart must be initialized."
         self.gantt_chart.remove_event(flight_event)
         self.__render_path()
         self.__eventSelectionChanged__(None)
@@ -155,6 +174,8 @@ class CurveDrawingTool(QgsMapTool):
         assert canvas, "Canvas must be initialized."
         current_layer = canvas.currentLayer()
         assert current_layer, "Current layer must be initialized"
+        assert self.gantt_chart, "Gantt chart must be initialized."
+
         self.gantt_chart.set_current_id(current_layer.id())
         layer_id = self.gantt_chart.currentId()
         assert self.pathIsInitialized(layer_id), "Current ID must be in first path created."
@@ -170,6 +191,7 @@ class CurveDrawingTool(QgsMapTool):
             canvas.refresh()
             return
 
+        assert self.gantt_chart, "Gantt chart must be initialized."
         # Define geometry based on event's position data
         path = self.gantt_chart.path()
         if event not in path or not event.isActive:
@@ -189,6 +211,7 @@ class CurveDrawingTool(QgsMapTool):
         if e.button() == Qt.LeftButton:
             canvas = self.iface.mapCanvas()
             assert canvas, "Canvas must be initialized."
+            self.__lazy_load_objects()
             # Get the clicked position
             transformed_point = canvas.getCoordinateTransform()
             if transformed_point is None:

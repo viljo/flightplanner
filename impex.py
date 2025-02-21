@@ -34,10 +34,6 @@ from qgis.core import QgsProject, QgsCoordinateReferenceSystem, QgsVectorLayer, 
 # Import the code for the dialog
 from impex_dialog import ImpexDialog
 from export_dialog import ExportDialog
-from FlightPath.CurveDrawingTool import CurveDrawingTool
-
-
-
 
 class Impex:
     """QGIS Plugin Implementation."""
@@ -178,11 +174,10 @@ class Impex:
             callback=self.run_export,
             parent=self.iface.mainWindow())
 
-        self.curve_tool = CurveDrawingTool(self.iface)
         self.add_action(
             icon_path,
             text=self.tr('Curve Tool'),
-            callback=(lambda : self.iface.mapCanvas().setMapTool(self.curve_tool)),
+            callback= self.curve_tool_callback,
             parent=self.iface.mainWindow())
 
         self.add_action(
@@ -190,6 +185,14 @@ class Impex:
             text=self.tr('Import maps from gdb directory'),
             callback=self.load_gdb_directory,
             parent=self.iface.mainWindow())
+        
+    def curve_tool_callback(self):
+        """The callback function for the curve tool action."""
+        if not self.curve_tool:
+            #pylint: disable=import-outside-toplevel
+            from FlightPath.CurveDrawingTool import CurveDrawingTool
+            self.curve_tool = CurveDrawingTool(self.iface)
+        self.iface.mapCanvas().setMapTool(self.curve_tool)
 
     def unload(self):
         """Remove the plugin menu item and icon from QGIS GUI."""
