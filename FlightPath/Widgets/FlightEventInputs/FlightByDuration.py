@@ -133,7 +133,9 @@ class FlightByDuration(FlightEventInput):
 
     def __clear__(self):
         self.start_time_input.clear()
+        self.start_time_input.setEnabled(True)
         self.end_time_input.clear()
+        self.end_time_input.setEnabled(True)
         self.active_checkbox.clear()
 
         self.planar_direction.clear()

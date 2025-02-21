@@ -10,12 +10,13 @@ from qgis.PyQt.QtCore import (Qt,
 from qgis.PyQt.QtWidgets import (QGraphicsView,
                                  QGraphicsScene
                                  )
+from qgis.PyQt.QtSvg import QGraphicsSvgItem
 from qgis.core import (Qgis, QgsVectorLayer, QgsFeature)
 from qgis.gui import QgsDockWidget
 from FlightPath import FlightPath, FlightEvent
 from ..FlightPathHandler import FlightPathHandler
 from ..Track import Track
-from .FlightEventBlock import FlightEventBlock
+from .FlightEventBlock import FlightEventBlock, FlightEventPopupBlock
 
 
 class TimelineScene(QGraphicsScene):
@@ -75,6 +76,10 @@ class TimelineView(QGraphicsView):
     MIN_ZOOM = 1.0
     GRID_SIZE = 30
     eventSelectionChanged = pyqtSignal(object)
+    eventAddEventBefore = pyqtSignal(FlightEvent)
+    eventAddEventAfter = pyqtSignal(FlightEvent)
+
+
     def __init__(self):
         """Initialize the TimelineView."""
         super().__init__()
@@ -149,8 +154,23 @@ class TimelineView(QGraphicsView):
         self.scene.update()
 
     def mouseReleaseEvent(self, event: QMouseEvent):
-        """Snap item to grid on mouse release if item is movable."""
+        """
+        Handles click events for timeline view.
+
+        Checks what type of object has been clicked and sends corresponding signal.
+        """
         item = self.itemAt(event.pos())
+        if item and isinstance(item, FlightEventPopupBlock | QGraphicsSvgItem):
+            # Use temp variable to ensure this_item is always of type FlightEventPopupBlock
+            this_item = item
+            if isinstance(item, QGraphicsSvgItem):
+                this_item = item.parentItem()
+
+            if this_item.popup_side == FlightEventPopupBlock.PopupSide.LEFT:
+                self.eventAddEventBefore.emit(this_item.parentItem().event)
+            if this_item.popup_side == FlightEventPopupBlock.PopupSide.RIGHT:
+                self.eventAddEventAfter.emit(this_item.parentItem().event)
+    
         if item and isinstance(item, FlightEventBlock):
             item.toggle_selected()
             if item.selected:
@@ -183,6 +203,8 @@ class FlightEventTimeline(QgsDockWidget):
     path_changed = pyqtSignal(FlightPath)
     time_range_changed = pyqtSignal(int)
     log_message = pyqtSignal(Qgis.MessageLevel, str)
+    eventAddEventBefore = pyqtSignal(FlightEvent)
+    eventAddEventAfter = pyqtSignal(FlightEvent)
 
     def __init__(self, parent=None):
         """
@@ -200,6 +222,9 @@ class FlightEventTimeline(QgsDockWidget):
         self.__flight_manager__.flight_path_changed.connect(self.path_changed)
         self.timeline_view.eventSelectionChanged.connect(self.eventSelectionChanged)
         self.current_event = None
+
+        self.timeline_view.eventAddEventBefore.connect(self.eventAddEventBefore)
+        self.timeline_view.eventAddEventAfter.connect(self.eventAddEventAfter)
 
     def resizeEvent(self, event):
         """Handle resize events.

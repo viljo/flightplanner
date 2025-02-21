@@ -63,6 +63,48 @@ class FlightEventEditor(QgsDockWidget):
         elif event.etype == FlightEvent.Type.BY_LENGTH:
             self.__flight_by_length.load_event(event)
             self.main_widget.setCurrentWidget(self.__flight_by_length)
+    
+    def prefill_event_time_before(self, event: FlightEvent):
+        if not event:
+            return
+
+        if event.etype == FlightEvent.Type.BY_DURATION:
+            self.__flight_by_duration.refresh()
+            if event.isInPositiveTimeDomain():
+                self.__flight_by_duration.start_time_input.setText(str(event.start_time))
+                self.__flight_by_duration.start_time_input.setEnabled(False)
+            else:
+                self.__flight_by_duration.end_time_input.setText(str(event.start_time))
+                self.__flight_by_duration.end_time_input.setEnabled(False)
+
+
+            self.main_widget.setCurrentWidget(self.__flight_by_duration)
+    
+    def prefill_event_time_after(self, event: FlightEvent):
+        if not event:
+            return
+
+        if event.etype == FlightEvent.Type.BY_DURATION:
+            self.__flight_by_duration.refresh()
+
+            if event.isInPositiveTimeDomain():
+                self.__flight_by_duration.start_time_input.setText(str(event.end_time))
+                self.__flight_by_duration.start_time_input.setEnabled(False)
+            else:
+                self.__flight_by_duration.end_time_input.setText(str(event.end_time))
+                self.__flight_by_duration.end_time_input.setEnabled(False)
+
+            self.main_widget.setCurrentWidget(self.__flight_by_duration)
+
+
+        #TODO: Cancel (clear) Enable fields
+
+        # elif event.etype == FlightEvent.Type.BY_LENGTH:
+        #     self.__flight_by_length.end_time_input.setText(str(event.start_time))
+        #     self.__flight_by_length.end_time_input.setEnable(False)
+        #     self.main_widget.setCurrentWidget(self.__flight_by_length)
+        
+
 
     def refresh(self):
         """Refresh the form to its initial state."""
