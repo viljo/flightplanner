@@ -445,3 +445,4 @@ class FlightEvent:
         """
 
         return self.start_time == event.end_time
+

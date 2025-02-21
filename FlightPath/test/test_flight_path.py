@@ -23,14 +23,6 @@ def test_flight_path_constructor_heading_is_none_rotation_matrix_is_identity_mat
     FP = FlightPath(initial_position = initial_position, initial_velocity=Velocity(1), heading=heading)
     assert not np.allclose(FP.R, np.eye(3), rtol=1e-10, atol=1e-10)
 
-def test_flight_path_add_two_concurrent_events_is_invalid():
-    FP = FlightPath(initial_position=np.zeros((3,1)), initial_velocity=Velocity(150))
-    FE1 = FlightEvent(start_time=0, end_time=10)
-    FE2_with_the_same_start_and_end = FlightEvent(start_time=0, end_time=10)
-    FP.add_event(FE1)
-    with pytest.raises(AssertionError):
-        FP.add_event(FE2_with_the_same_start_and_end)
-
 def test_flight_path_add_noncontiguous_event_is_invalid():
     velocity = 150
     FP = FlightPath(initial_position=np.zeros((3,1)), initial_velocity=Velocity(velocity))
@@ -691,3 +683,49 @@ def test_flight_path_length_is_not_zero_when_events_are_inactive():
     FP.add_event(FE1)
     assert FP.duration() == 10
     assert FP.length() == 1500
+
+    
+def test_flight_path_add_negative_concurent_event_changes_start_and_end_time_of_all_previous_events():
+    FP = FlightPath(initial_position=np.array([[3.78],[-432.0],[400.2]]), initial_velocity=Velocity(150))
+
+    FE1 = FlightEvent(start_time=-10, end_time=0,direction=FlightEvent.Direction.NONE)
+    FE2 = FlightEvent(start_time=-20, end_time=-10,direction=FlightEvent.Direction.NONE)
+
+    FE3 = FlightEvent(start_time=-20, end_time=-10,direction=FlightEvent.Direction.LEFT, theta=30)
+
+    FP.add_event(FE1)
+    FP.add_event(FE2)
+
+    assert FE2.start_time == -20
+    assert FE2.end_time == FE1.start_time == -10
+    assert FE1.end_time == 0
+
+    FP.add_event(FE3)
+
+    assert FE2.start_time == -30
+    assert FE2.end_time == FE3.start_time == -20
+    assert FE3.end_time == FE1.start_time == -10
+    assert FE1.end_time == 0
+
+
+def test_flight_path_add_concurent_event_changes_start_and_end_time_of_all_forthcoming_events():
+    FP = FlightPath(initial_position=np.array([[3.78],[-432.0],[400.2]]), initial_velocity=Velocity(150))
+
+    FE1 = FlightEvent(start_time=0, end_time=10,direction=FlightEvent.Direction.NONE)
+    FE2 = FlightEvent(start_time=10, end_time=20,direction=FlightEvent.Direction.NONE)
+
+    FE3 = FlightEvent(start_time=10, end_time=20,direction=FlightEvent.Direction.LEFT, theta=30)
+
+    FP.add_event(FE1)
+    FP.add_event(FE2)
+
+    assert FE1.start_time == 0
+    assert FE1.end_time == FE2.start_time == 10
+    assert FE2.end_time == 20
+
+    FP.add_event(FE3)
+
+    assert FE1.start_time == 0
+    assert FE1.end_time == FE3.start_time == 10
+    assert FE3.end_time == FE2.start_time == 20
+    assert FE2.end_time == 30

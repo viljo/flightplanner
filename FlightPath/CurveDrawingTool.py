@@ -57,6 +57,9 @@ class CurveDrawingTool(QgsMapTool):
         self.gantt_chart.log_message.connect(self.__write_log_message__)
         self.event_dock_widget.event_input_failed.connect(self.__write_log_message__)
 
+        self.gantt_chart.eventAddEventBefore.connect(self.event_dock_widget.prefill_event_time_before)
+        self.gantt_chart.eventAddEventAfter.connect(self.event_dock_widget.prefill_event_time_after)
+
     def pathIsInitialized(self, layer_id:str):
         """Check if a path has been initialized for the given layer ID."""
         return layer_id in self.layers_with_path
