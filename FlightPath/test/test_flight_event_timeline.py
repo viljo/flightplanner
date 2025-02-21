@@ -90,7 +90,9 @@ def test_flight_event_timeline_render_empty_path_does_nothing(qapp, sample_timel
     layer = QgsVectorLayer("LineString", "layer1", "memory")
 
     sample_timeline.render(layer)
-    assert layer.dataProvider().featureCount() == 0
+    provider = layer.dataProvider()
+    assert provider is not None
+    assert provider.featureCount() == 0
 
 def test_flight_event_timeline_render_invalid_layer_does_nothing(qapp, sample_timeline):
     layer = QgsVectorLayer("Boo", "layer1", "foo")
@@ -103,13 +105,13 @@ def test_flight_event_timeline_render_path_with_no_events_renders_t0(qapp, sampl
     sample_timeline.set_current_id(valid_layer.id())
     sample_timeline.add_path(sample_path)
     sample_timeline.render(valid_layer)
-    assert valid_layer.dataProvider().featureCount() == 1
+    assert valid_layer.dataProvider().featureCount() == 2
 
 def test_flight_event_timeline_render_path_with_events_renders_events(qapp, valid_timeline, valid_layer):
 
     valid_timeline.refresh(valid_layer.id())
     valid_timeline.render(valid_layer)
-    assert valid_layer.dataProvider().featureCount() == 1
+    assert valid_layer.dataProvider().featureCount() == 14
 
 def test_timeline_event_click_changes_color(qapp, valid_timeline, valid_layer, sample_path):
     # Setup

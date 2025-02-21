@@ -1,7 +1,7 @@
-from FlightPath.Widgets.Components.VelocityInput import VelocityInput
 from qgis.PyQt.QtGui import (QIntValidator)
 from qgis.PyQt.QtWidgets import (QFormLayout, QLineEdit, QVBoxLayout)
 from FlightPath import FlightEvent
+from FlightPath.Widgets.Components.VelocityInput import VelocityInput
 
 from FlightPath.Widgets.FlightEventInputs.FlightEventInput import FlightEventInput
 from FlightPath.Widgets.Components.PlanarDirectionInput import PlanarDirectionInput
@@ -60,6 +60,7 @@ class FlightByLength(FlightEventInput):
         self.current_event = None
 
     def toggle_event_active(self, state):
+        #pylint: disable=unused-argument
         """Toggle the active state of the event."""
         if self.current_event:
             self.current_event.isActive = self.active_checkbox.isChecked()
@@ -76,7 +77,7 @@ class FlightByLength(FlightEventInput):
         self.addon_input.clear()
         self.length_input.clear()
         self.delta_velocity.clear()
-    
+
     def refresh(self):
         """Refresh the form to its initial state."""
         self.__clear__()
@@ -105,7 +106,7 @@ class FlightByLength(FlightEventInput):
             super().event_input_failed.emit(str(e))
         self.__clear__()
         super().save_event()
-    
+
     def __remove_current_event(self):
         """Overrides base class implementation."""
         if self.current_event:
