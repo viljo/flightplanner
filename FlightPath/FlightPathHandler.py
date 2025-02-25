@@ -55,6 +55,21 @@ class FlightPathHandler(QObject):
         if event in current:
             current.remove_event(event)
 
+    def modify_event(self, current: FlightEvent, new: FlightEvent):
+        """Modify `current` event with parameters from `new`.
+        Args
+        current (FlightEvent): The event to modify.
+        new (FlightEvent): The new event to use.
+        Note:
+            Blindly overwrites the current event with the new event.
+        """
+        assert self.currentId  in self.flight_paths
+
+        for path in self.flight_paths[self.currentId]:
+            if current in path.get_path():
+                path.modify_event(current, new)
+                break
+
     def add_event(self, event: FlightEvent):
         """Add a new event to the current FlightPath.
 

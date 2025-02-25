@@ -18,8 +18,10 @@ from .Widgets.FlightEventTimeline import FlightEventTimeline
 from .Widgets.FlightEventEditor import FlightEventEditor
 from .Widgets.FlightPathEditor import FlightPathEditor
 
+
 class CurveDrawingTool(QgsMapTool):
     """Used to create flight paths."""
+
     def __init__(self, iface: QgisInterface):
         """
         Initialize the curve drawing tool.
@@ -32,12 +34,14 @@ class CurveDrawingTool(QgsMapTool):
         super().__init__(canvas)
         self.iface = iface
         self.path_editor = None
-        self.layers_with_path: list[str] = [] #list of layer IDs for layers containing paths
+        # list of layer IDs for layers containing paths
+        self.layers_with_path: list[str] = []
 
         self.event_dock_widget = None
         self.gantt_chart = None
         self.highlight_band = QgsRubberBand(canvas)
-        self.highlight_band.setColor(QColor("green"))  # Change to red for clicked highlight
+        # Change to green for clicked highlight
+        self.highlight_band.setColor(QColor("green"))
         self.highlight_band.setWidth(5)
         canvas.currentLayerChanged.connect(self.__set_current_layer)
 
@@ -49,28 +53,38 @@ class CurveDrawingTool(QgsMapTool):
         self.event_dock_widget = FlightEventEditor()
         self.gantt_chart = FlightEventTimeline()
 
-        self.gantt_chart.eventSelectionChanged.connect(self.__eventSelectionChanged__)
+        self.gantt_chart.eventSelectionChanged.connect(
+            self.__eventSelectionChanged__)
         self.event_dock_widget.event_saved.connect(self.__add_new_event)
         self.event_dock_widget.event_saved.connect(self.__render_path)
 
         self.gantt_chart.time_range_changed.connect(self.__render_path)
 
-        self.event_dock_widget.event_modified.connect(self.__render_path)
-        self.event_dock_widget.event_modified.connect(self.__eventSelectionChanged__)
+        self.event_dock_widget.event_modified.connect(
+            self.__modify_event)
         self.event_dock_widget.event_removed.connect(self.__remove_event)
         self.gantt_chart.path_changed.connect(self.__render_path)
 
         self.gantt_chart.log_message.connect(self.__write_log_message__)
-        self.event_dock_widget.event_input_failed.connect(self.__write_log_message__)
+        self.event_dock_widget.event_input_failed.connect(
+            self.__write_log_message__)
+        self.gantt_chart.eventAddEventBefore.connect(
+            self.event_dock_widget.prefill_event_time_before)
+        self.gantt_chart.eventAddEventAfter.connect(
+            self.event_dock_widget.prefill_event_time_after)
 
-        self.gantt_chart.eventAddEventBefore.connect(self.event_dock_widget.prefill_event_time_before)
-        self.gantt_chart.eventAddEventAfter.connect(self.event_dock_widget.prefill_event_time_after)
+    def __modify_event(self, event: FlightEvent):
+        """Modify the selected event."""
+        assert self.gantt_chart is not None
+        self.gantt_chart.modify_event(event)
+        self.__render_path()
+        self.__eventSelectionChanged__(None)
 
-    def pathIsInitialized(self, layer_id:str):
+    def pathIsInitialized(self, layer_id: str):
         """Check if a path has been initialized for the given layer ID."""
         return layer_id in self.layers_with_path
 
-    def initializePath(self, layer_id:str):
+    def initializePath(self, layer_id: str):
         """Initialize a path for the given layer ID."""
         self.layers_with_path.append(layer_id)
 
@@ -178,8 +192,10 @@ class CurveDrawingTool(QgsMapTool):
 
         self.gantt_chart.set_current_id(current_layer.id())
         layer_id = self.gantt_chart.currentId()
-        assert self.pathIsInitialized(layer_id), "Current ID must be in first path created."
+        assert self.pathIsInitialized(
+            layer_id), "Current ID must be in first path created."
         self.gantt_chart.add_event(flight_event)
+        self.__highlight_event_on_map(None)
 
     def __highlight_event_on_map(self, event: FlightEvent | None) -> None:
         """Highlight a segment on the map canvas when an event is hovered."""
@@ -200,7 +216,8 @@ class CurveDrawingTool(QgsMapTool):
         self.highlight_band.reset()
         for e in path:
             if e is event:
-                self.highlight_band.addGeometry(QgsGeometry.fromPolyline(e.as_linestring().points()))
+                self.highlight_band.addGeometry(
+                    QgsGeometry.fromPolyline(e.as_linestring().points()))
                 break
         canvas.refresh()
 
@@ -222,7 +239,8 @@ class CurveDrawingTool(QgsMapTool):
             if self.path_editor is None:
                 self.path_editor = FlightPathEditor(point)
                 self.path_editor.path_changed.connect(self.__modify_path)
-                self.path_editor.event_input_failed.connect(self.__write_log_message__)
+                self.path_editor.event_input_failed.connect(
+                    self.__write_log_message__)
                 canvas.window().addDockWidget(Qt.RightDockWidgetArea, self.path_editor)
             else:
                 self.path_editor.setPoint(point)
