@@ -125,7 +125,6 @@ class FlightEventPopupBlock(QGraphicsRectItem):
         self.active_brush = QBrush(self.gradient) #Update brush to gradient
         self.setBrush(self.active_brush)
         self.svg_item.setVisible(True) #Show svg item
-        self.update()
         super().hoverMoveEvent(event)
 
     def hoverLeaveEvent(self, event):
