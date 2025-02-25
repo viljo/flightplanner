@@ -12,6 +12,7 @@ from FlightPath.Widgets.Components.PlanarDirectionInput import PlanarDirectionIn
 from FlightPath.Widgets.Components.FlightEventAddonInput import FlightEventAddonInput
 from FlightPath.Widgets.Components.EventActiveCheckBox import EventActiveCheckBox
 
+
 class FlightByDuration(FlightEventInput):
     """A form for inputting FlightByDuration by start and end times."""
 
@@ -37,10 +38,10 @@ class FlightByDuration(FlightEventInput):
         self.elevation_direction = ElevationDirectionInput()
 
         self.start_time_input.setMaxLength(10)
-        self.start_time_input.setValidator(QIntValidator(-1000,1000))
+        self.start_time_input.setValidator(QIntValidator(-1000, 1000))
 
         self.end_time_input.setMaxLength(10)
-        self.end_time_input.setValidator(QIntValidator(-1000,1000))
+        self.end_time_input.setValidator(QIntValidator(-1000, 1000))
 
         self.delta_velocity = VelocityInput(0)
 
@@ -49,7 +50,6 @@ class FlightByDuration(FlightEventInput):
         form_layout.addRow("Planar direction:", self.planar_direction)
         form_layout.addRow("Elevation direction:", self.elevation_direction)
         form_layout.addRow("Velocity change:", self.delta_velocity)
-
 
         form_layout.addRow("Addon:", self.addon_option)
         form_layout.addRow("Active:", self.active_checkbox)
@@ -68,8 +68,10 @@ class FlightByDuration(FlightEventInput):
 
         self.active_checkbox.stateChanged.connect(self.toggle_event_active)
 
-        self.planar_direction.selectionChanged.connect(self.update_elevation_direction)
-        self.elevation_direction.selectionChanged.connect(self.update_planar_direction)
+        self.planar_direction.selectionChanged.connect(
+            self.update_elevation_direction)
+        self.elevation_direction.selectionChanged.connect(
+            self.update_planar_direction)
 
         self.delta_velocity.editingFinished.connect(self.update_directions)
         self.delta_velocity.textChanged.connect(self.update_directions)
@@ -112,13 +114,15 @@ class FlightByDuration(FlightEventInput):
                 self.update_elevation_direction(event.direction)
             elif event.delta_elevation != 0:
                 self.update_planar_direction(event.direction)
-                self.elevation_direction.set_input(event.delta_elevation, event.direction)
+                self.elevation_direction.set_input(
+                    event.delta_elevation, event.direction)
             elif not event.delta_velocity.is_zero():
                 self.update_directions()
                 self.delta_velocity.set_input(event.delta_velocity)
             self.addon_option.set_addon(event.addon)
             self.panel_buttons.set_update_text()
-            self.panel_buttons.set_button_visible(PanelButtons.Buttons.REMOVE, True)
+            self.panel_buttons.set_button_visible(
+                PanelButtons.Buttons.REMOVE, True)
             self.active_checkbox.set_active(event.isActive)
         else:
             self.__clear__()
@@ -132,6 +136,7 @@ class FlightByDuration(FlightEventInput):
         self.load_event(None)
 
     def __clear__(self):
+        self.current_event = None
         self.start_time_input.clear()
         self.start_time_input.setEnabled(True)
         self.end_time_input.clear()
@@ -144,15 +149,17 @@ class FlightByDuration(FlightEventInput):
         self.panel_buttons.clear()
         self.addon_option.clear()
 
-        self.current_event = None
         self.panel_buttons.clear()
-        self.panel_buttons.set_button_visible(PanelButtons.Buttons.REMOVE, False)
+        self.panel_buttons.set_button_visible(
+            PanelButtons.Buttons.REMOVE, False)
         self.active_checkbox.clear()
 
     def save_event(self):
         """Save the current form data back to the event or create a new one."""
-        start_time = int(self.start_time_input.text()) if self.start_time_input.text() else 0
-        end_time = int(self.end_time_input.text()) if self.end_time_input.text() else 0
+        start_time = int(self.start_time_input.text()
+                         ) if self.start_time_input.text() else 0
+        end_time = int(self.end_time_input.text()
+                       ) if self.end_time_input.text() else 0
 
         try:
             banking_angle, planar_direction = self.planar_direction.direction()
@@ -177,13 +184,12 @@ class FlightByDuration(FlightEventInput):
             # Update existing event
             self.current_event = new_event
             super().event_modified.emit(self.current_event)
-            self.load_event(self.current_event)
         else:
             # Create a new FlightEvent
             super().event_saved.emit(new_event)
-            self.__clear__()
+        self.refresh()
 
-    def __remove_current_event(self)-> None:
+    def __remove_current_event(self) -> None:
         """Callback for then remove button is clicked."""
         if self.current_event:
             super().event_removed.emit(self.current_event)

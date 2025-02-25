@@ -15,6 +15,16 @@
             "program": "${workspaceFolder}/__init__.py",
             "console": "integratedTerminal",
             "justMyCode": true
+        },
+        {
+            "name": "Python Test Debugger",
+            "request": "attach",
+            "module": "pytest",
+            "console": "integratedTerminal",
+            "purpose": [
+                "debug-test"
+            ],
+            "envFile": "${workspaceFolder}/.env",
         }
     ],
     "inputs": [

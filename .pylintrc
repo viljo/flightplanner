@@ -21,6 +21,10 @@ persistent=yes
 # usually to register additional checkers.
 load-plugins=
 
+ignore-paths = [ "C:\\OSGeo4W\\apps\qgis-ltr\\python\qgis\\.*$",
+                "C:/OSGeo4W/apps/qgis-ltr/python/qgis/.*$"
+                ]
+
 
 [MESSAGES CONTROL]
 

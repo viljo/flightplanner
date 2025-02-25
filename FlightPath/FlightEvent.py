@@ -36,6 +36,7 @@ from qgis.utils import Qgis
 from Units.Velocity import Velocity
 from .curve_calculations import rotationMatrix
 
+
 class FlightEvent:
     """
     Represents a flight event with a specific start and end time, time step,
@@ -63,11 +64,11 @@ class FlightEvent:
         DOWN: The flight event is moving downwards.
         """
 
-        NONE    = 0
-        LEFT    = 1
-        RIGHT   = 2
-        UP      = 3
-        DOWN    = 4
+        NONE = 0
+        LEFT = 1
+        RIGHT = 2
+        UP = 3
+        DOWN = 4
 
         def __repr__(self) -> str:
             return str(self)
@@ -88,12 +89,12 @@ class FlightEvent:
     class AddOn:
         """
         Represents an add-on option for a flight event.
-        
+
         Attributes:
             count (int): The number of times the add-on option is applied.
             value (float): The value of the add-on option.
             type (Option): The type of the add-on option.
-        
+
         The `Option` class is an enumeration that represents the possible types of add-on options:
             NONE: No add-on option.
             CORRIDOR: A corridor add-on option.
@@ -103,10 +104,10 @@ class FlightEvent:
 
         class Option(IntEnum):
             """Addon option represents the possible types of add-on options."""
-            NONE        = 0
-            CORRIDOR    = 1
+            NONE = 0
+            CORRIDOR = 1
             SUN_FEATHER = 2
-            DELAY_TURN  = 3
+            DELAY_TURN = 3
 
             def __repr__(self) -> str:
                 return str(self)
@@ -139,21 +140,25 @@ class FlightEvent:
                 for i in range(1, self.count + 1):
                     offset = i * self.value
                     # Create right parallel line
-                    right_offset = geo.offsetCurve(offset, 1, Qgis.JoinStyle.Round, 1)
+                    right_offset = geo.offsetCurve(
+                        offset, 1, Qgis.JoinStyle.Round, 1)
                     geo.addPartGeometry(right_offset)
 
                     # Create left parallel line
-                    left_offset = geo.offsetCurve(-offset, 1, Qgis.JoinStyle.Round, 1)
+                    left_offset = geo.offsetCurve(-offset,
+                                                  1, Qgis.JoinStyle.Round, 1)
                     geo.addPartGeometry(left_offset)
             elif self.option == self.Option.SUN_FEATHER:
                 # value is the radius of the sun feather
                 for i in range(1, self.count + 1):
                     offset = i * self.value * (1 + i/self.count)
                     # Create right parallel line
-                    right_offset = geo.offsetCurve(offset, 1, Qgis.JoinStyle.Round, 1)
+                    right_offset = geo.offsetCurve(
+                        offset, 1, Qgis.JoinStyle.Round, 1)
                     geo.addPartGeometry(right_offset)
                     # Create left parallel line
-                    left_offset = geo.offsetCurve(-offset, 1, Qgis.JoinStyle.Round, 1)
+                    left_offset = geo.offsetCurve(-offset,
+                                                  1, Qgis.JoinStyle.Round, 1)
                     geo.addPartGeometry(left_offset)
 
             # Combine all geometries
@@ -173,16 +178,19 @@ class FlightEvent:
 
     def __bank_right_flight(self):
         """Calculate an event with a bank right flight path."""
-        #assert self.direction == FlightEvent.Direction.RIGHT, "Bank right flight only works for RIGHT direction"
+        # assert self.direction == FlightEvent.Direction.RIGHT, "Bank right flight only works for RIGHT direction"
         g = 9.81                                     # Gravity constant
-        r = self.velocity.as_meters_per_second()**2/(g*np.tan(abs(self.theta)))  # Turning radius caused by turn
-        omega = g*np.tan(abs(self.theta))/self.velocity.as_meters_per_second()   # Angular velocity
+        r = self.velocity.as_meters_per_second()**2/(g*np.tan(abs(self.theta))
+                                                     )  # Turning radius caused by turn
+        omega = g*np.tan(abs(self.theta)) / \
+            self.velocity.as_meters_per_second()   # Angular velocity
         delta_phi = omega*self.duration()       # Rotation caused by turn
         x = np.zeros((3, self. N))
         x[:, 0] = self.initial_position.reshape((3,))
         for i in range(0, self.N-1):
             deltat = self.dt*(i+1)
-            increment = np.array([[r*np.sin(omega * deltat)], [-r*(1-np.cos(omega * deltat))], [0]])
+            increment = np.array(
+                [[r*np.sin(omega * deltat)], [-r*(1-np.cos(omega * deltat))], [0]])
             increment = self.R@increment
             x[:, i+1] = x[:, 0] + increment.reshape((3, ))
 
@@ -192,16 +200,19 @@ class FlightEvent:
 
     def __banking_left_flight(self):
         """Calculate an event with a bank left flight path."""
-        #assert self.direction == FlightEvent.Direction.LEFT, "Banking left flight only works for LEFT direction"
+        # assert self.direction == FlightEvent.Direction.LEFT, "Banking left flight only works for LEFT direction"
         g = 9.81                                     # Gravity constant
-        r = self.velocity.as_meters_per_second()**2/(g*np.tan(abs(self.theta)))  # Turning radius caused by turn
-        omega = g*np.tan(abs(self.theta))/self.velocity.as_meters_per_second()   # Angular velocity
+        r = self.velocity.as_meters_per_second()**2/(g*np.tan(abs(self.theta))
+                                                     )  # Turning radius caused by turn
+        omega = g*np.tan(abs(self.theta)) / \
+            self.velocity.as_meters_per_second()   # Angular velocity
         delta_phi = omega*self.duration()       # Rotation caused by turn
         x = np.zeros((3, self. N))
         x[:, 0] = self.initial_position.reshape((3,))
         for i in range(0, self.N-1):
             deltat = self.dt*(i+1)
-            increment = np.array([[r*np.sin(omega * deltat)],[r*(1-np.cos(omega * deltat))], [0]]).reshape((3,))
+            increment = np.array(
+                [[r*np.sin(omega * deltat)], [r*(1-np.cos(omega * deltat))], [0]]).reshape((3,))
             increment = self.R@increment
             x[:, i+1] = x[:, 0] + increment
 
@@ -218,9 +229,9 @@ class FlightEvent:
 
         angle = np.arcsin(self.delta_elevation / ((self.duration()) * v))
         step = [
-             np.cos(angle) * v * self.dt,
-             0 ,
-             np.sin(angle) * v * self.dt]
+            np.cos(angle) * v * self.dt,
+            0,
+            np.sin(angle) * v * self.dt]
 
         for i in range(0, self.N-1):
             x[:, i+1] = x[:, i] + self.R@step
@@ -239,20 +250,21 @@ class FlightEvent:
         Direction.UP: __ascend_flight,
         Direction.DOWN: __descend_flight
     }
-    def __init__(self, start_time:int, end_time: int,
+
+    def __init__(self, start_time: int, end_time: int,
                  velocity: Velocity = Velocity(0),
                  direction: Direction = Direction.NONE,
                  addon: AddOn = AddOn(AddOn.Option.NONE),
-                 theta: float = 0.0, etype: Type=Type.BY_DURATION,
-                 delta_elevation: int=0,
+                 theta: float = 0.0, etype: Type = Type.BY_DURATION,
+                 delta_elevation: int = 0,
                  delta_velocity: Velocity = Velocity(0),
                  isActive: bool = True,
                  R: np.ndarray | None = None,
                  dt: float = DEFAULT_DT
-                ):
+                 ):
         """
         Initializes a FlightEvent object with the given parameters.
-        
+
         Args:
             start_time (int): The start time of the flight event.
             end_time (int): The end time of the flight event.
@@ -270,7 +282,7 @@ class FlightEvent:
             R (np.ndarray | None, optional): The rotation matrix for the flight event. Defaults to None.
             isActive (bool, optional): Whether the flight event is active. Defaults to True.
             dt (float, optional): The time step for the flight event. Defaults to FlightEvent.DEFAULT_DT.
-        
+
         Raises:
             AssertionError: If the banking angle is not between 0 and 1, or if the start and end times are the same.
             ValueError: If the velocity is not positive
@@ -293,7 +305,8 @@ class FlightEvent:
         self.velocity = velocity
 
         if direction is (self.Direction.LEFT or self.Direction.RIGHT) and theta == 0.0:
-            raise ValueError("Banking angle must be greater than 0 for turning flight events.")
+            raise ValueError(
+                "Banking angle must be greater than 0 for turning flight events.")
 
         self.theta = np.radians(theta)    # Banking angle
         self.R = R if R else np.eye(3)     # Rotation matrix
@@ -343,7 +356,7 @@ class FlightEvent:
     def render_function(self):
         """
         Renders the flight event using the specified generator function.
-        
+
         Returns:
             The result of calling the generator function with the current FlightEvent instance.
         """
@@ -353,7 +366,7 @@ class FlightEvent:
 
         if self.isInPositiveTimeDomain():
             return self.generator(self)
-        
+
         return self.generator(self)
 
     def as_linestring(self) -> QgsLineString:
@@ -372,7 +385,7 @@ class FlightEvent:
     def subsets(self, event: 'FlightEvent'):
         """
         Returns True if the current FlightEvent constitutes a subset of the provided FlightEvent.
-        
+
         Args:
             event (FlightEvent): The FlightEvent to compare.
 
@@ -395,7 +408,7 @@ class FlightEvent:
     def initiates(self, event: 'FlightEvent'):
         """
         Returns True if the current FlightEvent starts at the same time as the provided FlightEvent.
-        
+
         Args:
             event (FlightEvent): The FlightEvent to compare.
 
@@ -433,7 +446,17 @@ class FlightEvent:
         Returns:
             bool: True if the current FlightEvent starts before the provided FlightEvent, False otherwise.
         """
-        return self.end_time == event.start_time
+        return self.end_time <= event.start_time
+
+    def strictly_preceedes(self, event: 'FlightEvent') -> bool:
+        """
+        Returns True if the current FlightEvent starts before the provided FlightEvent.
+        Args:
+            event (FlightEvent): The FlightEvent to compare.
+        Returns:
+            bool: True if the current FlightEvent starts before the provided FlightEvent, False otherwise.
+        """
+        return self.end_time < event.start_time
 
     def succeeds(self, event: 'FlightEvent') -> bool:
         """
@@ -444,5 +467,14 @@ class FlightEvent:
             bool: True if the current FlightEvent starts after the provided FlightEvent, False otherwise.
         """
 
-        return self.start_time == event.end_time
+        return self.start_time >= event.end_time
 
+    def strictly_succeeds(self, event: 'FlightEvent') -> bool:
+        """
+        Returns True if the current FlightEvent starts after the provided FlightEvent.
+        Args:
+            event (FlightEvent): The FlightEvent to compare.
+        Returns:
+            bool: True if the current FlightEvent starts after the provided FlightEvent, False otherwise.
+        """
+        return self.start_time > event.end_time

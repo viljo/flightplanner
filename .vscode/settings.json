@@ -5,7 +5,8 @@
         "Units"
     ],
     "python.testing.unittestEnabled": false,
-    "python.testing.pytestEnabled": true,
+    "python.testing.pytestEnabled": false,
+    "pythonTestExplorer.testFramework": "pytest",
     "pylint.args": [
         "--rcfile=.pylintrc",
     ],
