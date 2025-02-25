@@ -172,7 +172,7 @@ class TimelineView(QGraphicsView):
             if this_item.popup_side == FlightEventPopupBlock.PopupSide.RIGHT:
                 self.eventAddEventAfter.emit(this_item.parentItem().event)
 
-        if item and isinstance(item, FlightEventBlock):
+        elif item and isinstance(item, FlightEventBlock):
             item.toggle_selected()
             if item.selected:
                 self.eventSelectionChanged.emit(item.event)
