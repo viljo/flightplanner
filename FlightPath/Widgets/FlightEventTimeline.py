@@ -1,3 +1,4 @@
+from os import path
 from qgis.PyQt.QtGui import (QPainter,
                              QWheelEvent,
                              QMouseEvent,
@@ -34,8 +35,6 @@ class TimelineScene(QGraphicsScene):
         self.grid_size = initial_grid_size  # Base grid size (initial value)
         self.grid_height = initial_grid_size  # Initial height of the grid
 
-        self.events = []
-
     def drawBackground(self, painter: QPainter, rect: QRectF):
         """Draw a grid in the background of the scene."""
         painter.setPen(QColor(200, 200, 200, 125)
@@ -63,12 +62,10 @@ class TimelineScene(QGraphicsScene):
 
     def addEvent(self, event: FlightEventBlock):
         """Add an event to the scene."""
-        self.events.append(event)
         self.addItem(event)
 
     def removeEvent(self, event: FlightEventBlock):
         """Remove an event from the scene."""
-        self.events.remove(event)
         self.removeItem(event)
 
 
@@ -86,7 +83,7 @@ class TimelineView(QGraphicsView):
     def __init__(self):
         """Initialize the TimelineView."""
         super().__init__()
-        self.scene = TimelineScene(self.GRID_SIZE)
+        self.scene: TimelineScene = TimelineScene(self.GRID_SIZE)
         self.setScene(self.scene)
         self.setRenderHint(QPainter.Antialiasing)
 
@@ -99,12 +96,12 @@ class TimelineView(QGraphicsView):
 
     def clear(self):
         """Clear the timeline view."""
-        for item in self.scene.items():
-            self.scene.removeItem(item)
-            del item
-        self.scene.events.clear()
         self.scene.clear()
         self.scene.update()
+
+    def events(self) -> list[FlightEventBlock]:
+        """Return a list of all events in the timeline."""
+        return [item for item in self.scene.items() if isinstance(item, FlightEventBlock)]
 
     def wheelEvent(self, event: QWheelEvent):
         """Handle wheelEvent.
@@ -140,18 +137,18 @@ class TimelineView(QGraphicsView):
         if not self.scene.events:
             return
         viewport_width = self.viewport().width()
-        total_duration = sum([e.event.duration() for e in self.scene.events])
+        total_duration = sum([e.event.duration() for e in self.events()])
         # Calculate width per time unit
         width_per_unit = viewport_width / total_duration
         self.scene.setGridSize(int(width_per_unit * self.GRID_SIZE))
 
     def auto_scale(self):
         """Automatically scale view to fit all clips in the visible area."""
-        if not self.scene.events:
+        if not self.events():
             return
         # Resize each event widget
         width_per_unit = self.scene.grid_size / self.GRID_SIZE
-        for event_widget in self.scene.events:
+        for event_widget in self.events():
             start_x = event_widget.event.start_time * width_per_unit
             width = event_widget.event.duration() * width_per_unit
             event_widget.setRect(
@@ -160,6 +157,7 @@ class TimelineView(QGraphicsView):
 
     def mouseReleaseEvent(self, event: QMouseEvent):
         """
+        TODO:Change name from event to mouse_event
         Handles click events for timeline view.
 
         Checks what type of object has been clicked and sends corresponding signal.
@@ -171,21 +169,31 @@ class TimelineView(QGraphicsView):
             if isinstance(item, QGraphicsSvgItem):
                 this_item = item.parentItem()
 
+            #Deselect event if it is selected
+            this_item.parentItem().set_selected(False)
+            self.eventSelectionChanged.emit(None)
+
             if this_item.popup_side == FlightEventPopupBlock.PopupSide.LEFT:
                 self.eventAddEventBefore.emit(this_item.parentItem().event)
             if this_item.popup_side == FlightEventPopupBlock.PopupSide.RIGHT:
                 self.eventAddEventAfter.emit(this_item.parentItem().event)
 
         elif item and isinstance(item, FlightEventBlock):
+            #Deselect all other events, except item
+            for ev in self.events():
+                if ev == item:
+                    continue
+                ev.set_selected(False)
+            #Select event
             item.toggle_selected()
             if item.selected:
                 self.eventSelectionChanged.emit(item.event)
             else:
                 self.eventSelectionChanged.emit(None)
         else:
-            for flight_event in self.scene.events:
-                flight_event.selected = False
-                flight_event.update_color()
+            #map(lambda x: x.set_selected(False), self.events())
+            for e in self.events():
+                e.set_selected(False)
             self.scene.update()
             self.eventSelectionChanged.emit(None)
         super().mouseReleaseEvent(event)
@@ -225,8 +233,7 @@ class FlightEventTimeline(QgsDockWidget):
         # Main widget in the docked panel
         self.timeline_view = TimelineView()
         self.setWidget(self.timeline_view)
-        self.__flight_manager__ = FlightPathHandler()
-        self.__flight_manager__.flight_path_changed.connect(self.path_changed)
+        self.__flight_path__: FlightPath = None
         self.timeline_view.eventSelectionChanged.connect(
             self.__eventSelectionChanged)
         self.current_event = None
@@ -250,30 +257,7 @@ class FlightEventTimeline(QgsDockWidget):
         self.current_event = event
         self.eventSelectionChanged.emit(event)
 
-    def currentId(self) -> str:
-        """
-        Get the current flight path ID.
-
-        Returns:
-            str: The current flight path ID.
-        """
-        return self.__flight_manager__.currentId
-
-    def path(self) -> FlightPath:
-        """Return the current flight path."""
-        return self.__flight_manager__.path()
-
-    def set_current_id(self, layer_id: str):
-        """
-        Set the current flight path ID.
-
-        Args:
-            id (str): The ID of the flight path to set as the current.
-        """
-        self.__flight_manager__.set_current_id(layer_id)
-        self.current_event = None
-
-    def refresh(self, name: str):
+    def render(self, name: str, paths: list[FlightPath]):
         """
         Refresh the flight events table and update the display.
 
@@ -281,56 +265,18 @@ class FlightEventTimeline(QgsDockWidget):
             name (str): The name of the flight path.
         """
         self.setWindowTitle(f"Flight Events [{name}]")
-        if self.__flight_manager__.currentId in self.__flight_manager__:
-            self.__refresh_table()
-        else:
-            self.timeline_view.clear()
+        self.__refresh_table(paths)
 
-    def __refresh_table(self):
+    def __refresh_table(self, paths: list[FlightPath]):
         """Refresh the flight events table and update the display."""
         self.timeline_view.clear()
-        for event in self.__flight_manager__:
-            self.add_event_rectangle(event)
+        for row, path in enumerate(paths):
+            path_duration = path.duration()
+            for event in path.get_path():
+                self.__add_event_rectangle(row, event, path_duration)
         self.timeline_view.auto_scale()
 
-    def add_path(self, path: FlightPath):
-        """Add a new flight path to the table and update the display."""
-        self.__flight_manager__.add_path(path)
-
-    def modify_path(self, path: FlightPath):
-        """Modify the current path."""
-        self.__flight_manager__.modify_path(path)
-
-    def add_event(self, event: FlightEvent):
-        """Add a new event to the table and update the display.
-
-        Args:
-            event (FlightEvent): The event to add
-        """
-        try:
-            self.__flight_manager__.add_event(event)
-        except (AssertionError, ValueError) as e:
-            self.log_message.emit(Qgis.MessageLevel.Critical, str(e))
-            return
-
-    def remove_event(self, event: FlightEvent | None):
-        """Remove an event from the table and update the display.
-        Args:
-            event (FlightEvent | None): The event to remove
-        Note:
-            If event is None, no events will be removed.
-        """
-        if not event:
-            return
-
-        self.__flight_manager__.remove_event(event)
-
-    def modify_event(self, new: FlightEvent):
-        """Modify an event in the timeline"""
-        assert self.current_event is not None
-        self.__flight_manager__.modify_event(self.current_event, new)
-
-    def add_event_rectangle(self, event: FlightEvent, const: bool = False):
+    def __add_event_rectangle(self, row: int, event: FlightEvent, duration: int):
         """
         Add a rectangle to the table representing a FlightEvent.
 
@@ -339,23 +285,7 @@ class FlightEventTimeline(QgsDockWidget):
         event (FlightEvent): The FlightEvent to represent in the table.
         const (bool, optional): Whether the event is constant. Defaults to False.
         """
-        duration_ratio = event.duration()/self.__flight_manager__.path().duration()
+        duration_ratio = event.duration()/duration
         event_widget = FlightEventBlock(
-            self.TRACK_HEIGHT, duration_ratio, event, const)
+            self.TRACK_HEIGHT, duration_ratio, event, row)
         self.timeline_view.scene.addEvent(event_widget)
-
-    def render(self, layer: QgsVectorLayer):
-        """Render the flight path on the specified layer.
-
-        Args:
-            layer (QgsVectorLayer): The layer to render the flight path on.
-        """
-        if not layer.isValid():
-            return
-
-        layer_id = layer.id()
-        if layer_id not in self.__flight_manager__:
-            return
-
-        track = Track(self.__flight_manager__.path(layer_id))
-        track.render(layer)

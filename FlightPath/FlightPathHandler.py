@@ -2,6 +2,7 @@ from qgis.PyQt.QtCore import QObject, pyqtSignal
 from FlightPath import FlightPath
 from FlightPath.FlightEvent import FlightEvent
 
+
 class FlightPathHandler(QObject):
     """
     A class that handles the creation and management of FlightPath objects.
@@ -35,7 +36,7 @@ class FlightPathHandler(QObject):
 
     def modify_path(self, path: FlightPath):
         """Modify the current path using parameters from `path`.
-        
+
         Args:
             path (FlightPath): The new path to use.
         Note:
@@ -49,8 +50,10 @@ class FlightPathHandler(QObject):
 
         self.flight_path_changed.emit(path)
 
-    def remove_event(self, event: FlightEvent):
+    def remove_event(self, event: FlightEvent | None):
         """Remove `event` from the current path."""
+        if event is None:
+            return
         current: FlightPath = self.path()
         if event in current:
             current.remove_event(event)
@@ -63,7 +66,7 @@ class FlightPathHandler(QObject):
         Note:
             Blindly overwrites the current event with the new event.
         """
-        assert self.currentId  in self.flight_paths
+        assert self.currentId in self.flight_paths
 
         for path in self.flight_paths[self.currentId]:
             if current in path.get_path():
@@ -82,7 +85,6 @@ class FlightPathHandler(QObject):
             self.flight_paths[self.currentId][0].add_event(event)
         else:
             self.flight_paths[self.currentId] = []
-
 
     def set_current_id(self, layer_id: str) -> bool:
         """Set the current FlightPath to the one with the given layer_id.
@@ -114,11 +116,11 @@ class FlightPathHandler(QObject):
 
     def __iter__(self):
         """Return an iterator for the current layer id."""
-        return iter(self[self.currentId])
+        return iter(self.flight_paths)
 
     def __len__(self) -> int:
-        """Return the ammount of FlightEvents connected to the current layer id."""
-        return len(self.flight_paths[self.currentId])
+        """Return the ammount of FlightPaths."""
+        return len(self.flight_paths)
 
     def __contains__(self, layer_id: str) -> bool:
         """Verify that the `id` id one of the cached layer ids."""
@@ -134,6 +136,18 @@ class FlightPathHandler(QObject):
         Returns:
             FlightPath: The FlightPath object associated with the given layer_id.
         """
+        return self.paths(layer_id)[0]
+
+    def paths(self, layer_id: str | None = None) -> list[FlightPath]:
+        """
+        Get the all `FlightPath`s.
+
+        If no layer_id is provided, the current FlightPath is returned.
+        Args:
+            layer_id (str, optional): The layer_id of the FlightPath to get. Defaults to None.
+        Returns:
+            FlightPath: The FlightPath object associated with the given layer_id.
+        """
         if layer_id is None:
             layer_id = self.currentId
-        return self.flight_paths[layer_id][0]
+        return self.flight_paths[layer_id]

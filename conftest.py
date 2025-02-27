@@ -1,7 +1,8 @@
 import pytest
 from qgis.PyQt.QtWidgets import QApplication
 
-@pytest.fixture(scope="session")
+
+@pytest.fixture()
 def qapp():
     """Create a QApplication instance."""
     app = QApplication(['', '-platform', 'offscreen'])

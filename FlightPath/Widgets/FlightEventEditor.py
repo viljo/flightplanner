@@ -55,6 +55,7 @@ class FlightEventEditor(QgsDockWidget):
             - Shows the tab used to create the event, based on `event.etype`.
         """
         if not event:
+            self.refresh()
             return
 
         if event.etype == FlightEvent.Type.BY_DURATION:
@@ -66,6 +67,7 @@ class FlightEventEditor(QgsDockWidget):
     
     def prefill_event_time_before(self, event: FlightEvent):
         if not event:
+            self.refresh()
             return
 
         if event.etype == FlightEvent.Type.BY_DURATION:
@@ -82,6 +84,7 @@ class FlightEventEditor(QgsDockWidget):
     
     def prefill_event_time_after(self, event: FlightEvent):
         if not event:
+            self.refresh()
             return
 
         if event.etype == FlightEvent.Type.BY_DURATION:
@@ -104,7 +107,6 @@ class FlightEventEditor(QgsDockWidget):
         #     self.__flight_by_length.end_time_input.setEnable(False)
         #     self.main_widget.setCurrentWidget(self.__flight_by_length)
         
-
 
     def refresh(self):
         """Refresh the form to its initial state."""

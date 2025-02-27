@@ -276,3 +276,7 @@ class FlightPath():
     def __iter__(self):
         """Return an iterator object that can be used to iterate over the flight events in the flight path."""
         return iter(self.get_path())
+
+    def __len__(self):
+        """Return the number of flight events in the flight path."""
+        return len(self.get_path())
