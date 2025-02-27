@@ -10,7 +10,7 @@ from ..FlightEvent import FlightEvent
 class FlightEventBlock(QGraphicsRectItem):
     """A FlightEventBlock representing a FlightEvent in a table."""
 
-    def __init__(self, height: int, size_ratio: float, event: FlightEvent, const: bool = True):
+    def __init__(self, height: int, size_ratio: float, event: FlightEvent, row: int = 0):
         """
         Initialize the FlightEventBlock.
 
@@ -22,9 +22,8 @@ class FlightEventBlock(QGraphicsRectItem):
         const (bool, optional): Whether the event is constant. Defaults to True.
         """
         super().__init__(event.start_time*size_ratio,
-                         0, event.duration()*size_ratio, height)
+                         row, event.duration()*size_ratio, height)
         self.event = event
-        self.const = const
 
         self.setPen(Qt.black)
         self.pen().setWidth(2)
@@ -32,7 +31,7 @@ class FlightEventBlock(QGraphicsRectItem):
         self.update_color()
         self.setAcceptHoverEvents(True)
         angleStr = f" Angle: {degrees(self.event.theta):.2f}," if self.event.theta else ""
-        self.tooltip = f"{self.event.duration()}s, {self.event.direction},{angleStr} Addon: {self.event.addon.option}"
+        self.tooltip = f"{self.event.duration()}s, {FlightEvent.Direction(self.event.direction)},{angleStr} Addon: {self.event.addon.option}"
         self.setToolTip(self.tooltip)
 
         self.popup_width = 15

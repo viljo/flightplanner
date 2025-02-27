@@ -27,7 +27,8 @@ import sys
 from os.path import dirname
 sys.path.append(dirname(__file__))
 
-#pylint: disable=import-outside-toplevel
+# pylint: disable=import-outside-toplevel
+
 
 def classFactory(iface):  # pylint: disable=invalid-name
     """Load Impex class from file Impex.
@@ -37,6 +38,7 @@ def classFactory(iface):  # pylint: disable=invalid-name
     """
     from impex import Impex
     return Impex(iface)
+
 
 if __name__ == '__main__':
     from qgis.PyQt.QtGui import QColor, QAction
@@ -55,6 +57,7 @@ if __name__ == '__main__':
 
     class ImpexIface(QgisInterface):
         """A mock QGIS interface for testing purposes."""
+
         def __init__(self, appwindow):
             super().__init__()
 
@@ -66,7 +69,8 @@ if __name__ == '__main__':
             self.canvas.setParallelRenderingEnabled(True)
 
             # Load a vector layer (add your own data path here)
-            self.layer = QgsVectorLayer("LineString?EPSG:4976", "Layer Name", "memory")
+            self.layer = QgsVectorLayer(
+                "LineString?EPSG:4976", "Layer Name", "memory")
             assert self.layer.isValid(), "Failed to create layer!"
 
             instance = QgsProject.instance()
@@ -93,22 +97,23 @@ if __name__ == '__main__':
             """Returns the main window."""
             return self.main_window
 
-        def addPluginToMenu(self, name: str| None, action: QAction) -> None:
+        def addPluginToMenu(self, name: str | None, action: QAction) -> None:
             """Adds a plugin menu item to the menu bar."""
-            #pylint: disable=unused-argument
+            # pylint: disable=unused-argument
             self.main_window.tools.addAction(action)
 
         def addToolBarIcon(self, qAction: 'QAction | None') -> int:
             """
             Adds a toolbar icon to the toolbar.
-            
+
             Note: This method is deprecated and will be removed in QGIS 4.0. Use addToolBarIcon() instead.
             """
-            #pylint: disable=unused-argument
+            # pylint: disable=unused-argument
             return 0
 
     class NewLayerDialog(QgsDialog):
         """A dialog for adding a new layer."""
+
         def __init__(self, iface: ImpexIface, parent=None):
             super().__init__(parent, buttons=QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
             self.setWindowTitle("Add Layer")
@@ -122,9 +127,9 @@ if __name__ == '__main__':
             layout.addWidget(layerTitle)
             layout.addWidget(self.layer_name_input)
 
-
     class Layers():
         """A class for managing layers."""
+
         def __init__(self, iface: ImpexIface):
             super().__init__()
             self.iface = iface
@@ -166,11 +171,13 @@ if __name__ == '__main__':
             self.layers[layer.name()] = layer
             canvas = self.iface.mapCanvas()
             assert canvas, "Failed to get canvas!"
-            self.layerMenu.addAction(layer.name(), lambda:canvas.setCurrentLayer(layer))
+            self.layerMenu.addAction(
+                layer.name(), lambda: canvas.setCurrentLayer(layer))
             canvas.setLayers([layer] + canvas.layers())
 
     class MainWindow(QMainWindow):
         """The main window of the test application."""
+
         def __init__(self):
             super().__init__()
 
@@ -183,7 +190,6 @@ if __name__ == '__main__':
             layout = QVBoxLayout(central_widget)
             layout.addWidget(self.iface.messageBar())
             layout.addWidget(self.iface.mapCanvas())
-
 
             # Add zoom and pan functionalities
             self.init_tools()
@@ -206,7 +212,6 @@ if __name__ == '__main__':
             """Creates the menu."""
             self.menubar = QMenuBar(self)
             self.tools = self.menubar.addMenu("Tools")
-
 
     # Initialize QGIS resources
     QgsApplication.setPrefixPath("/path/to/qgis/installation", True)

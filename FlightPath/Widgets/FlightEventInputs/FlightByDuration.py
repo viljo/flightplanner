@@ -98,7 +98,9 @@ class FlightByDuration(FlightEventInput):
 
     def toggle_event_active(self):
         """Toggle the active state of the current event."""
-        if self.current_event:
+        if not self.current_event:
+            return
+        if self.current_event.isActive !=  self.active_checkbox.isChecked():
             self.current_event.isActive = self.active_checkbox.isChecked()
             self.event_modified.emit(self.current_event)
 
@@ -107,7 +109,9 @@ class FlightByDuration(FlightEventInput):
         self.current_event = event
         if event:
             self.start_time_input.setText(str(event.start_time))
+            self.start_time_input.setEnabled(True)
             self.end_time_input.setText(str(event.end_time))
+            self.end_time_input.setEnabled(True)
 
             if event.theta != 0:
                 self.planar_direction.set_input(event.theta, event.direction)
