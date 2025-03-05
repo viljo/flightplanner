@@ -384,6 +384,68 @@ def test_timeline_view_event_scroll_position(qapp, valid_timeline_two_events: Fl
         xpos_after_scroll + width_after_scroll-overlap_length)
 
 
+def test_timeline_view_event_pan_right_with__positive_scroll(qapp, valid_timeline: FlightEventTimeline, sample_event: FlightEvent):
+    # Setup
+    view = valid_timeline.timeline_view
+    scroll_value_before = view.horizontalScrollBar().value()
+
+    view.wheelEvent(QWheelEvent(QPointF(0, 0),
+                                QPointF(0, 0),
+                                QPoint(0, 0),
+                                QPoint(0, 1),
+                                Qt.NoButton,
+                                Qt.NoModifier,
+                                Qt.ScrollUpdate,
+                                False))
+
+    scroll_value_after = view.horizontalScrollBar().value()
+
+    # End of event is moved after pan
+    assert scroll_value_after == pytest.approx(
+        scroll_value_before - TimelineView.PAN_WIDTH)
+
+
+def test_timeline_view_event_pan_left_with_negative_scroll(qapp, valid_timeline: FlightEventTimeline, sample_event: FlightEvent):
+    # Setup
+    view = valid_timeline.timeline_view
+    scroll_value_before = view.horizontalScrollBar().value()
+
+    view.wheelEvent(QWheelEvent(QPointF(0, 0),
+                                QPointF(0, 0),
+                                QPoint(0, 0),
+                                QPoint(0, -1),
+                                Qt.NoButton,
+                                Qt.NoModifier,
+                                Qt.ScrollUpdate,
+                                False))
+
+    scroll_value_after = view.horizontalScrollBar().value()
+
+    # End of event is moved after pan
+    assert scroll_value_after == pytest.approx(
+        scroll_value_before + TimelineView.PAN_WIDTH)
+
+
+def test_timeline_view_event_pan_without_events_does_not_pan(qapp, sample_timeline: FlightEventTimeline, sample_event: FlightEvent):
+    # Setup
+    view = sample_timeline.timeline_view
+    scroll_value_before = view.horizontalScrollBar().value()
+
+    view.wheelEvent(QWheelEvent(QPointF(0, 0),
+                                QPointF(0, 0),
+                                QPoint(0, 0),
+                                QPoint(0, -1),
+                                Qt.NoButton,
+                                Qt.NoModifier,
+                                Qt.ScrollUpdate,
+                                False))
+
+    scroll_value_after = view.horizontalScrollBar().value()
+
+    # End of event is moved after pan
+    assert scroll_value_before == scroll_value_after
+
+
 class TestQgisInterface:
     def test_render_invalid_layer(self, qgis_iface, sample_path_handler):
         layer = QgsVectorLayer("Boo", "layer1", "foo")

@@ -1,4 +1,4 @@
-from os import path
+import math
 from qgis.PyQt.QtGui import (QPainter,
                              QWheelEvent,
                              QMouseEvent,
@@ -12,52 +12,81 @@ from qgis.PyQt.QtWidgets import (QGraphicsView,
                                  QGraphicsScene
                                  )
 from qgis.PyQt.QtSvg import QGraphicsSvgItem
-from qgis.core import (Qgis,
-                       QgsVectorLayer
+from qgis.core import (Qgis
                        )
 from qgis.gui import QgsDockWidget
 from FlightPath import FlightPath, FlightEvent
-from FlightPath.FlightPathHandler import FlightPathHandler
-from FlightPath.Track import Track
 from FlightPath.Widgets.FlightEventBlock import FlightEventBlock, FlightEventPopupBlock
 
 
 class TimelineScene(QGraphicsScene):
     """A QGraphicsScene that draws a grid and handles events."""
+    GRID_SIZE = 30
 
-    def __init__(self, initial_grid_size=10):
+    def __init__(self, initial_grid_size=GRID_SIZE):
         """Initialize the scene with a grid.
 
         Args:
             initial_grid_size (int, optional): Initial grid size in seconds. Defaults to 10.
         """
+
         super().__init__()
-        self.grid_size = initial_grid_size  # Base grid size (initial value)
+        self.grid_width = initial_grid_size * \
+            5  # Base grid size (initial value)
         self.grid_height = initial_grid_size  # Initial height of the grid
+        self.minimal_grid_width = initial_grid_size
 
     def drawBackground(self, painter: QPainter, rect: QRectF):
         """Draw a grid in the background of the scene."""
         painter.setPen(QColor(200, 200, 200, 125)
                        )  # Light gray color for grid lines
 
-        # Draw vertical grid lines
-        left = int(rect.left()) - (int(rect.left()) % self.grid_size)
-        right = int(rect.right())
-        for x in range(left, right, self.grid_size):
-            painter.drawLine(x, int(rect.top()), x, int(rect.bottom()))
+        # Calculate midpoint
+
+        t0_x = None
+        for item in self.events():
+            if item.event.start_time == 0:
+                t0_x = item.rect().x()
+                break
+
+        # If no t0 event found, use center
+        if t0_x is None:
+            t0_x = rect.center().x()
+
+        rect_top = int(rect.top())
+        rect_bottom = int(rect.bottom())
+        rect_left = int(rect.left())
+        rect_right = int(rect.right())
+
+        # Draw center line at t0
+        painter.drawLine(int(t0_x), rect_top,
+                         int(t0_x), rect_bottom)
+
+        # Draw grid lines using the same self.grid_width as events
+        max_steps = max(int((t0_x - rect_left) / self.grid_width),
+                        int(rect_right - t0_x / self.grid_width))
+
+        for step in range(1, max_steps + 1):
+            x_left = t0_x - (step * self.grid_width)
+            painter.drawLine(int(x_left), rect_top,
+                             int(x_left), rect_bottom)
+
+            x_right = t0_x + (step * self.grid_width)
+            painter.drawLine(int(x_right), rect_top,
+                             int(x_right), rect_bottom)
 
         # Draw horizontal grid lines
-        top = int(rect.top()) - (int(rect.top()) % self.grid_height)
-        bottom = int(rect.bottom())
+        top = rect_top - (rect_top % self.grid_height)
+        bottom = rect_bottom
         for y in range(top, bottom, self.grid_height):
-            painter.drawLine(int(rect.left()), y, int(rect.right()), y)
+            painter.drawLine(rect_left, y, rect_right, y)
 
     def setGridSize(self, grid_size: int):
         """Update the grid size based on zoom level.
         Args:
             grid_size (int): The new grid size.
         """
-        self.grid_size = grid_size
+        self.grid_width = grid_size
         self.update()  # Redraw the scene to reflect the new grid size
 
     def addEvent(self, event: FlightEventBlock):
@@ -68,6 +97,10 @@ class TimelineScene(QGraphicsScene):
         """Remove an event from the scene."""
         self.removeItem(event)
 
+    def events(self) -> list[FlightEventBlock]:
+        """Return a list of all events in the scene."""
+        return [item for item in self.items() if isinstance(item, FlightEventBlock)]
+
 
 class TimelineView(QGraphicsView):
     """TimelineView class for displaying the timeline."""
@@ -75,7 +108,8 @@ class TimelineView(QGraphicsView):
     ZOOM_STEP_SIZE = 1.1  # Scale factor for zoom in/out
     MAX_ZOOM = 75.0
     MIN_ZOOM = 1.0
-    GRID_SIZE = 30
+    PAN_WIDTH = 30
+    DEFAULT_ZOOM = 5.0
     eventSelectionChanged = pyqtSignal(object)
     eventAddEventBefore = pyqtSignal(FlightEvent)
     eventAddEventAfter = pyqtSignal(FlightEvent)
@@ -83,16 +117,19 @@ class TimelineView(QGraphicsView):
     def __init__(self):
         """Initialize the TimelineView."""
         super().__init__()
-        self.scene: TimelineScene = TimelineScene(self.GRID_SIZE)
+        self.scene: TimelineScene = TimelineScene(TimelineScene.GRID_SIZE)
         self.setScene(self.scene)
+        self.setSceneRect(0, 0, 2000, self.sceneRect().height())
         self.setRenderHint(QPainter.Antialiasing)
 
         # Enable horizontal scroll only
-        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOn)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
 
         # Pan and zoom factors
-        self.zoom_factor = self.MIN_ZOOM
+        self.zoom_factor = self.DEFAULT_ZOOM
+
+        self.auto_scale()
 
     def clear(self):
         """Clear the timeline view."""
@@ -101,7 +138,7 @@ class TimelineView(QGraphicsView):
 
     def events(self) -> list[FlightEventBlock]:
         """Return a list of all events in the timeline."""
-        return [item for item in self.scene.items() if isinstance(item, FlightEventBlock)]
+        return self.scene.events()
 
     def wheelEvent(self, event: QWheelEvent):
         """Handle wheelEvent.
@@ -112,47 +149,48 @@ class TimelineView(QGraphicsView):
         scroll_is_positive = event.angleDelta().y() > 0
         ctrl_pressed = event.modifiers() & Qt.ControlModifier
 
-        def zoom_out_of_bounds(zoom_factor: float) -> bool:
-            return zoom_factor < self.MIN_ZOOM or zoom_factor > self.MAX_ZOOM
-
         if ctrl_pressed:
             zoom_change = self.ZOOM_STEP_SIZE if scroll_is_positive else 1 / self.ZOOM_STEP_SIZE
             new_zoom_factor = self.zoom_factor * zoom_change
 
-            # Ensure zoom factor stays within bounds
-            if zoom_out_of_bounds(new_zoom_factor):
-                return
-            self.zoom_factor = new_zoom_factor
+            # Clamp the zoom factor to valid range
+            new_zoom_factor = max(self.MIN_ZOOM, min(
+                self.MAX_ZOOM, new_zoom_factor))
 
-            self.scene.setGridSize(int(self.scene.grid_size * zoom_change))
-            self.auto_scale()
+            # Only update if zoom actually changed
+            if self.scene.grid_width * zoom_change > self.scene.minimal_grid_width:
+                self.zoom_factor = new_zoom_factor
+                self.scene.setGridSize(
+                    int(self.scene.grid_width * zoom_change))
+                self.auto_scale(False)
 
         else:
+            if not self.events():
+                return
             currentPosition = self.horizontalScrollBar().value()
             self.horizontalScrollBar().setValue(
-                currentPosition - self.GRID_SIZE if scroll_is_positive else currentPosition + self.GRID_SIZE)
+                currentPosition - self.PAN_WIDTH if scroll_is_positive else currentPosition + self.PAN_WIDTH)
+            self.update()
 
-    def refresh_grid(self):
-        """Update the grid size based on the current zoom level."""
-        if not self.scene.events:
-            return
-        viewport_width = self.viewport().width()
-        total_duration = sum([e.event.duration() for e in self.events()])
-        # Calculate width per time unit
-        width_per_unit = viewport_width / total_duration
-        self.scene.setGridSize(int(width_per_unit * self.GRID_SIZE))
-
-    def auto_scale(self):
+    def auto_scale(self, center_on_t0: bool = True):
         """Automatically scale view to fit all clips in the visible area."""
+        t0_pos = self.sceneRect().center()
         if not self.events():
+            self.centerOn(t0_pos)
             return
+
         # Resize each event widget
-        width_per_unit = self.scene.grid_size / self.GRID_SIZE
+        width_per_unit = self.scene.grid_width / TimelineScene.GRID_SIZE
         for event_widget in self.events():
-            start_x = event_widget.event.start_time * width_per_unit
+            start_x = event_widget.event.start_time * width_per_unit + t0_pos.x()
             width = event_widget.event.duration() * width_per_unit
             event_widget.setRect(
                 start_x, 0, width, event_widget.rect().height())
+            if event_widget.event.start_time == 0:
+                t0_pos = event_widget.rect().bottomLeft()
+
+        if center_on_t0:
+            self.centerOn(t0_pos)
         self.scene.update()
 
     def mouseReleaseEvent(self, event: QMouseEvent):
@@ -169,7 +207,7 @@ class TimelineView(QGraphicsView):
             if isinstance(item, QGraphicsSvgItem):
                 this_item = item.parentItem()
 
-            #Deselect event if it is selected
+            # Deselect event if it is selected
             this_item.parentItem().set_selected(False)
             self.eventSelectionChanged.emit(None)
 
@@ -179,19 +217,18 @@ class TimelineView(QGraphicsView):
                 self.eventAddEventAfter.emit(this_item.parentItem().event)
 
         elif item and isinstance(item, FlightEventBlock):
-            #Deselect all other events, except item
+            # Deselect all other events, except item
             for ev in self.events():
                 if ev == item:
                     continue
                 ev.set_selected(False)
-            #Select event
+            # Select event
             item.toggle_selected()
             if item.selected:
                 self.eventSelectionChanged.emit(item.event)
             else:
                 self.eventSelectionChanged.emit(None)
         else:
-            #map(lambda x: x.set_selected(False), self.events())
             for e in self.events():
                 e.set_selected(False)
             self.scene.update()
@@ -233,7 +270,6 @@ class FlightEventTimeline(QgsDockWidget):
         # Main widget in the docked panel
         self.timeline_view = TimelineView()
         self.setWidget(self.timeline_view)
-        self.__flight_path__: FlightPath = None
         self.timeline_view.eventSelectionChanged.connect(
             self.__eventSelectionChanged)
         self.current_event = None
@@ -248,7 +284,7 @@ class FlightEventTimeline(QgsDockWidget):
         Inherited from QgsDockWidget.
         """
         super().resizeEvent(event)
-        self.timeline_view.auto_scale()
+        self.timeline_view.auto_scale(False)
 
     def __eventSelectionChanged(self, event: FlightEvent | None):
         """
