@@ -227,3 +227,40 @@ def test_straight_flight_no_heading_or_elevation_change():
 
     assert length2d == length3d
     assert length2d == 500
+
+def test_straight_positive_delta_velocity():
+    # Test a flight event with no heading or elevation change
+    start_time = 0
+    end_time = 10
+    velocity = Velocity(50)
+    delta_velocity = Velocity(10)
+    event = FlightEvent(start_time, end_time, velocity,delta_velocity=delta_velocity)
+    line = event.as_linestring()
+    length2d = line.length()
+    length3d = line.length3D()
+
+    end_pos = line.endPoint()
+    assert end_pos == QgsPoint(550, 0, 0)
+
+    assert length2d == length3d
+    assert length2d == 550
+
+
+def test_straight_negative_delta_velocity():
+    # Test a flight event with no heading or elevation change
+    start_time = 0
+    end_time = 10
+    velocity = Velocity(50)
+    delta_velocity = Velocity(-10)
+    event = FlightEvent(start_time, end_time, velocity,delta_velocity=delta_velocity)
+    line = event.as_linestring()
+    length2d = line.length()
+    length3d = line.length3D()
+
+    end_pos = line.endPoint()
+    assert end_pos == QgsPoint(450, 0, 0)
+
+    assert length2d == length3d
+    assert length2d == 450
+
+
