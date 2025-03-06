@@ -34,6 +34,7 @@ import numpy as np
 from qgis.core import QgsGeometry, QgsLineString, QgsPoint
 from qgis.utils import Qgis
 from Units.Velocity import Velocity
+from Units.Acceleration import Acceleration
 from .curve_calculations import rotationMatrix
 
 
@@ -169,7 +170,7 @@ class FlightEvent:
         x = np.zeros((3, self.N))
         x[:, 0] = self.initial_position.reshape((3, ))
         v = self.velocity.as_vector()
-        a = (self.end_velocity().as_vector() - v)/self.dt
+        a = self.acceleration.as_vector()
         step = (self.R@(v*self.dt + (a/2)*self.dt**2)).reshape((3,))
         for i in range(0, self.N-1):
             x[:, i+1] = x[:, i] + step
@@ -316,6 +317,7 @@ class FlightEvent:
         self.addon = addon
         self.delta_elevation = delta_elevation
         self.delta_velocity = delta_velocity
+        self.acceleration = Acceleration(delta_velocity.as_meters_per_second()/self.dt)
 
         # Generator can set a action for the flight path
         self.generator = self.__generators[self.direction]
