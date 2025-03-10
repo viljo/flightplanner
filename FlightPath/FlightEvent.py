@@ -1,13 +1,13 @@
 """
-This module defines the FlightEvent class, which represents a flight event with a specific start and end time, 
-time step, rotation matrix, and generator function to calculate the flight path. It also includes nested classes 
+This module defines the FlightEvent class, which represents a flight event with a specific start and end time,
+time step, rotation matrix, and generator function to calculate the flight path. It also includes nested classes
 for Direction and AddOn options, which provide additional functionality for the flight event.
 Classes:
     FlightEvent:
     Represents a flight event with various attributes and methods to calculate and render the flight path.
     FlightEvent.Direction:
     An enumeration representing the possible directions for a flight event.
-    FlightEvent.AddOn: 
+    FlightEvent.AddOn:
     Represents an add-on option for a flight event, with nested Option enumeration for different types of add-ons.
 Functions:
     duration(): Returns the duration of the flight event.
@@ -16,7 +16,7 @@ Functions:
     overlaps_t0(): Checks if the flight event overlaps with time zero.
     as_geometry() -> QgsGeometry: Returns a LineString object representing the flight path of the FlightEvent.
     subsets(event: 'FlightEvent'): Checks if the current FlightEvent constitutes a subset of the provided FlightEvent.
-    strictly_subsets(event: 'FlightEvent'): 
+    strictly_subsets(event: 'FlightEvent'):
     Checks if the current FlightEvent strictly intersects with the provided FlightEvent.
     initiates(event: 'FlightEvent'):
     Checks if the current FlightEvent starts at the same time as the provided FlightEvent.
@@ -28,6 +28,8 @@ Functions:
     Checks if the current FlightEvent starts before the provided FlightEvent.
     succeeds(event: 'FlightEvent') -> bool:
     Checks if the current FlightEvent starts after the provided FlightEvent.
+    from_dict(data: dict): Creates a FlightEvent object from a dictionary.
+    to_dict(): Converts the FlightEvent object to a dictionary.
 """
 from enum import IntEnum
 import numpy as np
@@ -164,6 +166,22 @@ class FlightEvent:
 
             # Combine all geometries
             return geo
+
+        def to_dict(self):
+            return {
+                "option": self.option.value,
+                "value": self.value,
+                "count": self.count
+            }
+
+        @staticmethod
+        def from_dict(data: dict):
+            assert all(key in data for key in ["option", "value", "count"])
+            return FlightEvent.AddOn(
+                FlightEvent.AddOn.Option(data["option"]),
+                int(data["value"]),
+                int(data["count"])
+            )
 
     def __straight_flight(self):
         """Calculate an event with a straight flight path."""
@@ -310,7 +328,8 @@ class FlightEvent:
                 "Banking angle must be greater than 0 for turning flight events.")
 
         self.theta = np.radians(theta)    # Banking angle
-        self.R = R if R else np.eye(3)     # Rotation matrix
+        self.R = R if R is not None and R.shape == (
+            3, 1) else np.eye(3)     # Rotation matrix
         self.initial_position = np.zeros((3, 1))
         self.isActive = isActive          # State of FE
         self.direction = direction
@@ -480,3 +499,50 @@ class FlightEvent:
             bool: True if the current FlightEvent starts after the provided FlightEvent, False otherwise.
         """
         return self.start_time > event.end_time
+
+    def to_dict(self) -> dict:
+        """
+        Returns a dictionary representation of the FlightEvent object.
+        """
+        return {
+            'start_time': self.start_time,
+            'end_time': self.end_time,
+            'velocity': self.velocity.to_dict(),
+            'direction': int(self.direction),
+            'addon': self.addon.to_dict(),
+            'theta': self.theta,
+            'etype': int(self.etype),
+            'delta_elevation': self.delta_elevation,
+            'delta_velocity': self.delta_velocity.to_dict(),
+            'isActive': self.isActive,
+            "R": self.R.tolist(),
+            'dt': self.dt
+        }
+
+    @classmethod
+    def from_dict(cls, json_data: dict) -> 'FlightEvent':
+        """
+        Creates a FlightEvent object from a JSON dictionary.
+        Args:
+            json_data (dict): A dictionary containing the JSON data for the FlightEvent.
+        """
+        assert all(key in json_data for key in ['start_time', 'end_time'])
+
+        return FlightEvent(
+            int(json_data['start_time']),
+            int(json_data['end_time']),
+            velocity=Velocity.from_dict(
+                json_data['velocity']) if 'velocity' in json_data else Velocity(0),
+            direction=json_data['direction'] if 'direction' in json_data else FlightEvent.Direction.NONE,
+            addon=FlightEvent.AddOn.from_dict(
+                json_data['addon']) if 'addon' in json_data else FlightEvent.AddOn(FlightEvent.AddOn.Option.NONE),
+            theta=float(json_data['theta']) if 'theta' in json_data else 0,
+            etype=json_data['etype'] if 'etype' in json_data else FlightEvent.Type.BY_DURATION,
+            delta_elevation=int(
+                json_data['delta_elevation']) if 'delta_elevation' in json_data else 0,
+            delta_velocity=Velocity.from_dict(
+                json_data['delta_velocity']) if 'delta_velocity' in json_data else Velocity(0),
+            isActive=json_data['isActive'] if 'isActive' in json_data else True,
+            R=np.array(json_data["R"]) if "R" in json_data else None,
+            dt=json_data['dt'] if 'dt' in json_data else FlightEvent.DEFAULT_DT
+        )

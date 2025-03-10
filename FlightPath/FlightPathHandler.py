@@ -1,3 +1,4 @@
+import json
 from qgis.PyQt.QtCore import QObject, pyqtSignal
 from FlightPath import FlightPath
 from FlightPath.FlightEvent import FlightEvent
@@ -151,3 +152,38 @@ class FlightPathHandler(QObject):
         if layer_id is None:
             layer_id = self.currentId
         return self.flight_paths[layer_id]
+
+    def to_json(self) -> str:
+        """Serialize FlightPathHandler to JSON string"""
+        return json.dumps(self.to_dict())
+
+    def to_dict(self) -> dict:
+        """Serialize FlightPathHandler to dict"""
+        paths = {}
+        for k, path in self.flight_paths.items():
+            paths[k] = [v.to_dict() for v in path]
+
+        return {
+            'current_id': self.currentId,
+            'flight_paths': paths,
+        }
+
+    @classmethod
+    def from_json(cls, json_str: str) -> 'FlightPathHandler':
+        """Create FlightPathHandler from JSON string"""
+        return FlightPathHandler.from_dict(json.loads(json_str))
+
+    @classmethod
+    def from_dict(cls, dct: dict) -> 'FlightPathHandler':
+        """Create FlightPathHandler from dict"""
+        if not all(key in dct for key in ("flight_paths", "current_id")):
+            raise TypeError(
+                "Dict cannot be deserialized into a FlightPathHandler")
+
+        handler = FlightPathHandler()
+        for layer_id, paths_data in dct["flight_paths"].items():
+            handler.flight_paths[layer_id] = [
+                FlightPath.from_dict(path_data) for path_data in paths_data
+            ]
+        handler.currentId = dct["current_id"]
+        return handler
