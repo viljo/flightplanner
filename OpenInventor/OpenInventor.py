@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from typing import Union
 import math
 from qgis.core import (QgsTextFormat,
                        QgsExpression,
@@ -23,7 +24,7 @@ from qgis.PyQt.QtGui import QColor, QFont, QPainter, QPen
 from .lexer import lexer
 from .parser import parser
 
-type Value = str | int | float | list[float] | list[int]
+Value = Union[str | int | float | Sequence[float] | Sequence[int]]
 
 
 def get_labels(layer: QgsVectorLayer) -> list[QgsAnnotationPointTextItem]:
@@ -61,7 +62,8 @@ def get_labels(layer: QgsVectorLayer) -> list[QgsAnnotationPointTextItem]:
             value = expression.evaluate(context)
             if value is None or len(value) == 0:
                 continue
-            item = QgsAnnotationPointTextItem(str(value), QgsPointXY(geom.get()))
+            item = QgsAnnotationPointTextItem(
+                str(value), QgsPointXY(geom.get()))
             item.setFormat(f)
             labels.append(item)
     return labels
@@ -138,7 +140,8 @@ class TimeScaleLineWidget(QgsGeometryCollection):
         self.line_length = line.length3D()  # Length of the line in pixels
         self.height = 50  # The vertical height at which the line is drawn
         self.min_tick_interval = 1  # Minimum tick interval (at t0)
-        self.max_tick_interval = 30  # Maximum tick interval (at the end of the line)
+        # Maximum tick interval (at the end of the line)
+        self.max_tick_interval = 30
         self.color = color
 
         self.setMinimumSize(self.line_length + 50, 100)
@@ -151,11 +154,12 @@ class TimeScaleLineWidget(QgsGeometryCollection):
         """Get the tick interval based on the time, using a progressive scale."""
         # Use a logarithmic or exponential scale for the tick interval progression
         delta_tick_interval = self.max_tick_interval - self.min_tick_interval
-        scale_factor = 1 + (math.log(1 + t) / math.log(1 + self.max_time)) * delta_tick_interval
+        scale_factor = 1 + (math.log(1 + t) / math.log(1 +
+                            self.max_time)) * delta_tick_interval
         return self.min_tick_interval * scale_factor
 
     def paintEvent(self, event):
-        #pylint: disable=unused-argument
+        # pylint: disable=unused-argument
         """Paint the time scale line widget."""
         painter = QPainter()
         pen = QPen(self.color, 2)
@@ -177,10 +181,12 @@ class TimeScaleLineWidget(QgsGeometryCollection):
             pixel_pos = self.time_to_pixel(current_time)
 
             # Draw the tick
-            painter.drawLine(pixel_pos + start_x, self.height - 5, pixel_pos + start_x, self.height + 5)
+            painter.drawLine(pixel_pos + start_x, self.height - 5,
+                             pixel_pos + start_x, self.height + 5)
 
             # Draw the time label for every tick
-            painter.drawText(pixel_pos + start_x - 10, self.height + 20, f"{int(current_time)}s")
+            painter.drawText(pixel_pos + start_x - 10,
+                             self.height + 20, f"{int(current_time)}s")
 
             # Move to the next tick (increased by the current tick interval)
             current_time += tick_interval
@@ -225,7 +231,7 @@ class Property:
         return self.name < other.name
 
     def __repr__(self, level=0) -> str:
-        #pylint: disable=line-too-long
+        # pylint: disable=line-too-long
         """Export a Property as string."""
         indents = f"{"\t" * level}"
         if self.name == "point":
@@ -339,12 +345,13 @@ class Node():
                 return None
 
             color, line_width = get_symbols(renderer)
-            root = Node.fromQGis(coords, coord_index, color=color, linewidth=line_width)
+            root = Node.fromQGis(coords, coord_index,
+                                 color=color, linewidth=line_width)
             root.add_node(Node.fromQGisAnnotations(get_labels(layer)))
             return root
 
     @staticmethod
-    def fromQGisAnnotations(annotations: list[QgsAnnotationPointTextItem], height:float = 100000):
+    def fromQGisAnnotations(annotations: list[QgsAnnotationPointTextItem], height: float = 100000):
         # pylint: disable=line-too-long
         """
         Create Node data from a list of annotations.
@@ -382,17 +389,20 @@ class Node():
             root.add_node(fontStyle)
 
             rotation = Node("Rotation")
-            rotation.add_property(Property("rotation", [math.cos(t.angle()), math.sin(t.angle()), 1, 0]))
+            rotation.add_property(
+                Property("rotation", [math.cos(t.angle()), math.sin(t.angle()), 1, 0]))
 
             root.add_node(rotation)
 
             colorNode = Node("Material")
-            colorNode.add_property(Property("emissiveColor",[color.redF(), color.greenF(), color.blueF()]))
+            colorNode.add_property(
+                Property("emissiveColor", [color.redF(), color.greenF(), color.blueF()]))
 
             root.add_node(colorNode)
 
             position = Node("Translation")
-            position.add_property(Property("translation", [t.point().x(), t.point().y(), height]))
+            position.add_property(
+                Property("translation", [t.point().x(), t.point().y(), height]))
 
             root.add_node(position)
 
@@ -404,7 +414,7 @@ class Node():
         return textNodes
 
     @staticmethod
-    def fromQGis(coords: list[QgsPoint], coord_index: list[int], color: QColor=QColor("red"), linewidth: float=1.0):
+    def fromQGis(coords: list[QgsPoint], coord_index: list[int], color: QColor = QColor("red"), linewidth: float = 1.0):
         """
         Create Node data from a geometry collection.
 
@@ -418,7 +428,8 @@ class Node():
         drawstyle.add_property(Property("linewidth", linewidth))
 
         colorNode = Node("Material")
-        colorNode.add_property(Property("emissiveColor",[color.redF(), color.greenF(), color.blueF()]))
+        colorNode.add_property(
+            Property("emissiveColor", [color.redF(), color.greenF(), color.blueF()]))
 
         root.add_node(drawstyle)
         root.add_node(colorNode)
@@ -445,7 +456,8 @@ class Node():
         line = QgsLineString()
         layers = []
         layer = QgsVectorLayer("LineString", "ImportedLayer", "memory")
-        symbol = QgsLineSymbol.createSimple({'color': 'black', 'width': '1'})  # Simple line symbol
+        symbol = QgsLineSymbol.createSimple(
+            {'color': 'black', 'width': '1'})  # Simple line symbol
 
         # Create a renderer and set the manually created symbol
         assert symbol is not None
@@ -471,10 +483,12 @@ class Node():
                             if len(p.value) % 3 != 0 and len(p.value) != 0:
                                 continue
                             for index in range(0, len(p.value), 3):
-                                line.addVertex(QgsPoint(p.value[index], p.value[index + 1], p.value[index + 2]))
+                                line.addVertex(
+                                    QgsPoint(p.value[index], p.value[index + 1], p.value[index + 2]))
 
                     elif p.name == "emissiveColor":
-                        color = QColor.fromRgbF(p.value[0], p.value[1], p.value[2])
+                        color = QColor.fromRgbF(
+                            p.value[0], p.value[1], p.value[2])
                     elif p.name == "linewidth":
                         # parsed value is always a list, even if it's a single value
                         lineWidth = float(p.value[0])
@@ -560,7 +574,8 @@ class OpenInventor():
         Returns None if no vector layers are found.
         """
         layertypes = [QgsMapLayer.LayerType.Vector]
-        vector_layers = [layer for layer in layers if layer.type() in layertypes]
+        vector_layers = [
+            layer for layer in layers if layer.type() in layertypes]
         root = Node("Separator")
         oi = OpenInventor(root)
         if len(vector_layers) == 1:

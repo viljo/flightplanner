@@ -5,6 +5,7 @@ Classes:
 import numpy as np
 from qgis.core import QgsLineString, QgsPoint
 from Units.Velocity import Velocity
+from Units import Position
 from FlightPath.FlightEvent import FlightEvent
 from .curve_calculations import rotationMatrix
 
@@ -273,6 +274,20 @@ class FlightPath():
                     self.negative_flight_events[i].end_time -= new_event.duration()
                     self.negative_flight_events[i].velocity = self.negative_flight_events[i-1].end_velocity()
 
+    def to_dict(self) -> dict:
+        """
+        Converts the FlightPath to a JSON dictionary.
+        Returns:
+            dict: A dictionary containing the JSON data for the FlightPath.
+        """
+        return {
+            "initial_position": Position.from_ndarray(self.initial_position).to_dict(),
+            "initial_velocity": self.initial_velocity.to_dict(),
+            "R": self.R.tolist(),
+            "positive_flight_events": [event.to_dict() for event in self.positive_flight_events],
+            "negative_flight_events": [event.to_dict() for event in self.negative_flight_events]
+        }
+
     def __iter__(self):
         """Return an iterator object that can be used to iterate over the flight events in the flight path."""
         return iter(self.get_path())
@@ -280,3 +295,41 @@ class FlightPath():
     def __len__(self):
         """Return the number of flight events in the flight path."""
         return len(self.get_path())
+
+    @classmethod
+    def from_dict(cls, json_data: dict) -> 'FlightPath':
+        """
+        Loads a FlightPath from a JSON dictionary.
+        Args:
+            json_data (dict): A dictionary containing the JSON data to load.
+        """
+        assert all(key in json_data for key in ["initial_position", "initial_velocity", "R", "positive_flight_events", "negative_flight_events"]), (
+            "Missing key in json_data")
+        initial_position = Position.from_dict(
+            json_data["initial_position"]).to_ndarray()
+        initial_velocity = Velocity.from_dict(
+            json_data["initial_velocity"])
+
+        R = np.array(json_data["R"])
+
+        fp = FlightPath(initial_position, initial_velocity)
+        fp.R = R
+
+        if "positive_flight_events" in json_data:
+            events = sorted(
+                [FlightEvent.from_dict(event)
+                 for event in json_data["positive_flight_events"]],
+                key=lambda event: event.start_time)
+            for event in events:
+                fp.add_event(event)
+
+        if "negative_flight_events" in json_data:
+            events = sorted(
+                [FlightEvent.from_dict(event)
+                 for event in json_data["negative_flight_events"]],
+                key=lambda event: event.start_time,
+                reverse=True)
+            for event in events:
+                fp.add_event(event)
+
+        return fp

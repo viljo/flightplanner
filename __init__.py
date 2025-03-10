@@ -220,6 +220,7 @@ if __name__ == '__main__':
 
     # Create the PyQt application
     app = QApplication(sys.argv)
+
     window = MainWindow()
     window.setWindowTitle("QGIS Map Canvas Example")
     window.show()

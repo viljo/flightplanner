@@ -11,8 +11,8 @@ Usage:
     """
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtGui import QColor
-from qgis.gui import QgsMapTool, Qgis, QgisInterface, QgsMapMouseEvent, QgsRubberBand
-from qgis.core import QgsPoint, QgsMapLayer, QgsGeometry, QgsVectorLayer
+from qgis.gui import QgsMapTool, QgisInterface, QgsMapMouseEvent, QgsRubberBand
+from qgis.core import QgsPoint, Qgis, QgsMapLayer, QgsGeometry, QgsVectorLayer, QgsProject
 from FlightPath import FlightPath, FlightEvent
 from FlightPath.Widgets.FlightEventTimeline import FlightEventTimeline
 from FlightPath.Widgets.FlightEventEditor import FlightEventEditor
@@ -94,6 +94,7 @@ class CurveDrawingTool(QgsMapTool):
         """Modify the selected event."""
         assert self.flight_manager, "Flight manager must be initialized."
         assert self.timeline, "Timeline must be initialized."
+        assert self.timeline.current_event is not None, "No event selected."
         self.flight_manager.modify_event(self.timeline.current_event, event)
         self.__render_path()
         self.__eventSelectionChanged__(None)
@@ -113,12 +114,14 @@ class CurveDrawingTool(QgsMapTool):
         Set the current layer to the given layer.
         """
         if layer is None:
+            # TODO: Hide everything?
             return
+        self.__lazy_load_objects()
         assert self.timeline is not None
         assert self.event_editor is not None
         assert self.flight_manager, "Flight manager must be initialized."
         self.flight_manager.set_current_id(layer.id())
-        if not self.pathIsInitialized(layer.id()):
+        if layer.id() not in self.flight_manager:
             self.event_editor.hide()
             if self.path_editor is None:
                 return
@@ -171,7 +174,6 @@ class CurveDrawingTool(QgsMapTool):
         if layer_id in self.flight_manager:
             self.flight_manager.modify_path(path)
         else:
-            # self.initializePath(layer_id)
             self.flight_manager.add_path(path)
             canvas.window().addDockWidget(Qt.BottomDockWidgetArea, self.timeline)
             canvas.window().addDockWidget(Qt.RightDockWidgetArea, self.event_editor)
@@ -270,3 +272,51 @@ class CurveDrawingTool(QgsMapTool):
                 canvas.window().addDockWidget(Qt.RightDockWidgetArea, self.path_editor)
             else:
                 self.path_editor.setPoint(point)
+
+    def __load_paths_from_project(self) -> None:
+        """Load paths from a QGIS project.
+        """
+        self.__write_log_message__(
+            Qgis.MessageLevel.Info, "Loading paths from project...")
+
+        project = QgsProject.instance()
+        assert project, "Project must be initialized."
+        data, success = project.readEntry("FlightPaths", "paths_data", "")
+        if success and data:
+            self.flight_manager = FlightPathHandler.from_json(data)
+
+            pos = self.flight_manager.path().initial_position
+            self.__lazy_load_objects(QgsPoint(pos[0, 0], pos[1, 0], pos[2, 0]))
+
+            assert self.path_editor, "Path editor must be initialized."
+            self.path_editor.set_path(self.flight_manager.path())
+
+            canvas = self.canvas()
+            assert canvas, "Canvas must be initialized."
+            canvas.setLayers(project.mapLayers().values())
+            canvas.setCurrentLayer(
+                project.mapLayer(self.flight_manager.currentId))
+            canvas.window().addDockWidget(Qt.RightDockWidgetArea, self.path_editor)
+            canvas.window().addDockWidget(Qt.RightDockWidgetArea, self.event_editor)
+            canvas.window().addDockWidget(Qt.BottomDockWidgetArea, self.timeline)
+
+        else:
+            self.__write_log_message__(
+                Qgis.MessageLevel.Warning, "No paths found in project.")
+
+    def __save_paths_from_project(self) -> None:
+        """Save flight paths to current QGIS project"""
+        project = QgsProject.instance()
+        self.__write_log_message__(
+            Qgis.MessageLevel.Info, "Saving paths to project...")
+        assert project, "Project must be initialized."
+        # Serialize flight manager data to JSON or similar format
+        assert self.flight_manager is not None, "Flight manager must be initialized."
+        serialized_data = self.flight_manager.to_json()
+        # Store in project custom properties
+        if project.writeEntry("FlightPaths", "paths_data", serialized_data):
+            self.__write_log_message__(
+                Qgis.MessageLevel.Info, f"Paths saved to project.")
+        else:
+            self.__write_log_message__(
+                Qgis.MessageLevel.Warning, "Failed to save paths to project.")

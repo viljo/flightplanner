@@ -23,6 +23,7 @@ from ..FlightPath import FlightPath
 from .Components.PanelButtons import PanelButtons
 from .Components.VelocityInput import VelocityInput
 
+
 class FlightPathEditor(QgsDockWidget):
     """A widget for adding the first flight path to the flight manager."""
 
@@ -94,6 +95,21 @@ class FlightPathEditor(QgsDockWidget):
             self.z_input.setText(f"{point.z():5.5f}")
         else:
             self.z_input.setText("0.00")
+
+    def set_path(self, path: FlightPath):
+        """Set the flight path to edit.
+        Args:
+            path (FlightPath): The flight path to edit.
+        """
+        self.velocity_input.set_input(path.initial_velocity)
+        self.heading.setText(f"{np.degrees(path.R):.0f}")
+        self.setPoint(
+            QgsPoint(
+                path.initial_position[0, 0],
+                path.initial_position[1, 0],
+                path.initial_position[2, 0]
+            )
+        )
 
     def __add_path(self):
         """Add the flight path to the flight manager."""

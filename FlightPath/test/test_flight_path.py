@@ -1,5 +1,6 @@
 # pylint: disable=missing-module-docstring
 # pylint: disable=missing-function-docstring
+import math
 import numpy as np
 import pytest
 from Units.Velocity import Velocity
@@ -901,3 +902,70 @@ def test_flight_path_add_concurent_event_changes_start_and_end_time_of_all_forth
     assert FE1.end_time == FE3.start_time == 10
     assert FE3.end_time == FE2.start_time == 20
     assert FE2.end_time == 30
+
+
+def test_flight_path_to_dict():
+    FP = FlightPath(initial_position=np.array(
+        [[3.78], [-432.0], [400.2]]), initial_velocity=Velocity(150))
+    FE1 = FlightEvent(start_time=0, end_time=10,
+                      direction=FlightEvent.Direction.LEFT, theta=0.3)
+
+    FP.add_event(FE1)
+
+    fp_dict = FP.to_dict()
+    assert fp_dict["initial_position"] == {
+        "x": 3.78,
+        "y": -432.0,
+        "z": 400.2,
+        "crs": "EPSG:4326"
+    }
+
+    assert fp_dict["initial_velocity"] == {
+        "velocity":   150,
+        "vtype": Velocity.Type.MS
+    }
+
+    assert fp_dict['positive_flight_events'] == [
+        {
+            'start_time': 0,
+            'end_time': 10,
+            'velocity': {
+                'velocity': 150,
+                'vtype': 0
+            },
+            'direction': 1,
+            'addon': {
+                'option': 0,
+                'value': 0,
+                'count': 0
+            },
+            'theta': math.radians(0.3),
+            'etype': 0,
+            'delta_elevation': 0,
+            'delta_velocity':
+            {
+                'velocity': 0,
+                'vtype': 0
+            },
+            'isActive': True,
+            'R': [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+            'dt': 0.1
+        }
+    ]
+
+    assert not fp_dict['negative_flight_events']
+
+
+def test_flight_path_from_dict():
+    FP = FlightPath(initial_position=np.array(
+        [[3.78], [-432.0], [400.2]]), initial_velocity=Velocity(150))
+    FE1 = FlightEvent(start_time=0, end_time=10,
+                      direction=FlightEvent.Direction.LEFT, theta=0.3)
+
+    FP.add_event(FE1)
+    FP_dict = FP.to_dict()
+
+    FP_from_dict = FlightPath.from_dict(FP_dict)
+    assert np.array_equal(FP_from_dict.initial_position, FP.initial_position)
+    assert FP_from_dict.initial_velocity == FP.initial_velocity
+    assert len(FP_from_dict.get_path()) == len(FP.get_path())
