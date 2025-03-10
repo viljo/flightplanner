@@ -6,7 +6,10 @@
             "name": "Python: Current File",
             "program": "${file}",
             "console": "integratedTerminal",
-            "justMyCode": true
+            "justMyCode": true,
+            "env": {
+                "PYTEST_ADDOPTS": "--no-cov"
+            },
         },
         {
             "type": "debugpy",
@@ -14,7 +17,10 @@
             "name": "Debug init",
             "program": "${workspaceFolder}/__init__.py",
             "console": "integratedTerminal",
-            "justMyCode": true
+            "justMyCode": true,
+            "env": {
+                "PYTEST_ADDOPTS": "--no-cov"
+            },
         },
         {
             "name": "Python Test Debugger",
