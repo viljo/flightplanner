@@ -2,7 +2,10 @@
     "python.testing.pytestArgs": [
         "FlightPath",
         "OpenInventor",
-        "Units"
+        "Units",
+        "--cov",
+        "--cov-report=xml:cov.xml",
+        "--pdb"
     ],
     "python.testing.unittestEnabled": false,
     "python.testing.pytestEnabled": false,
