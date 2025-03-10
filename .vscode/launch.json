@@ -25,6 +25,13 @@
                 "debug-test"
             ],
             "envFile": "${workspaceFolder}/.env",
+        },
+        {
+            "name": "Debug qgis",
+            "request": "attach",
+            "type": "debugpy",
+            "processId": "${command:pickProcess}",
+            "justMyCode": true
         }
     ],
     "inputs": [
