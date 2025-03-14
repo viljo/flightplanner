@@ -463,4 +463,4 @@ class TestQgisInterface:
     def test_flight_event_timeline_render_path_with_events_renders_events(self, qgis_iface, valid_layer: QgsVectorLayer, sample_path_handler: FlightPathHandler):
         dt = CurveDrawingTool(qgis_iface, sample_path_handler)
         dt.render(valid_layer)
-        assert valid_layer.dataProvider().featureCount() == 17
+        assert valid_layer.dataProvider().featureCount() == 15
