@@ -131,26 +131,32 @@ class FlightEvent:
             self.value = value
             self.option = option
 
+        def width(self) -> float:
+            """
+            Returns the width of the add-on option.
+            """
+            if self.count == 0:
+                return 0
+            return self.value
+
         def apply(self, geo: QgsGeometry) -> QgsGeometry:
             """
             Applies the add-on option to the given line.
             """
-            if self.option == self.Option.NONE:
-                return geo
-
+            ret = QgsGeometry(geo)
             if self.option == self.Option.CORRIDOR:
                 # value is the radius of the corridor
                 for i in range(1, self.count + 1):
-                    offset = i * self.value
+                    offset = i / self.count * self.width()
                     # Create right parallel line
                     right_offset = geo.offsetCurve(
                         offset, 1, Qgis.JoinStyle.Round, 1)
-                    geo.addPartGeometry(right_offset)
+                    ret.addPartGeometry(right_offset)
 
                     # Create left parallel line
                     left_offset = geo.offsetCurve(-offset,
                                                   1, Qgis.JoinStyle.Round, 1)
-                    geo.addPartGeometry(left_offset)
+                    ret.addPartGeometry(left_offset)
             elif self.option == self.Option.SUN_FEATHER:
                 # value is the radius of the sun feather
                 for i in range(1, self.count + 1):
@@ -158,14 +164,14 @@ class FlightEvent:
                     # Create right parallel line
                     right_offset = geo.offsetCurve(
                         offset, 1, Qgis.JoinStyle.Round, 1)
-                    geo.addPartGeometry(right_offset)
+                    ret.addPartGeometry(right_offset)
                     # Create left parallel line
                     left_offset = geo.offsetCurve(-offset,
                                                   1, Qgis.JoinStyle.Round, 1)
-                    geo.addPartGeometry(left_offset)
+                    ret.addPartGeometry(left_offset)
 
             # Combine all geometries
-            return geo
+            return ret
 
         def to_dict(self):
             return {
@@ -336,7 +342,8 @@ class FlightEvent:
         self.addon = addon
         self.delta_elevation = delta_elevation
         self.delta_velocity = delta_velocity
-        self.acceleration = Acceleration(delta_velocity.as_meters_per_second()/self.dt)
+        self.acceleration = Acceleration(
+            delta_velocity.as_meters_per_second()/self.dt)
 
         # Generator can set a action for the flight path
         self.generator = self.__generators[self.direction]

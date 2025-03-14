@@ -18,13 +18,15 @@ from qgis.core import (
     QgsTextFormat,
     QgsRuleBasedLabeling,
     QgsPropertyCollection
-    )
+)
+
 
 class TrackType(IntEnum):
     """
     An enumeration representing the different types of tracks.
     """
     FOX = 0
+
 
 @dataclass(frozen=True)
 class GeometrySymbol:
@@ -35,17 +37,23 @@ class GeometrySymbol:
     width: float
     style: Qt.PenStyle = Qt.PenStyle.SolidLine
 
+
 class TrackInfo:
     """
     A class representing track information.
     """
+
     def __init__(self, ttype: TrackType):
         color = QColor('blue') if ttype == TrackType.FOX else QColor('red')
         self.main: GeometrySymbol = GeometrySymbol(color, 1.5)
         self.t0: GeometrySymbol = GeometrySymbol(color, 1)
-        self.addon: GeometrySymbol = GeometrySymbol(color, 0.5, Qt.PenStyle.DashLine)
-        self.major_time_marker: GeometrySymbol = GeometrySymbol(QColor('darkGreen'), 1)
-        self.minor_time_marker: GeometrySymbol = GeometrySymbol(QColor('darkGreen'), 0.75)
+        self.addon: GeometrySymbol = GeometrySymbol(
+            color, 0.5, Qt.PenStyle.DashLine)
+        self.major_time_marker: GeometrySymbol = GeometrySymbol(
+            QColor('darkGreen'), 1)
+        self.minor_time_marker: GeometrySymbol = GeometrySymbol(
+            QColor('darkGreen'), 0.75)
+
 
 class TrackSymbolizer:
     """
@@ -64,6 +72,7 @@ class TrackSymbolizer:
     MINOR_SCALE_LIMIT = 20000
     MAJOR_SCALE_LIMIT = 100000
     ADDON_SCALE_LIMIT = 60000
+
     def __init__(self, ttype: TrackType = TrackType.FOX):
         """
         Creates a renderer for the given layer.
@@ -131,17 +140,21 @@ class TrackSymbolizer:
 
         # ----- Categorized Renderer -----
         categories = [
-            QgsRendererCategory(self.CATEGORY_MAIN, main_line_symbol, 'main track'),
+            QgsRendererCategory(self.CATEGORY_MAIN,
+                                main_line_symbol, 'main track'),
             QgsRendererCategory(self.CATEGORY_T0, t0_symbol, 't0'),
             QgsRendererCategory(self.CATEGORY_ADDON, addon_symbol, 'addons'),
-            QgsRendererCategory(self.CATEGORY_MAJOR_TIME_MARKER, major_marker_symbol, 'major markers'),
-            QgsRendererCategory(self.CATEGORY_MINOR_TIME_MARKER, minor_marker_symbol, 'minor markers'),
+            QgsRendererCategory(self.CATEGORY_MAJOR_TIME_MARKER,
+                                major_marker_symbol, 'major markers'),
+            QgsRendererCategory(self.CATEGORY_MINOR_TIME_MARKER,
+                                minor_marker_symbol, 'minor markers'),
         ]
-        self.renderer = QgsCategorizedSymbolRenderer(self.FEATURE_TYPE, categories)
+        self.renderer = QgsCategorizedSymbolRenderer(
+            self.FEATURE_TYPE, categories)
 
     def symbolize_layer(self, track_layer: QgsVectorLayer, features: list[QgsFeature]) -> None:
         """Adds symbolization and labels to the given layer.
-        
+
         Args:
             track_layer(QgsVectorLayer): The layer to symbolize.
             features(list[QgsFeature]): The features to symbolize.
@@ -153,7 +166,8 @@ class TrackSymbolizer:
         provider.truncate()
         fields = QgsFields()
         fields.append(QgsField(TrackSymbolizer.FEATURE_TYPE, QVariant.String))
-        fields.append(QgsField(TrackSymbolizer.TIMESTAMP_FIELD, QVariant.Double))
+        fields.append(
+            QgsField(TrackSymbolizer.TIMESTAMP_FIELD, QVariant.Double))
         provider.addAttributes(fields)
         provider.addFeatures(features)
         track_layer.updateFields()
@@ -170,8 +184,9 @@ class TrackSymbolizer:
             props = QgsPropertyCollection()
 
             props.setProperty(QgsPalLayerSettings.PositionPoint,
-                              QgsProperty.fromExpression("start_point($geometry)")
-            )
+                              QgsProperty.fromExpression(
+                                  "start_point($geometry)")
+                              )
 
             label_settings.setDataDefinedProperties(props)
 
@@ -182,11 +197,13 @@ class TrackSymbolizer:
             minor_settings = QgsPalLayerSettings(label_settings)
 
             major_rule = QgsRuleBasedLabeling.Rule(major_settings)
-            major_rule.setFilterExpression(f"feature_type = '{TrackSymbolizer.CATEGORY_MAJOR_TIME_MARKER}'")
+            major_rule.setFilterExpression(
+                f"feature_type = '{TrackSymbolizer.CATEGORY_MAJOR_TIME_MARKER}'")
             major_rule.setMinimumScale(self.MAJOR_SCALE_LIMIT)
 
             minor_rule = QgsRuleBasedLabeling.Rule(minor_settings)
-            minor_rule.setFilterExpression(f"feature_type = '{TrackSymbolizer.CATEGORY_MINOR_TIME_MARKER}'")
+            minor_rule.setFilterExpression(
+                f"feature_type = '{TrackSymbolizer.CATEGORY_MINOR_TIME_MARKER}'")
             minor_rule.setMinimumScale(self.MINOR_SCALE_LIMIT)
 
             root_rule.appendChild(major_rule)
