@@ -45,14 +45,14 @@ class FlightByDuration(FlightEventInput):
 
         self.delta_velocity = VelocityInput(0)
 
-        form_layout.addRow("Start Time:", self.start_time_input)
-        form_layout.addRow("End Time:", self.end_time_input)
-        form_layout.addRow("Planar direction:", self.planar_direction)
-        form_layout.addRow("Elevation direction:", self.elevation_direction)
-        form_layout.addRow("Velocity change:", self.delta_velocity)
+        form_layout.addRow("Start Time", self.start_time_input)
+        form_layout.addRow("End Time", self.end_time_input)
+        form_layout.addRow("Planar Direction", self.planar_direction)
+        form_layout.addRow("Elevation Direction", self.elevation_direction)
+        form_layout.addRow("Velocity Change", self.delta_velocity)
 
-        form_layout.addRow("Addon:", self.addon_option)
-        form_layout.addRow("Active:", self.active_checkbox)
+        form_layout.addRow("Addon", self.addon_option)
+        form_layout.addRow("Active", self.active_checkbox)
 
         layout.addLayout(form_layout)
         # Buttons for saving changes
@@ -100,7 +100,7 @@ class FlightByDuration(FlightEventInput):
         """Toggle the active state of the current event."""
         if not self.current_event:
             return
-        if self.current_event.isActive !=  self.active_checkbox.isChecked():
+        if self.current_event.isActive != self.active_checkbox.isChecked():
             self.current_event.isActive = self.active_checkbox.isChecked()
             self.event_modified.emit(self.current_event)
 

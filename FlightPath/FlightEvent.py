@@ -33,7 +33,7 @@ Functions:
 """
 from enum import IntEnum
 import numpy as np
-from qgis.core import QgsGeometry, QgsLineString, QgsPoint
+from qgis.core import QgsGeometry, QgsLineString, QgsPoint, QgsGeometryUtils
 from qgis.utils import Qgis
 from Units.Velocity import Velocity
 from Units.Acceleration import Acceleration
@@ -158,17 +158,29 @@ class FlightEvent:
                                                   1, Qgis.JoinStyle.Round, 1)
                     ret.addPartGeometry(left_offset)
             elif self.option == self.Option.SUN_FEATHER:
+                def create_sun_feather(start_point, end_point, radius):
+                    line = QgsLineString()
+                    for prop in range(0, 11):
+                        x, y = QgsGeometryUtils.perpendicularOffsetPointAlongSegment(
+                            start_point.x(),
+                            start_point.y(),
+                            end_point.x(),
+                            end_point.y(),
+                            prop/10,
+                            radius * prop**2/10
+                        )
+                        line.addVertex(QgsPoint(x, y))
+                    return line
+
+                main_line = geo.asPolyline()
+                start_point = main_line[0]
+                end_point = main_line[-1]
                 # value is the radius of the sun feather
                 for i in range(1, self.count + 1):
-                    offset = i * self.value * (1 + i/self.count)
-                    # Create right parallel line
-                    right_offset = geo.offsetCurve(
-                        offset, 1, Qgis.JoinStyle.Round, 1)
-                    ret.addPartGeometry(right_offset)
-                    # Create left parallel line
-                    left_offset = geo.offsetCurve(-offset,
-                                                  1, Qgis.JoinStyle.Round, 1)
-                    ret.addPartGeometry(left_offset)
+                    ret.addPart(
+                        create_sun_feather(start_point, end_point, i * self.value))
+                    ret.addPart(
+                        create_sun_feather(start_point, end_point, -i * self.value))
 
             # Combine all geometries
             return ret
