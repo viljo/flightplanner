@@ -17,26 +17,29 @@ class FlightEventAddonInput(QFormLayout):
         super().__init__()
         # self.form_layout = QFormLayout()
         self.corridor = QRadioButton("Corridor")
-        self.sun_feather = QRadioButton("Sun Feather")
-        # self.sun_feather.setEnabled(False)
+        self.sun_feather = QRadioButton("Sun feather")
         self.no_addon = QRadioButton("No addon")
+        self.delay_turn = QRadioButton("Delay turn")
 
         self.button_group = QButtonGroup()
         self.button_group.addButton(self.no_addon)
         self.button_group.addButton(self.corridor)
         self.button_group.addButton(self.sun_feather)
+        self.button_group.addButton(self.delay_turn)
 
         self.button_layout = QHBoxLayout()
 
         self.button_layout.addWidget(self.no_addon)
         self.button_layout.addWidget(self.corridor)
         self.button_layout.addWidget(self.sun_feather)
+        self.button_layout.addWidget(self.delay_turn)
 
-        self.button_group.setId(self.no_addon, FlightEvent.AddOn.Option.NONE)
         self.button_group.setId(
             self.corridor, FlightEvent.AddOn.Option.CORRIDOR)
         self.button_group.setId(
             self.sun_feather, FlightEvent.AddOn.Option.SUN_FEATHER)
+        self.button_group.setId(
+            self.delay_turn, FlightEvent.AddOn.Option.DELAY_TURN)
 
         self.addon_option_width = QLineEdit()
         self.addon_option_width.setMaxLength(5)
@@ -91,6 +94,8 @@ class FlightEventAddonInput(QFormLayout):
         self.addon_option_width.setEnabled(False)
         self.addon_option_count.setValue(1)
         self.addon_option_count.setEnabled(False)
+        self.sun_feather.setEnabled(True)
+        self.delay_turn.setEnabled(False)
 
     def set_addon(self, addon: FlightEvent.AddOn):
         """Set the addon option, width, and count."""
@@ -100,6 +105,10 @@ class FlightEventAddonInput(QFormLayout):
         option_enabled = addon.option != FlightEvent.AddOn.Option.NONE
         self.addon_option_count.setEnabled(option_enabled)
         self.addon_option_width.setEnabled(option_enabled)
+
+    def set_addon_option_enabled(self, option: FlightEvent.AddOn.Option, enable: bool):
+        """ Sets button realated to FlightEvent.AddOn.Option to the bool enable"""
+        self.button_group.button(option).setEnabled(enable)
 
     def __update_addon(self, button):
         """Callback for selection changed event."""
