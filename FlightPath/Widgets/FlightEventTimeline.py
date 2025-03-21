@@ -2,7 +2,8 @@ import math
 from qgis.PyQt.QtGui import (QPainter,
                              QWheelEvent,
                              QMouseEvent,
-                             QColor
+                             QColor,
+                             QPen
                              )
 from qgis.PyQt.QtCore import (Qt,
                               pyqtSignal,
@@ -37,19 +38,18 @@ class TimelineScene(QGraphicsScene):
         self.minimal_grid_width = initial_grid_size
 
     def drawBackground(self, painter: QPainter, rect: QRectF):
-        """Draw a grid in the background of the scene."""
-        painter.setPen(QColor(200, 200, 200, 125)
-                       )  # Light gray color for grid lines
+        """Draw grid and tick marks in the background of the scene."""
+        # Set up pens
+        grid_pen = QPen(QColor(200, 200, 200, 125))  # Light gray for grid
+        tick_pen = QPen(QColor(100, 100, 100))       # Darker for ticks
 
-        # Calculate midpoint
-
+        # Find t0 position
         t0_x = None
         for item in self.events():
             if item.event.start_time == 0:
                 t0_x = item.rect().x()
                 break
 
-        # If no t0 event found, use center
         if t0_x is None:
             t0_x = rect.center().x()
 
@@ -58,27 +58,58 @@ class TimelineScene(QGraphicsScene):
         rect_left = int(rect.left())
         rect_right = int(rect.right())
 
-        # Draw center line at t0
-        painter.drawLine(int(t0_x), rect_top,
-                         int(t0_x), rect_bottom)
+        # Draw tick marks at the top
+        painter.setPen(tick_pen)
+        tick_height = 30
+        text_height = 15
 
-        # Draw grid lines using the same self.grid_width as events
+        # Calculate visible time range
         max_steps = max(int((t0_x - rect_left) / self.grid_width),
-                        int(rect_right - t0_x / self.grid_width))
+                        int((rect_right - t0_x) / self.grid_width))
 
+        # Draw center line and t0 label
+        painter.drawLine(int(t0_x), rect_top, int(t0_x), rect_bottom)
+        painter.drawText(int(t0_x) - 25, rect_top + text_height, "0s")
+
+        # Draw major ticks and labels
+        for step in range(1, max_steps + 1):
+            # Left side ticks
+            x_left = t0_x - (step * self.grid_width)
+            painter.drawLine(int(x_left), rect_top, int(
+                x_left), rect_top + tick_height)
+            painter.drawText(int(x_left) - 25, rect_top +
+                             text_height, f"-{step * self.GRID_SIZE}s")
+
+            # Right side ticks
+            x_right = t0_x + (step * self.grid_width)
+            painter.drawLine(int(x_right), rect_top, int(
+                x_right), rect_top + tick_height)
+            painter.drawText(int(x_right) - 25, rect_top +
+                             text_height, f"{step * self.GRID_SIZE}s")
+
+            # Minor ticks between major ticks
+            for j in range(1, 3):
+                minor_left = x_left + (self.grid_width * j / 3)
+                minor_right = x_right - (self.grid_width * j / 3)
+                painter.drawLine(int(minor_left), rect_top + tick_height - 5,
+                                 int(minor_left), rect_top + tick_height)
+                painter.drawLine(int(minor_right), rect_top + tick_height - 5,
+                                 int(minor_right), rect_top + tick_height)
+
+        # Draw grid
+        painter.setPen(grid_pen)
+        # Vertical grid lines
         for step in range(1, max_steps + 1):
             x_left = t0_x - (step * self.grid_width)
-            painter.drawLine(int(x_left), rect_top,
-                             int(x_left), rect_bottom)
-
             x_right = t0_x + (step * self.grid_width)
-            painter.drawLine(int(x_right), rect_top,
-                             int(x_right), rect_bottom)
+            painter.drawLine(int(x_left), rect_top +
+                             tick_height, int(x_left), rect_bottom)
+            painter.drawLine(int(x_right), rect_top +
+                             tick_height, int(x_right), rect_bottom)
 
-        # Draw horizontal grid lines
-        top = rect_top - (rect_top % self.grid_height)
-        bottom = rect_bottom
-        for y in range(top, bottom, self.grid_height):
+        # Horizontal grid lines
+        top = rect_top + tick_height - (rect_top % self.grid_height)
+        for y in range(top, rect_bottom, self.grid_height):
             painter.drawLine(rect_left, y, rect_right, y)
 
     def setGridSize(self, grid_size: int):
