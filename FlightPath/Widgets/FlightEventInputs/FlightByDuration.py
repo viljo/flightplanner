@@ -45,11 +45,11 @@ class FlightByDuration(FlightEventInput):
 
         self.delta_velocity = VelocityInput(0)
 
-        form_layout.addRow("Start Time", self.start_time_input)
-        form_layout.addRow("End Time", self.end_time_input)
-        form_layout.addRow("Planar Direction", self.planar_direction)
-        form_layout.addRow("Elevation Direction", self.elevation_direction)
-        form_layout.addRow("Velocity Change", self.delta_velocity)
+        form_layout.addRow("Start Time:", self.start_time_input)
+        form_layout.addRow("End Time:", self.end_time_input)
+        form_layout.addRow("Planar direction:", self.planar_direction)
+        form_layout.addRow("Elevation direction:", self.elevation_direction)
+        form_layout.addRow("Velocity change:", self.delta_velocity)
 
         form_layout.addRow("Addon", self.addon_option)
         form_layout.addRow("Active", self.active_checkbox)
@@ -116,9 +116,11 @@ class FlightByDuration(FlightEventInput):
             self.start_time_input.setEnabled(True)
             self.end_time_input.setText(str(event.end_time))
             self.end_time_input.setEnabled(True)
-
+            
+            
+            
             if event.theta != 0:
-                self.planar_direction.set_input(event.theta, event.direction)
+                self.planar_direction.set_input(event.theta, event.direction)    
                 self.update_elevation_direction(event.direction)
             elif event.delta_elevation != 0:
                 self.update_planar_direction(event.direction)

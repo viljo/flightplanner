@@ -35,6 +35,8 @@ class FlightEventAddonInput(QFormLayout):
         self.button_layout.addWidget(self.delay_turn)
 
         self.button_group.setId(
+            self.no_addon, FlightEvent.AddOn.Option.NONE)
+        self.button_group.setId(
             self.corridor, FlightEvent.AddOn.Option.CORRIDOR)
         self.button_group.setId(
             self.sun_feather, FlightEvent.AddOn.Option.SUN_FEATHER)

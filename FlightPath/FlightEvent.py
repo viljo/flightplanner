@@ -421,6 +421,38 @@ class FlightEvent:
         for point in x.T:
             line.addVertex(QgsPoint(point[0], point[1], point[2]))
         return line
+    
+    def load_factor(self) -> np.array:
+        '''
+        A function that calculates the load factor, i.e. the force in terms of number of g's, 
+        experienced by the pilot.
+
+        Calculates g-force experienced in x
+            -x-direction: When accelerating/deccelerating
+            -z-direction: Default 1, and higher due to banked flight
+
+        Returns: Unitless load factor
+        '''
+        load_factor = np.zeros((3,1))
+        a = self.delta_velocity.as_meters_per_second()/self.duration()
+        g=9.81
+
+        #No turn, g-force only expericend by acceleration
+        if self.theta == 0:
+            load_factor = np.array([
+                [a/g],
+                [0],
+                [1]])
+            if a == 0:
+                load_factor[0][0] = 0.0
+            return load_factor
+
+        load_factor = np.array([
+            [0],
+            [0],
+            [1/np.cos(self.theta)]])
+        return load_factor
+
 
     def subsets(self, event: 'FlightEvent'):
         """
