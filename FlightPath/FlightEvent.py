@@ -421,7 +421,7 @@ class FlightEvent:
         for point in x.T:
             line.addVertex(QgsPoint(point[0], point[1], point[2]))
         return line
-    
+        
     def load_factor(self) -> np.array:
         '''
         A function that calculates the load factor, i.e. the force in terms of number of g's, 
@@ -453,6 +453,58 @@ class FlightEvent:
             [1/np.cos(self.theta)]])
         return load_factor
 
+
+    def render_addon(self):
+        '''
+        Returns: QgsGeometry|None 
+            Gives a QgsGeometry with addon lines based on `AddOn.Option`
+            If `AddOn.Option.None`, None is returned
+        '''
+        addon_lines = QgsGeometry(self.as_linestring())
+        if self.addon == self.AddOn.Option.NONE:
+            #Do nothing
+            return None
+        elif self.addon.option == self.AddOn.Option.CORRIDOR:
+            # Makes parallel lines to the original line
+            line = QgsGeometry(self.as_linestring())
+            for i in range(self.addon.count):
+                right_offset = line.offsetCurve(self.addon.width()*(i+1), 1, Qgis.JoinStyle.Round, 1)
+                addon_lines.addPartGeometry(right_offset)
+                left_offset = line.offsetCurve(-self.addon.width()*(i+1), 1, Qgis.JoinStyle.Round, 1)
+                addon_lines.addPartGeometry(left_offset)
+
+        elif self.addon.option == self.AddOn.Option.SUN_FEATHER:  
+            # Makes a copy of line and rotates it 10 degrees for every count input
+            # given by user
+            # TODO: Degree input from user?
+            for i in range(self.addon.count):
+                line = QgsGeometry(self.as_linestring())
+                pos = line.interpolate(line.length())
+                rotated_line = line.rotate(10*(i+1), pos.asPoint())
+                addon_lines.addPartGeometry(line)
+
+                line = QgsGeometry(self.as_linestring())
+                pos = line.interpolate(line.length())
+                rotated_line = line.rotate(-10*(i+1), pos.asPoint())
+                addon_lines.addPartGeometry(line)
+
+        elif self.addon.option == self.AddOn.Option.DELAY_TURN:
+            # Delays the turn by starting addon.width meters before/after the initial turning point
+            # Makes a copy of original line and moves it
+            line = QgsGeometry(self.as_linestring())
+            for i in range(self.addon.count):
+                if self.direction == self.Direction.LEFT or self.direction == self.Direction.RIGHT:
+                    original_initial_position = self.initial_position
+                    self.initial_position = original_initial_position + self.R@np.array([[(i+1)*self.addon.width()],[0],[0]])
+                    addon_lines.addPart(self.as_linestring(), Qgis.GeometryType.Line)
+
+                    self.initial_position = original_initial_position + self.R@np.array([[-(i+1)*self.addon.width()],[0],[0]])
+                    addon_lines.addPart(self.as_linestring(), Qgis.GeometryType.Line)
+                    
+                    #Reset
+                    self.initial_position = original_initial_position
+        return addon_lines
+               
 
     def subsets(self, event: 'FlightEvent'):
         """

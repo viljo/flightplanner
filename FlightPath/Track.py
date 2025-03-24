@@ -102,23 +102,15 @@ class Track():
         feature_fields.append(
             QgsField(TrackSymbolizer.FEATURE_TYPE, QVariant.String))
         for event in events:
+            
             feature = QgsFeature(feature_fields)
-            # Calculate exact proportions based on time segments
             if not event.isActive:
                 continue
             if event.addon.option == FlightEvent.AddOn.Option.NONE:
                 continue
-            # Calculate proportions based on time segments
-            start_proportion = event.start_time / total_duration
-            end_proportion = event.end_time / total_duration
 
-            # Convert proportions to distances along geometry
-            start_distance = total_length * start_proportion
-            end_distance = total_length * end_proportion
-            substring = QgsGeometry.fromPolyline(
-                self.main_line.curveSubstring(start_distance, end_distance))
+            feature.setGeometry(event.render_addon())
             feature[TrackSymbolizer.FEATURE_TYPE] = TrackSymbolizer.CATEGORY_ADDON
-            feature.setGeometry(event.addon.apply(substring))
             self.addons.append(feature)
 
     def __add_time_markers__(self, length: float, path: FlightPath) -> None:
@@ -162,7 +154,7 @@ class Track():
                     This function uses Python's global scope polution as a feature.
                 """
                 marker_width = default_width if event.addon.option is FlightEvent.AddOn.Option.NONE else event.addon.width()
-                marker_width *= 4 if is_major_marker(abs(timestamp)) else 1
+                marker_width *= 1.1 if is_major_marker(abs(timestamp)) else 1
                 return marker_width
 
             def calculate_marker_endpoints(position: float) -> list[QgsPointXY]:

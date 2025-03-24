@@ -96,7 +96,6 @@ class FlightByDuration(FlightEventInput):
         self.elevation_direction.setEnabled(enable_widgets)
         self.delta_velocity.setEnabled(enable_widgets)
         self.addon_option.clear() #Reset Addon when direction is changed
-        self.addon_option.set_addon_option_enabled(FlightEvent.AddOn.Option.SUN_FEATHER, enable_widgets)
         self.addon_option.set_addon_option_enabled(FlightEvent.AddOn.Option.DELAY_TURN, not enable_widgets)
         
 
