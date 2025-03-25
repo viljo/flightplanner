@@ -25,10 +25,10 @@ class FlightByLength(FlightEventInput):
         form_layout = QFormLayout()
 
         self.planar_direction = PlanarDirectionInput()
-        form_layout.addRow("Planar direction:", self.planar_direction)
+        form_layout.addRow("Planar direction", self.planar_direction)
 
         self.elevation_direction = ElevationDirectionInput()
-        form_layout.addRow("Elevation direction:", self.elevation_direction)
+        form_layout.addRow("Elevation direction", self.elevation_direction)
 
         self.addon_input = FlightEventAddonInput()
 
@@ -39,20 +39,26 @@ class FlightByLength(FlightEventInput):
         self.length_input.setValidator(QIntValidator(1, 10000))
         self.length_input.setPlaceholderText("1000")
 
-        form_layout.addRow("Length [m]:", self.length_input)
-        form_layout.addRow("Addon:", self.addon_input)
+        form_layout.addRow("Length [m]", self.length_input)
+        form_layout.addRow("Addon", self.addon_input)
 
         layout.addLayout(form_layout)
 
         self.panel_buttons = PanelButtons()
         self.panel_buttons.save_button.setEnabled(False)
-        layout.addLayout(self.panel_buttons)
+        layout.addWidget(self.panel_buttons)
 
         self.panel_buttons.accepted.connect(self.save_event)
         self.panel_buttons.removed.connect(self.__remove_current_event)
         self.panel_buttons.cancelled.connect(self.__cancelled)
 
         self.current_event = None
+
+    def toggle_event_active(self, state):
+        # pylint: disable=unused-argument
+        """Toggle the active state of the event."""
+        if self.current_event:
+            self.event_modified.emit(self.current_event)
 
     def __cancelled(self):
         """Callback for when cancel button is clicked."""

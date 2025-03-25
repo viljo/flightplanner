@@ -59,7 +59,7 @@ class FlightByDuration(FlightEventInput):
         self.panel_buttons.removed.connect(self.__remove_current_event)
         self.panel_buttons.cancelled.connect(self.__cancelled)
 
-        layout.addLayout(self.panel_buttons)
+        layout.addWidget(self.panel_buttons)
 
         # Initialize event placeholder
         self.current_event = None  # Holds the current event being edited
@@ -116,7 +116,7 @@ class FlightByDuration(FlightEventInput):
                 self.delta_velocity.set_input(event.delta_velocity)
             self.addon_option.set_addon(event.addon)
             self.panel_buttons.set_update_text()
-            self.panel_buttons.set_button_visible(
+            self.panel_buttons.set_buttons_visible(
                 PanelButtons.Buttons.REMOVE, True)
         else:
             self.__clear__()
@@ -143,7 +143,7 @@ class FlightByDuration(FlightEventInput):
         self.addon_option.clear()
 
         self.panel_buttons.clear()
-        self.panel_buttons.set_button_visible(
+        self.panel_buttons.set_buttons_visible(
             PanelButtons.Buttons.REMOVE, False)
 
     def save_event(self):

@@ -65,12 +65,12 @@ class FlightPathEditor(QgsDockWidget):
 
         self.velocity_input = VelocityInput()
 
-        layout.addRow("Velocity:", self.velocity_input)
+        layout.addRow("Velocity", self.velocity_input)
 
         self.heading = QLineEdit()
         self.heading.setText("0")
         self.heading.setValidator(QIntValidator(0, 360))
-        layout.addRow("Heading [deg]:", self.heading)
+        layout.addRow("Heading [deg]", self.heading)
 
         layout.addRow("X", self.x_input)
         layout.addRow("Y", self.y_input)
@@ -81,7 +81,7 @@ class FlightPathEditor(QgsDockWidget):
         self.panel_buttons.cancelled.connect(self.__cancel_path)
 
         self.top_layout.addLayout(layout)
-        self.top_layout.addLayout(self.panel_buttons)
+        self.top_layout.addWidget(self.panel_buttons)
 
     def setPoint(self, point: QgsPoint):
         """Set the starting point of the flight path.
