@@ -12,7 +12,7 @@ class Position:
         z (float): The z-coordinate of the position.
     """
 
-    def __init__(self, x: float, y: float, z: float, crs: QgsCoordinateReferenceSystem = QgsCoordinateReferenceSystem(4326)):
+    def __init__(self, x: float, y: float, z: float, crs: QgsCoordinateReferenceSystem = QgsCoordinateReferenceSystem.fromOgcWmsCrs("EPSG:4326")):
         """
         Initializes a new instance of the Position class.
         Args:
@@ -72,11 +72,11 @@ class Position:
             Position: A Position object representing the position specified in the JSON dictionary.
         """
         crs = QgsCoordinateReferenceSystem(
-            json_data["crs"]) if "crs" in json_data else QgsCoordinateReferenceSystem(4326)
+            json_data["crs"]) if "crs" in json_data else QgsCoordinateReferenceSystem.fromOgcWmsCrs("EPSG:4326")
         return Position(float(json_data["x"]), float(json_data["y"]), float(json_data["z"]), crs)
 
     @classmethod
-    def from_qgis_point(cls, point: QgsPoint, crs: QgsCoordinateReferenceSystem = QgsCoordinateReferenceSystem(4326)) -> 'Position':
+    def from_qgis_point(cls, point: QgsPoint, crs: QgsCoordinateReferenceSystem | None = QgsCoordinateReferenceSystem.fromOgcWmsCrs("EPSG:4326")) -> 'Position':
         """
         Creates a Position object from a QGIS point.
         Args:

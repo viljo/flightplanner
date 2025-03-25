@@ -1,7 +1,14 @@
 from enum import Flag, auto
 from qgis.PyQt.QtCore import (Qt, pyqtSignal)
-from qgis.PyQt.QtWidgets import (QHBoxLayout, QPushButton)
-class PanelButtons(QHBoxLayout):
+from qgis.PyQt.QtWidgets import (
+    QHBoxLayout,
+    QPushButton,
+    QWidget,
+    QButtonGroup
+)
+
+
+class PanelButtons(QWidget):
     """A horizontal layout with save, cancel and remove buttons."""
     accepted = pyqtSignal()
     removed = pyqtSignal()
@@ -23,17 +30,26 @@ class PanelButtons(QHBoxLayout):
         super().__init__()
         self.initial_flags = flags
         self.visible_buttons = flags
-        self.save_button = QPushButton("Create")
-        self.remove_button = QPushButton("Remove")
-        self.cancel_button = QPushButton("Cancel")
-        self.addWidget(self.save_button)
-        self.addWidget(self.remove_button)
-        self.addWidget(self.cancel_button)
-        self.save_button.setVisible(self.Buttons.ACCEPT in self.initial_flags)
-        self.remove_button.setVisible(self.Buttons.REMOVE in self.initial_flags)
-        self.cancel_button.setVisible(self.Buttons.CANCEL in self.initial_flags)
+        layout = QHBoxLayout()
+        self.button_group = QButtonGroup()
+        self.save_button = QPushButton("Create", self)
+        self.remove_button = QPushButton("Remove", self)
+        self.cancel_button = QPushButton("Cancel", self)
+        self.button_group.addButton(self.save_button)
+        self.button_group.addButton(self.remove_button)
+        self.button_group.addButton(self.cancel_button)
+        self.button_group.setId(self.save_button, self.Buttons.ACCEPT.value)
+        self.button_group.setId(self.remove_button, self.Buttons.REMOVE.value)
+        self.button_group.setId(self.cancel_button, self.Buttons.CANCEL.value)
 
-        self.setAlignment(Qt.AlignRight)
+        layout.addWidget(self.save_button)
+        layout.addWidget(self.remove_button)
+        layout.addWidget(self.cancel_button)
+
+        self.set_buttons_visible(self.initial_flags, True)
+
+        layout.setAlignment(Qt.AlignRight)
+        self.setLayout(layout)
         self.save_button.clicked.connect(self.accepted)
         self.remove_button.clicked.connect(self.removed)
         self.cancel_button.clicked.connect(self.__cancel__)
@@ -41,7 +57,7 @@ class PanelButtons(QHBoxLayout):
     def clear(self):
         """Reset buttons to thier original state."""
         self.save_button.setText("Create")
-        self.set_button_visible(self.initial_flags, True)
+        self.set_buttons_visible(self.initial_flags, True)
 
     def set_update_text(self):
         """Change the text of the save button to "Update"."""
@@ -51,29 +67,19 @@ class PanelButtons(QHBoxLayout):
         """Check if a button is visible."""
         return button in self.visible_buttons
 
-    def set_button_visible(self, buttons: Buttons, visible:bool):
+    def set_buttons_visible(self, buttons: Buttons, visible: bool):
         """Change visibility of buttons"""
 
         def visiblility_should_change(button, visible):
             return self.button_is_visible(button) != visible
 
-        def do_change_visibility(button, visible):
-            if self.Buttons.ACCEPT == button:
-                self.save_button.setVisible(visible)
-            elif self.Buttons.REMOVE == button:
-                self.remove_button.setVisible(visible)
-            elif self.Buttons.CANCEL == button:
-                self.cancel_button.setVisible(visible)
-            else:
-                raise ValueError("Only Save, Remove and Cancel buttons are supported.")
-            if visible:
-                self.visible_buttons |= button
-            else:
-                self.visible_buttons ^= button
-
         for b in buttons:
             if visiblility_should_change(b, visible):
-                do_change_visibility(b, visible)
+                self.button_group.button(b.value).setVisible(visible)
+                if visible:
+                    self.visible_buttons |= b
+                else:
+                    self.visible_buttons ^= b
 
     def __cancel__(self):
         self.clear()
