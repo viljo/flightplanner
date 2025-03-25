@@ -58,7 +58,6 @@ class CurveDrawingTool(QgsMapTool):
         self.timeline.eventSelectionChanged.connect(
             self.__eventSelectionChanged__)
         self.event_editor.event_saved.connect(self.__add_new_event)
-        self.event_editor.event_saved.connect(self.__render_path)
 
         self.event_editor.event_modified.connect(
             self.__modify_event)
@@ -120,13 +119,16 @@ class CurveDrawingTool(QgsMapTool):
         assert self.timeline is not None
         assert self.event_editor is not None
         assert self.flight_manager, "Flight manager must be initialized."
+        assert self.path_editor is not None
         self.flight_manager.set_current_id(layer.id())
         if layer.id() not in self.flight_manager:
             self.event_editor.hide()
-            if self.path_editor is None:
-                return
             self.path_editor.clear()
-        self.timeline.render(layer.name(), self.flight_manager.paths())
+            self.timeline.hide()
+        else:
+            self.__modify_path(self.flight_manager.path())
+            self.path_editor.set_path(self.flight_manager.path())
+
         self.event_editor.refresh()
         self.__highlight_event_on_map(None)
 
@@ -175,9 +177,15 @@ class CurveDrawingTool(QgsMapTool):
             self.flight_manager.modify_path(path)
         else:
             self.flight_manager.add_path(path)
-            canvas.window().addDockWidget(Qt.BottomDockWidgetArea, self.timeline)
+            self.__render_path()
+
+        if not self.event_editor.isVisible():
             canvas.window().addDockWidget(Qt.RightDockWidgetArea, self.event_editor)
             self.event_editor.show()
+
+        if not self.timeline.isVisible():
+            canvas.window().addDockWidget(Qt.BottomDockWidgetArea, self.timeline)
+            self.timeline.show()
 
     def __remove_event(self, flight_event: FlightEvent) -> None:
         """Callback for when events are to be removed."""
@@ -209,6 +217,7 @@ class CurveDrawingTool(QgsMapTool):
         assert layer_id in self.flight_manager, "Current ID must be in first path created."
         self.flight_manager.add_event(flight_event)
         self.__highlight_event_on_map(None)
+        self.__render_path()
 
     def __highlight_event_on_map(self, event: FlightEvent | None) -> None:
         """Highlight a segment on the map canvas when an event is hovered."""

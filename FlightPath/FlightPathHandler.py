@@ -84,8 +84,6 @@ class FlightPathHandler(QObject):
         """
         if self.currentId in self.flight_paths:
             self.flight_paths[self.currentId][0].add_event(event)
-        else:
-            self.flight_paths[self.currentId] = []
 
     def set_current_id(self, layer_id: str) -> bool:
         """Set the current FlightPath to the one with the given layer_id.
@@ -106,7 +104,7 @@ class FlightPathHandler(QObject):
 
         self.currentId = layer_id
 
-        if layer_id in self.flight_paths:
+        if layer_id in self:
             self.flight_path_changed.emit(self[layer_id])
 
         return True

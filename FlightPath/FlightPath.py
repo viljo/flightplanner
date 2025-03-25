@@ -209,6 +209,9 @@ class FlightPath():
             if not self.positive_flight_events:
                 assert new_event.start_time == 0, "First event must adhere to t=0"
                 self.positive_flight_events.append(new_event)
+            elif new_event in self.positive_flight_events:
+                # New event if already in list
+                return
             # New event if after last event, place last if eligble
             elif new_event.succeeds(self.positive_flight_events[-1]):
                 assert not new_event.strictly_succeeds(self.positive_flight_events[-1]), (
@@ -235,11 +238,14 @@ class FlightPath():
                     self.positive_flight_events[i].end_time += new_event.duration()
                     self.positive_flight_events[i].velocity = self.positive_flight_events[i-1].end_velocity()
 
-        else:  # Negative events
+        elif not new_event.isT0():  # Negative events
             # First event to be added to list
             if not self.negative_flight_events:
                 assert new_event.end_time == 0, "First event must adhere to t=0"
                 self.negative_flight_events.append(new_event)
+            elif new_event in self.negative_flight_events:
+                # New event if already in list
+                return
             # New event if after last event, place last
             elif new_event.preceedes(self.negative_flight_events[-1]):
                 assert not new_event.strictly_preceedes(self.negative_flight_events[-1]), (

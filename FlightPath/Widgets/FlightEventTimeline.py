@@ -17,7 +17,7 @@ from qgis.core import (Qgis
                        )
 from qgis.gui import QgsDockWidget
 from FlightPath import FlightPath, FlightEvent
-from FlightPath.Widgets.FlightEventBlock import FlightEventBlock, FlightEventPopupBlock
+from FlightPath.Widgets.FlightEventBlock import FlightEventBlock, FlightEventPopupBlock, FlightEventT0Marker
 
 
 class TimelineScene(QGraphicsScene):
@@ -337,6 +337,8 @@ class FlightEventTimeline(QgsDockWidget):
     def __refresh_table(self, paths: list[FlightPath]):
         """Refresh the flight events table and update the display."""
         self.timeline_view.clear()
+        if not paths[0]:
+            self.__add_t0_marker()
         for row, path in enumerate(paths):
             path_duration = path.duration()
             for event in path:
@@ -356,3 +358,8 @@ class FlightEventTimeline(QgsDockWidget):
         event_widget = FlightEventBlock(
             self.TRACK_HEIGHT, duration_ratio, event, row)
         self.timeline_view.scene.addEvent(event_widget)
+
+    def __add_t0_marker(self):
+        """Add a marker at the start of the timeline."""
+        self.timeline_view.scene.addEvent(
+            FlightEventT0Marker(self.TRACK_HEIGHT))

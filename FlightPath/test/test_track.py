@@ -58,16 +58,16 @@ def test_track_time_markers_negative_time_is_based_on_duration():
     assert track.minor_time_markers
     # markers are added from negative to positive
     assert track.minor_time_markers[8].attribute(
-        TrackSymbolizer.TIMESTAMP_FIELD) == '-1'
+        TrackSymbolizer.TIMESTAMP_FIELD) == "-1"
     assert track.minor_time_markers[7].attribute(
-        TrackSymbolizer.TIMESTAMP_FIELD) == '-2'
+        TrackSymbolizer.TIMESTAMP_FIELD) == "-2"
 
     assert track.major_time_markers[0].attribute(
-        TrackSymbolizer.TIMESTAMP_FIELD) == '-90'
+        TrackSymbolizer.TIMESTAMP_FIELD) == "-90"
     assert track.major_time_markers[1].attribute(
-        TrackSymbolizer.TIMESTAMP_FIELD) == '-60'
+        TrackSymbolizer.TIMESTAMP_FIELD) == "-60"
     assert track.major_time_markers[2].attribute(
-        TrackSymbolizer.TIMESTAMP_FIELD) == '-30'
+        TrackSymbolizer.TIMESTAMP_FIELD) == "-30"
 
 
 def test_track_time_markers_positive_time_is_based_on_duration():
@@ -77,13 +77,13 @@ def test_track_time_markers_positive_time_is_based_on_duration():
     assert track.minor_time_markers
     # markers are added from negative to positive
     assert track.minor_time_markers[0].attribute(
-        TrackSymbolizer.TIMESTAMP_FIELD) == '1'
+        TrackSymbolizer.TIMESTAMP_FIELD) == "1"
     assert track.minor_time_markers[1].attribute(
-        TrackSymbolizer.TIMESTAMP_FIELD) == '2'
+        TrackSymbolizer.TIMESTAMP_FIELD) == "2"
 
     assert track.major_time_markers[0].attribute(
-        TrackSymbolizer.TIMESTAMP_FIELD) == '10'
+        TrackSymbolizer.TIMESTAMP_FIELD) == "10"
     assert track.major_time_markers[1].attribute(
-        TrackSymbolizer.TIMESTAMP_FIELD) == '30'
+        TrackSymbolizer.TIMESTAMP_FIELD) == "30"
     assert track.major_time_markers[2].attribute(
-        TrackSymbolizer.TIMESTAMP_FIELD) == '60'
+        TrackSymbolizer.TIMESTAMP_FIELD) == "60"

@@ -389,6 +389,10 @@ class FlightEvent:
         """Return True if the flight event is in the positive time domain."""
         return self.start_time >= 0 and self.end_time > 0
 
+    def isT0(self):
+        """Return True if the flight event starts at time zero."""
+        return self.start_time == 0 and self.end_time == 0
+
     def overlaps_t0(self):
         """Return True if the flight event overlaps with time zero."""
         return self.start_time < 0 and self.end_time > 0

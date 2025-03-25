@@ -395,7 +395,7 @@ def test_flight_path_banked_events_right_in_negative_and_left_in_positive_domain
     assert np.allclose(FE2.R, FP.R, rtol=1e-10, atol=1e-10)
 
 
-def test_test_flight_path_banked_events_right_in_negative_and_right_in_positive_domain_has_correct_rotation():
+def test_flight_path_banked_events_right_in_negative_and_right_in_positive_domain_has_correct_rotation():
     FP = FlightPath(initial_position=np.zeros((3, 1)),
                     initial_velocity=Velocity(150), heading=np.radians(30))
 
@@ -969,3 +969,13 @@ def test_flight_path_from_dict():
     assert np.array_equal(FP_from_dict.initial_position, FP.initial_position)
     assert FP_from_dict.initial_velocity == FP.initial_velocity
     assert len(FP_from_dict) == len(FP)
+
+
+def test_flight_path_add_same_event_twice_does_not_change_flight_path():
+    FP = FlightPath(initial_position=np.array(
+        [[3.78], [-432.0], [400.2]]), initial_velocity=Velocity(150))
+    FE1 = FlightEvent(start_time=0, end_time=10,
+                      direction=FlightEvent.Direction.LEFT, theta=0.3)
+    FP.add_event(FE1)
+    FP.add_event(FE1)
+    assert len(FP) == 1
