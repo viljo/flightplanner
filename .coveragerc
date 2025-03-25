@@ -6,3 +6,4 @@ omit =
     **/__init__.py
     **/conftest.py
     plugin_upload.py
+    **/OSGeo4W/**
