@@ -54,12 +54,6 @@ class FlightByLength(FlightEventInput):
 
         self.current_event = None
 
-    def toggle_event_active(self, state):
-        # pylint: disable=unused-argument
-        """Toggle the active state of the event."""
-        if self.current_event:
-            self.event_modified.emit(self.current_event)
-
     def __cancelled(self):
         """Callback for when cancel button is clicked."""
         self.load_event(None)
