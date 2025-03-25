@@ -27,6 +27,8 @@ import sys
 from os.path import dirname
 sys.path.append(dirname(__file__))
 
+# pylint: disable=import-outside-toplevel
+
 
 def classFactory(iface):  # pylint: disable=invalid-name
     """Load Impex class from file Impex.
@@ -34,39 +36,54 @@ def classFactory(iface):  # pylint: disable=invalid-name
     :param iface: A QGIS interface instance.
     :type iface: QgsInterface
     """
-    #
     from impex import Impex
     return Impex(iface)
 
+
 if __name__ == '__main__':
     from qgis.PyQt.QtGui import QColor, QAction
-    from qgis.PyQt.QtWidgets import QMenuBar, QMainWindow, QApplication, QWidget, QVBoxLayout, QAction, QLineEdit, QLabel, QDialogButtonBox
+    from qgis.PyQt.QtWidgets import (QMenuBar,
+                                     QMainWindow,
+                                     QApplication,
+                                     QWidget,
+                                     QVBoxLayout,
+                                     QAction,
+                                     QLineEdit,
+                                     QLabel,
+                                     QDialogButtonBox
+                                     )
     from qgis.core import QgsRectangle, QgsApplication, QgsVectorLayer, QgsProject
     from qgis.gui import QgsMapCanvas, QgsMessageBar, QgisInterface, QgsDialog
 
     class ImpexIface(QgisInterface):
-        def __init__(self, window):
+        """A mock QGIS interface for testing purposes."""
+
+        def __init__(self, appwindow):
             super().__init__()
 
             # Create a QgsMapCanvas widget
             self.canvas = QgsMapCanvas()
-            self.canvas.setCanvasColor(QColor('white'))
+            self.canvas.setCanvasColor(QColor('lightGrey'))
             self.canvas.setRenderFlag(True)
             self.canvas.enableAntiAliasing(True)
             self.canvas.setParallelRenderingEnabled(True)
 
             # Load a vector layer (add your own data path here)
-            self.layer = QgsVectorLayer("LineString?EPSG:4976", "Layer Name", "memory")
+            self.layer = QgsVectorLayer(
+                "LineString?EPSG:4976", "Layer Name", "memory")
             assert self.layer.isValid(), "Failed to create layer!"
 
-            QgsProject.instance().addMapLayer(self.layer)
+            instance = QgsProject.instance()
+            assert instance, "Failed to get project instance!"
+            instance.addMapLayer(self.layer)
+            instance.setCrs(self.layer.crs())
 
             self.canvas.setLayers([self.layer])
             self.canvas.setCurrentLayer(self.layer)
             self.canvas.setExtent(QgsRectangle(-180, -90, 180, 90))
 
-            self.message_bar = QgsMessageBar(window)
-            self.main_window = window
+            self.message_bar = QgsMessageBar(appwindow)
+            self.main_window = appwindow
 
         def mapCanvas(self) -> QgsMapCanvas | None:
             """Returns the map canvas."""
@@ -80,15 +97,23 @@ if __name__ == '__main__':
             """Returns the main window."""
             return self.main_window
 
-        def addPluginToMenu(self, name: str| None, action: QAction) -> None:
+        def addPluginToMenu(self, name: str | None, action: QAction) -> None:
             """Adds a plugin menu item to the menu bar."""
+            # pylint: disable=unused-argument
             self.main_window.tools.addAction(action)
 
         def addToolBarIcon(self, qAction: 'QAction | None') -> int:
-            """Adds a toolbar icon to the toolbar."""
+            """
+            Adds a toolbar icon to the toolbar.
+
+            Note: This method is deprecated and will be removed in QGIS 4.0. Use addToolBarIcon() instead.
+            """
+            # pylint: disable=unused-argument
             return 0
 
     class NewLayerDialog(QgsDialog):
+        """A dialog for adding a new layer."""
+
         def __init__(self, iface: ImpexIface, parent=None):
             super().__init__(parent, buttons=QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
             self.setWindowTitle("Add Layer")
@@ -97,32 +122,62 @@ if __name__ == '__main__':
             self.layer_name_input.setFocus()
             self.layer_name_input.returnPressed.connect(self.accept)
             layerTitle = QLabel("Layer Name", self)
-            self.layout().addWidget(layerTitle)
-            self.layout().addWidget(self.layer_name_input)
-
+            layout = self.layout()
+            assert layout is not None
+            layout.addWidget(layerTitle)
+            layout.addWidget(self.layer_name_input)
 
     class Layers():
+        """A class for managing layers."""
+
         def __init__(self, iface: ImpexIface):
             super().__init__()
             self.iface = iface
-            self.layerMenu = self.iface.mainWindow().menubar.addMenu("Layers")
+            appwindow = self.iface.mainWindow()
+            assert appwindow, "Failed to get main window!"
+            self.layerMenu = appwindow.menubar.addMenu("Layers")
             self.layerMenu.addAction("Add Layer", self.show_new_layer_dialog)
             self.layerMenu.addSeparator()
             self.layers = {}
+            instance = QgsProject.instance()
+            assert instance, "Failed to get project instance!"
+            instance.layersAdded.connect(self.add_layers)
 
         def show_new_layer_dialog(self):
+            """Shows the new layer dialog."""
             new_layer_dialog = NewLayerDialog(self.iface)
             if new_layer_dialog.exec_():
-                layer = QgsProject.instance().addMapLayer(QgsVectorLayer(f"LineString?crs=EPSG:4976", new_layer_dialog.layer_name_input.text(), "memory"))
+                instance = QgsProject.instance()
+                assert instance, "Failed to get project instance!"
+                layer = instance.addMapLayer(
+                    QgsVectorLayer(
+                        f"LineString?crs={instance.crs().authid()}",
+                        new_layer_dialog.layer_name_input.text(),
+                        "memory"
+                    )
+                )
+                assert layer, "Failed to create layer!"
                 layer.setExtent(QgsRectangle(-180, -90, 180, 90))
                 self.add_layer(layer)
-                self.iface.mapCanvas().setLayers([layer] + self.iface.mapCanvas().layers())
+
+        def add_layers(self, layers):
+            """Adds layers to the menu."""
+            for layer in layers:
+                if layer not in self.layers:
+                    self.add_layer(layer)
 
         def add_layer(self, layer):
+            """Adds a layer to the menu."""
             self.layers[layer.name()] = layer
-            self.layerMenu.addAction(layer.name(), lambda:self.iface.mapCanvas().setCurrentLayer(layer))
+            canvas = self.iface.mapCanvas()
+            assert canvas, "Failed to get canvas!"
+            self.layerMenu.addAction(
+                layer.name(), lambda: canvas.setCurrentLayer(layer))
+            canvas.setLayers([layer] + canvas.layers())
 
     class MainWindow(QMainWindow):
+        """The main window of the test application."""
+
         def __init__(self):
             super().__init__()
 
@@ -136,7 +191,6 @@ if __name__ == '__main__':
             layout.addWidget(self.iface.messageBar())
             layout.addWidget(self.iface.mapCanvas())
 
-
             # Add zoom and pan functionalities
             self.init_tools()
 
@@ -147,17 +201,17 @@ if __name__ == '__main__':
             self.impex.initGui()
 
             self.layers = Layers(self.iface)
-            self.layers.add_layer(self.iface.mapCanvas().currentLayer())
+            canvas = self.iface.mapCanvas()
+            assert canvas, "Failed to get canvas!"
+            self.layers.add_layer(canvas.currentLayer())
 
         def init_tools(self):
-            # Create the map tools for zoom and pan
-            pass
+            """Initializes the tools."""
 
         def create_menu(self):
-            # Add a menu to switch between zoom and pan tools
+            """Creates the menu."""
             self.menubar = QMenuBar(self)
             self.tools = self.menubar.addMenu("Tools")
-
 
     # Initialize QGIS resources
     QgsApplication.setPrefixPath("/path/to/qgis/installation", True)
@@ -166,6 +220,7 @@ if __name__ == '__main__':
 
     # Create the PyQt application
     app = QApplication(sys.argv)
+
     window = MainWindow()
     window.setWindowTitle("QGIS Map Canvas Example")
     window.show()

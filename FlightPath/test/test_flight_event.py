@@ -1,28 +1,31 @@
 # pylint: disable=missing-function-docstring
 # pylint: disable=missing-module-docstring
 import numpy as np
+import Units
 from qgis.core import QgsPoint
 from FlightPath.FlightEvent import FlightEvent
 from FlightPath.curve_calculations import rotationMatrix
 
 from Units import Velocity
 
+
 def test_velocity_equal_to_zero():
     FE_default_v = FlightEvent(start_time=0, end_time=10)
-    FE_scalar_v = FlightEvent(start_time=0, end_time=10,velocity=Velocity(0))
+    FE_scalar_v = FlightEvent(start_time=0, end_time=10, velocity=Velocity(0))
 
     assert FE_default_v.velocity.is_zero()
     assert FE_scalar_v.velocity == 0
 
 
 def test_flight_event_as_geometry_distance():
-    velocity=Velocity(150)
+    velocity = Velocity(150)
     FE = FlightEvent(start_time=0, end_time=10, velocity=velocity)
 
     distance = FE.length()
     expected_distance = velocity.as_meters_per_second()*FE.duration()
 
     assert distance == expected_distance
+
 
 def test_straight_climb():
     # Test climbing flight
@@ -49,7 +52,8 @@ def test_straight_climb():
     # Check constant climb rate
     climb_rates = np.diff(x[2, :]) / fe.dt
     assert np.allclose(climb_rates, climb_rates[0], rtol=1e-5)
-    assert x[2,-1] == target_elevation
+    assert x[2, -1] == target_elevation
+
 
 def test_straight_descent():
     # Test descending flight
@@ -77,6 +81,7 @@ def test_straight_descent():
     descent_rates = np.diff(x[2, :]) / fe.dt
     assert np.allclose(descent_rates, descent_rates[0], rtol=1e-5)
 
+
 def test_flight_event_initialization():
     start_time = 0
     end_time = 100
@@ -84,56 +89,67 @@ def test_flight_event_initialization():
     direction = FlightEvent.Direction.NONE
     addon = FlightEvent.AddOn(FlightEvent.AddOn.Option.NONE, 1, 1)
 
-    event = FlightEvent(start_time, end_time, Velocity(velocity), direction, addon)
+    event = FlightEvent(start_time, end_time,
+                        Velocity(velocity), direction, addon)
 
     assert event.start_time == start_time
     assert event.end_time == end_time
-    assert event.velocity.as_vector()[0,0] == velocity
+    assert event.velocity.as_vector()[0, 0] == velocity
     assert event.direction == direction
     assert event.addon == addon
 
+
 def test_flight_event_negative_velocity_is_valid():
     _ = FlightEvent(0, 100, Velocity(-50))
+
 
 def test_flight_event_duration():
     event = FlightEvent(10, 20, Velocity(50))
     assert event.duration() == 10
 
+
 def test_flight_event_direction_left():
-    event = FlightEvent(0, 100, Velocity(50), FlightEvent.Direction.LEFT, theta=10)
+    event = FlightEvent(0, 100, Velocity(
+        50), FlightEvent.Direction.LEFT, theta=10)
     assert event.direction == FlightEvent.Direction.LEFT
 
+
 def test_flight_event_direction_right():
-    event = FlightEvent(0, 100, Velocity(50), FlightEvent.Direction.RIGHT, theta=10)
+    event = FlightEvent(0, 100, Velocity(
+        50), FlightEvent.Direction.RIGHT, theta=10)
     assert event.direction == FlightEvent.Direction.RIGHT
+
 
 def test_flight_event_right_turn():
     velocity = 150
+    theta = 30
+    duration = 10
     FE = FlightEvent(start_time=0,
                      end_time=10,
                      velocity=Velocity(velocity),
                      direction=FlightEvent.Direction.RIGHT,
-                     theta=np.radians(30)
+                     theta=theta
                      )
-    FE.set_initial_position(np.zeros((3,1)))
+    FE.set_initial_position(np.zeros((3, 1)))
     x, R = FE.render_function()
 
     # Check start and end positions
-    assert np.allclose(x[:,0], np.zeros(3))
+    assert np.allclose(x[:, 0], np.zeros(3))
 
     # Validate rotation matrix
+    theta = np.radians(theta)
     g = 9.81
-    r = velocity**2/(g*np.tan(FE.theta))
-    omega = g*np.tan(FE.theta)/velocity
-    delta_phi = -omega * FE.duration()  # Negative for right turn
+    r = velocity**2/(g*np.tan(theta))
+    omega = g*np.tan(theta)/velocity
+    delta_phi = -omega * duration  # Negative for right turn
     expected_R = rotationMatrix(delta_phi)
     assert np.allclose(R, expected_R, rtol=1e-10)
     expected_pos = [
-        r*np.sin(omega * FE.duration()),
-        -r*(1-np.cos(omega * FE.duration())),
+        r*np.sin(omega * duration),
+        -r*(1-np.cos(omega * duration)),
         0
     ]
-    final_pos = x[:,-1]
+    final_pos = x[:, -1]
     assert np.allclose(final_pos, expected_pos)
 
 
@@ -145,8 +161,8 @@ def test_flight_event_left_turn():
         velocity=Velocity(velocity),
         direction=FlightEvent.Direction.LEFT,
         theta=np.radians(45)
-        )
-    FE.set_initial_position(np.zeros((3,1)))
+    )
+    FE.set_initial_position(np.zeros((3, 1)))
     x, R = FE.render_function()
 
     # Validate rotation matrix
@@ -157,7 +173,7 @@ def test_flight_event_left_turn():
     expected_R = FE.R@rotationMatrix(delta_phi)
     assert np.allclose(R, expected_R)
 
-    final_pos = x[:,-1]
+    final_pos = x[:, -1]
     expected_pos = FE.initial_position + [
         r*np.sin(delta_phi),
         r*(1-np.cos(delta_phi)),
@@ -165,13 +181,16 @@ def test_flight_event_left_turn():
     ]
     assert np.allclose(final_pos, expected_pos)
 
+
 def test_flight_event_turn_rotation():
-    FE = FlightEvent(start_time=0, end_time=10, velocity=Velocity(150), direction=FlightEvent.Direction.RIGHT, theta=30)
-    FE.set_initial_position(np.zeros((3,1)))
-    _ , R = FE.render_function()
+    FE = FlightEvent(start_time=0, end_time=10, velocity=Velocity(
+        150), direction=FlightEvent.Direction.RIGHT, theta=30)
+    FE.set_initial_position(np.zeros((3, 1)))
+    _, R = FE.render_function()
 
     # Check final rotation matrix is orthogonal
     assert np.allclose(R @ R.T, np.eye(3), rtol=1e-10)
+
 
 def test_event_line_with_elevation_change_is_shorter_on_the_x_y_plane():
     # Test a flight event with an elevation change
@@ -189,11 +208,11 @@ def test_event_line_with_elevation_change_is_shorter_on_the_x_y_plane():
     assert x[2, -1] == 0
 
     event2 = FlightEvent(start_time,
-                        end_time,
-                        velocity,
-                        direction=FlightEvent.Direction.UP,
-                        delta_elevation=delta_elevation
-                        )
+                         end_time,
+                         velocity,
+                         direction=FlightEvent.Direction.UP,
+                         delta_elevation=delta_elevation
+                         )
 
     x2, _ = event2.render_function()
     # Check start and end elevations
@@ -201,16 +220,18 @@ def test_event_line_with_elevation_change_is_shorter_on_the_x_y_plane():
     assert x2[2, -1] == target_elevation
 
     # Check that the event with elevation change is shorter on the x-y plane
-    assert np.linalg.norm(x[:2, -1] - x2[:2, -1]) < np.linalg.norm(x[:2, -1] - x[:2, 0])
+    assert np.linalg.norm(x[:2, -1] - x2[:2, -1]
+                          ) < np.linalg.norm(x[:2, -1] - x[:2, 0])
 
     event_length_3D = event.as_linestring().length3D()
     event_length2_3D = event2.as_linestring().length3D()
-    assert event_length_3D ==  event_length2_3D
+    assert event_length_3D == event_length2_3D
 
     event_length = event.as_linestring().length()
     event_length2 = event2.as_linestring().length()
 
     assert event_length2 < event_length
+
 
 def test_straight_flight_no_heading_or_elevation_change():
     # Test a flight event with no heading or elevation change
@@ -227,3 +248,143 @@ def test_straight_flight_no_heading_or_elevation_change():
 
     assert length2d == length3d
     assert length2d == 500
+
+
+def test_flight_path_to_dict():
+    start_time = 0
+    end_time = 10
+    velocity = Velocity(50)
+    direction = FlightEvent.Direction.NONE
+    addon = FlightEvent.AddOn(FlightEvent.AddOn.Option.NONE, 1, 1)
+    event = FlightEvent(start_time, end_time, velocity, direction, addon)
+    event_dict = event.to_dict()
+    assert event_dict == {
+        'start_time': 0,
+        'end_time': 10,
+        'velocity': {
+            'velocity': 50,
+            'vtype': Units.Velocity.Type.MS,
+        },
+        'delta_velocity': {
+            'velocity': 0,
+            'vtype': Units.Velocity.Type.MS,
+        },
+        'R':  [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+        'delta_elevation': 0,
+        'direction': FlightEvent.Direction.NONE,
+        'addon': {'option': FlightEvent.AddOn.Option.NONE, 'value': 1, 'count': 1},
+        'theta': 0,
+        'isActive': True,
+        'etype': FlightEvent.Type.BY_DURATION,
+        'dt': FlightEvent.DEFAULT_DT
+    }
+
+
+def test_flight_path_from_dict():
+    data = {
+        'start_time': 0,
+        'end_time': 10,
+        'velocity': {
+            'velocity': 50,
+            'vtype': Units.Velocity.Type.MS,
+        },
+        'delta_velocity': {
+            'velocity': 0,
+            'vtype': Units.Velocity.Type.MS,
+        },
+        'R': [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+        'delta_elevation': 0,
+        'direction': FlightEvent.Direction.NONE,
+        'addon': {'option': FlightEvent.AddOn.Option.NONE, 'value': 1, 'count': 1},
+        'theta': 0,
+        'isActive': True,
+        'etype': FlightEvent.Type.BY_DURATION,
+        'dt': FlightEvent.DEFAULT_DT
+    }
+    event = FlightEvent.from_dict(data)
+    assert event.start_time == 0
+    assert event.end_time == 10
+    assert event.addon.option == FlightEvent.AddOn.Option.NONE
+    assert event.addon.value == 1
+    assert event.addon.count == 1
+    assert event.velocity == Velocity(50)
+    assert event.direction == FlightEvent.Direction.NONE
+    assert event.delta_elevation == 0
+    assert event.theta == 0
+    assert event.isActive == True
+    assert event.etype == FlightEvent.Type.BY_DURATION
+    assert event.dt == FlightEvent.DEFAULT_DT
+
+
+def test_straight_positive_delta_velocity():
+    # Test a flight event with no heading or elevation change
+    start_time = 0
+    end_time = 10
+    velocity = Velocity(50)
+    delta_velocity = Velocity(10)
+    event = FlightEvent(start_time, end_time, velocity,
+                        delta_velocity=delta_velocity)
+    line = event.as_linestring()
+    length2d = line.length()
+    length3d = line.length3D()
+
+    end_pos = line.endPoint()
+    assert end_pos == QgsPoint(550, 0, 0)
+
+    assert length2d == length3d
+    assert length2d == 550
+
+
+def test_straight_negative_delta_velocity():
+    # Test a flight event with no heading or elevation change
+    start_time = 0
+    end_time = 10
+    velocity = Velocity(50)
+    delta_velocity = Velocity(-10)
+    event = FlightEvent(start_time, end_time, velocity,
+                        delta_velocity=delta_velocity)
+    line = event.as_linestring()
+    length2d = line.length()
+    length3d = line.length3D()
+
+    end_pos = line.endPoint()
+    assert end_pos == QgsPoint(450, 0, 0)
+
+    assert length2d == length3d
+    assert length2d == 450
+def test_flight_event_load_factor_straight_flight():
+    start_time = 0
+    end_time = 10
+    velocity = Velocity(150)
+    event = FlightEvent(start_time, end_time, velocity)
+    expected_load_factor = np.array([[0],[0],[1]])
+
+    assert np.allclose(event.load_factor(),expected_load_factor)
+
+def test_flight_event_load_factor_left_banked_turn():
+    theta = 45
+    event = FlightEvent(
+        start_time=0,
+        end_time=10,
+        velocity=Velocity(150),
+        direction=FlightEvent.Direction.LEFT,
+        theta=theta
+        )
+    expected_load_factor = np.array([[0],[0],[1/np.cos(event.theta)]])
+    
+    assert np.shape(expected_load_factor) == np.shape(event.load_factor())
+    assert np.allclose(event.load_factor(),expected_load_factor)
+
+def test_flight_event_load_factor_right_banked_turn():
+    theta = 45
+    event = FlightEvent(
+        start_time=0,
+        end_time=10,
+        velocity=Velocity(150),
+        direction=FlightEvent.Direction.LEFT,
+        theta=theta
+        )
+    expected_load_factor = np.array([[0],[0],[1/np.cos(event.theta)]])
+    
+    assert np.shape(expected_load_factor) == np.shape(event.load_factor())
+    assert np.allclose(event.load_factor(),expected_load_factor)

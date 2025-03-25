@@ -5,6 +5,8 @@ The FlightPathEditor provides methods for editing the FlightPath object, includi
 and editing the FlightPath properties.
 """
 import numpy as np
+from Units.Position import Position
+from Units import Rotation
 from qgis.PyQt.QtCore import pyqtSignal, Qt
 from qgis.PyQt.QtGui import (QIntValidator,
                              QDoubleValidator
@@ -22,6 +24,7 @@ from qgis.core import Qgis, QgsPoint
 from ..FlightPath import FlightPath
 from .Components.PanelButtons import PanelButtons
 from .Components.VelocityInput import VelocityInput
+
 
 class FlightPathEditor(QgsDockWidget):
     """A widget for adding the first flight path to the flight manager."""
@@ -64,12 +67,12 @@ class FlightPathEditor(QgsDockWidget):
 
         self.velocity_input = VelocityInput()
 
-        layout.addRow("Velocity:", self.velocity_input)
+        layout.addRow("Velocity", self.velocity_input)
 
         self.heading = QLineEdit()
         self.heading.setText("0")
         self.heading.setValidator(QIntValidator(0, 360))
-        layout.addRow("Heading [deg]:", self.heading)
+        layout.addRow("Heading [deg]", self.heading)
 
         layout.addRow("X", self.x_input)
         layout.addRow("Y", self.y_input)
@@ -80,7 +83,7 @@ class FlightPathEditor(QgsDockWidget):
         self.panel_buttons.cancelled.connect(self.__cancel_path)
 
         self.top_layout.addLayout(layout)
-        self.top_layout.addLayout(self.panel_buttons)
+        self.top_layout.addWidget(self.panel_buttons)
 
     def setPoint(self, point: QgsPoint):
         """Set the starting point of the flight path.
@@ -95,6 +98,17 @@ class FlightPathEditor(QgsDockWidget):
         else:
             self.z_input.setText("0.00")
 
+    def set_path(self, path: FlightPath):
+        """Set the flight path to edit.
+        Args:
+            path (FlightPath): The flight path to edit.
+        """
+        self.velocity_input.set_input(path.initial_velocity)
+        rotation: float = Rotation.ndarray_to_degrees(path.R)
+        self.heading.setText(f"{rotation:.0f}")
+        self.setPoint(Position.from_ndarray(
+            path.initial_position).to_qgis_point())
+
     def __add_path(self):
         """Add the flight path to the flight manager."""
         velocity = self.velocity_input.velocity()
@@ -105,12 +119,14 @@ class FlightPathEditor(QgsDockWidget):
 
         point = np.array([[x], [y], [z]])
         try:
-            self.path_changed.emit(FlightPath(initial_position=point,
-                                              initial_velocity=velocity,
-                                              heading=heading,
-                                              inclination=0
-                                              )
-                                   )
+            self.path_changed.emit(
+                FlightPath(
+                    initial_position=point,
+                    initial_velocity=velocity,
+                    heading=heading,
+                    inclination=0
+                )
+            )
             self.panel_buttons.set_update_text()
         except (AssertionError, ValueError) as e:
             self.event_input_failed.emit(Qgis.MessageLevel.Warning, str(e))
@@ -125,3 +141,4 @@ class FlightPathEditor(QgsDockWidget):
         self.x_input.clear()
         self.y_input.clear()
         self.z_input.clear()
+        self.heading.setText("0")

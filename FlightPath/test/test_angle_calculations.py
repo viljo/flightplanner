@@ -3,6 +3,7 @@ import numpy as np
 from FlightPath import FlightPath, FlightEvent
 from Units import Velocity
 
+
 def test_straight_flight_no_heading():
     """
     Test the straight flight path with no heading.
@@ -21,10 +22,9 @@ def test_straight_flight_no_heading():
             velocity=Velocity(100),
             direction=direction,
             addon=addon
-            )
         )
+    )
 
-    path = flight_path.get_path()
-    assert len(path) == 1
+    assert len(flight_path) == 1
     x, _ = flight_path.render()[-1]
     assert np.allclose(x[0], np.array([[0], [0], [0]]))

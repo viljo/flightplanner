@@ -5,6 +5,7 @@ Classes:
 import numpy as np
 from qgis.core import QgsLineString, QgsPoint
 from Units.Velocity import Velocity
+from Units import Position
 from FlightPath.FlightEvent import FlightEvent
 from .curve_calculations import rotationMatrix
 
@@ -44,7 +45,8 @@ class FlightPath():
                 or if the initial position is not a 3D vector.
         """
 
-        assert initial_position.shape == (3,1), "Initial position must be a 3D vector."
+        assert initial_position.shape == (
+            3, 1), "Initial position must be a 3D vector."
         self.initial_position = initial_position
         self.initial_velocity = initial_velocity
 
@@ -54,22 +56,15 @@ class FlightPath():
         self.positive_flight_events: list[FlightEvent] = []
         self.negative_flight_events: list[FlightEvent] = []
 
-    def get_path(self) -> list[FlightEvent]:
+    def events(self) -> list[FlightEvent]:
         """
         Return the path in the form of a list of FlightEvents in chronological order.
         """
-
         return list(reversed(self.negative_flight_events)) + self.positive_flight_events
-
-    def get_active_path(self) -> list[FlightEvent]:
-        """Return the path in the form of a list of active FlightEvents."""
-        return [event for event in self.get_path() if event.isActive]
 
     def duration(self) -> int:
         """Return the duration of the flight path in seconds."""
-        if not self.get_path():
-            return 0
-        return sum([e.duration() for e in self.get_path()])
+        return sum([e.duration() for e in self.events()])
 
     def length(self) -> float:
         """
@@ -100,44 +95,43 @@ class FlightPath():
         # can be applied after moving the endpoint of the curve to (0,0,0). The initail point is then added to
         # translate the curve
         for event in self.negative_flight_events:
-            #Render all the events at (0,0) with no initial rotation
-            event.set_initial_position(np.zeros((3,1)))
+            # Render all the events at (0,0) with no initial rotation
+            event.set_initial_position(np.zeros((3, 1)))
             event.R = np.eye(3)
             x, R = event.render_function()
-            #Update R
+            # Update R
             R = np.transpose(R)@previous_event_rotation
             for i in range(x.shape[1]):
-                #Subtract last postition from the vector
-                x[:,i] = x[:,i] - x[:,-1]
-                #Apply rotation
-                x[:,i] = R@x[:,i]
-                #Add initial position
-                x[:,i] = x[:,i] + previous_event_last_position.reshape((3,))
+                # Subtract last postition from the vector
+                x[:, i] = x[:, i] - x[:, -1]
+                # Apply rotation
+                x[:, i] = R@x[:, i]
+                # Add initial position
+                x[:, i] = x[:, i] + previous_event_last_position.reshape((3,))
 
-            #Update initial position and rotation of the event
-            event.set_initial_position(x[:,0].reshape((3,1)))
+            # Update initial position and rotation of the event
+            event.set_initial_position(x[:, 0].reshape((3, 1)))
             event.R = R
-            #Add to list
-            position_and_rotations.insert(0,(x,previous_event_rotation))
-            #Update variables for next loop
-            previous_event_last_position = x[:,0].reshape((3,1))
+            # Add to list
+            position_and_rotations.insert(0, (x, previous_event_rotation))
+            # Update variables for next loop
+            previous_event_last_position = x[:, 0].reshape((3, 1))
             previous_event_rotation = R
 
-
-        #Update variables for
+        # Update variables for
         previous_event_last_position = self.initial_position
         previous_event_rotation = self.R
         # For the positive events, the rotation can be applied and kept track of during rendering
         for event in self.positive_flight_events:
-            #Set initial conditions and render
+            # Set initial conditions and render
             event.set_initial_position(previous_event_last_position)
             event.R = previous_event_rotation
             x, R = event.render_function()
-            #Update variables
+            # Update variables
             previous_event_rotation = R
-            previous_event_last_position = x[:,-1].reshape((3,1))
-            #Add to list
-            position_and_rotations.append((x,R))
+            previous_event_last_position = x[:, -1].reshape((3, 1))
+            # Add to list
+            position_and_rotations.append((x, R))
 
         return position_and_rotations
 
@@ -149,7 +143,22 @@ class FlightPath():
                 linestring.addVertex(QgsPoint(p[0], p[1], p[2]))
         return linestring
 
-    def remove_event(self, event: FlightEvent):
+    def modify_event(self, current_event: FlightEvent, new_event: FlightEvent):
+        """
+        Modifies an existing FlightEvent and its split parts
+
+        Args:
+            current_event: The original event to modify
+            new_event: The new event properties to apply
+
+        Note: Uses `add_event`'s splitting logic to handle overlapping events
+        """
+
+        if current_event != new_event:
+            if self.remove_event(current_event):
+                self.add_event(new_event)
+
+    def remove_event(self, event: FlightEvent) -> bool:
         """
         Removes a FlightEvent from the FlightPath.
 
@@ -160,7 +169,7 @@ class FlightPath():
         Note:
             Will update the start and end times of the events after the removed event.
         """
-        def update_times(events, event, duration):
+        def update_times(events: list[FlightEvent], event: FlightEvent, duration: int):
             if not event in events:
                 return
             index = events.index(event)
@@ -170,11 +179,12 @@ class FlightPath():
                     events[i].start_time += duration
                     events[i].end_time += duration
 
-        if event not in self.get_path():
-            raise ValueError("Event not in path")
+        if event not in self.events():
+            return False
 
         update_times(self.positive_flight_events, event, -event.duration())
         update_times(self.negative_flight_events, event, event.duration())
+        return True
 
     def add_event(self, new_event: FlightEvent):
         """
@@ -190,31 +200,143 @@ class FlightPath():
             Is not responsible for updating rotation matices of FlightEvents
             (that is done by render())
         """
+
         assert not new_event.overlaps_t0(), "New event start_time must not overlap t=0"
         new_event.velocity = self.initial_velocity
 
         if new_event.isInPositiveTimeDomain():
+            # First event to be added to list
             if not self.positive_flight_events:
                 assert new_event.start_time == 0, "First event must adhere to t=0"
+                self.positive_flight_events.append(new_event)
+            elif new_event in self.positive_flight_events:
+                # New event if already in list
+                return
+            # New event if after last event, place last if eligble
+            elif new_event.succeeds(self.positive_flight_events[-1]):
+                assert not new_event.strictly_succeeds(self.positive_flight_events[-1]), (
+                    f"New event (start_time={new_event.start_time},"
+                    f"end_time={new_event.end_time}) is not eligiable to add to path,"
+                    f"where last event has end time={self.positive_flight_events[-1].end_time}")
+                new_event.velocity = self.positive_flight_events[-1].end_velocity(
+                )
+                self.positive_flight_events.append(new_event)
+            # Insertion between events in list
             else:
-                previous_event = self.positive_flight_events[-1]
-                assert new_event.succeeds(previous_event),(
-                    f"New event (start_time={new_event.start_time}, end_time={new_event.end_time})"
-                    f"is not eligiable to add to path, where last event has end time={previous_event.end_time}")
-                new_event.velocity = previous_event.end_velocity()
-            self.positive_flight_events.append(new_event)
-        else:
+                for i, event in enumerate(self.positive_flight_events):
+                    if new_event.initiates(event):
+                        # Insert new event on event's place
+                        new_event.velocity = event.end_velocity()
+                        self.positive_flight_events.insert(i, new_event)
+                        break
+                # If event has been added, add duration to all remaining events
+                assert new_event in self.positive_flight_events, (
+                    f"New event (start_time={new_event.start_time},"
+                    f"end_time={new_event.end_time}) is not eligiable to add to path")
+                for i in range(self.positive_flight_events.index(new_event)+1, len(self.positive_flight_events)):
+                    self.positive_flight_events[i].start_time += new_event.duration()
+                    self.positive_flight_events[i].end_time += new_event.duration()
+                    self.positive_flight_events[i].velocity = self.positive_flight_events[i-1].end_velocity()
+
+        elif not new_event.isT0():  # Negative events
+            # First event to be added to list
             if not self.negative_flight_events:
                 assert new_event.end_time == 0, "First event must adhere to t=0"
+                self.negative_flight_events.append(new_event)
+            elif new_event in self.negative_flight_events:
+                # New event if already in list
+                return
+            # New event if after last event, place last
+            elif new_event.preceedes(self.negative_flight_events[-1]):
+                assert not new_event.strictly_preceedes(self.negative_flight_events[-1]), (
+                    f"New event (start_time={new_event.start_time},"
+                    f"end_time={new_event.end_time}) is not eligiable to add to path,"
+                    f"where last event has end time={self.negative_flight_events[-1].end_time}")
+                new_event.velocity = self.negative_flight_events[-1].end_velocity(
+                )
+                self.negative_flight_events.append(new_event)
+            # Insertion between events in list
             else:
-                previous_event = self.negative_flight_events[-1]
-                assert new_event.preceedes(previous_event),(
-                    f"New event (start_time={new_event.start_time}, end_time={new_event.end_time})"
-                    f"is not eligiable to add to path, where last event has start time={previous_event.start_time}")
-                new_event.velocity = previous_event.end_velocity()
-            self.negative_flight_events.append(new_event)
+                for i, event in enumerate(self.negative_flight_events):
+                    if new_event.concludes(event):
+                        # Insert new event on events place
+                        event.velocity = new_event.end_velocity()
+                        self.negative_flight_events.insert(i, new_event)
+                        break
+                # If event has been added, add duration to all remaining events
+                assert new_event in self.negative_flight_events, (
+                    f"New event (start_time={new_event.start_time},"
+                    f"end_time={new_event.end_time}) is not eligiable to add to path")
+                for i in range(self.negative_flight_events.index(new_event)+1, len(self.negative_flight_events)):
+                    # Remove duration to all remaining events
+                    self.negative_flight_events[i].start_time -= new_event.duration()
+                    self.negative_flight_events[i].end_time -= new_event.duration()
+                    self.negative_flight_events[i].velocity = self.negative_flight_events[i-1].end_velocity()
 
+    def to_dict(self) -> dict:
+        """
+        Converts the FlightPath to a JSON dictionary.
+        Returns:
+            dict: A dictionary containing the JSON data for the FlightPath.
+        """
+        return {
+            "initial_position": Position.from_ndarray(self.initial_position).to_dict(),
+            "initial_velocity": self.initial_velocity.to_dict(),
+            "R": self.R.tolist(),
+            "positive_flight_events": [event.to_dict() for event in self.positive_flight_events],
+            "negative_flight_events": [event.to_dict() for event in self.negative_flight_events]
+        }
 
     def __iter__(self):
         """Return an iterator object that can be used to iterate over the flight events in the flight path."""
-        return iter(self.get_path())
+        return iter(self.events())
+
+    def __len__(self):
+        """Return the number of flight events in the flight path."""
+        return len(self.events())
+
+    def __bool__(self):
+        """Return True if the FlightPath is not empty, False otherwise."""
+        return bool(self.events())
+
+    def __getitem__(self, index):
+        """Return the flight event at the specified index."""
+        return self.events()[index]
+
+    @classmethod
+    def from_dict(cls, json_data: dict) -> 'FlightPath':
+        """
+        Loads a FlightPath from a JSON dictionary.
+        Args:
+            json_data (dict): A dictionary containing the JSON data to load.
+        """
+        assert all(key in json_data for key in ["initial_position", "initial_velocity", "R", "positive_flight_events", "negative_flight_events"]), (
+            "Missing key in json_data")
+        initial_position = Position.from_dict(
+            json_data["initial_position"]).to_ndarray()
+        initial_velocity = Velocity.from_dict(
+            json_data["initial_velocity"])
+
+        R = np.array(json_data["R"])
+
+        fp = FlightPath(initial_position, initial_velocity)
+        fp.R = R
+
+        if "positive_flight_events" in json_data:
+            events = sorted(
+                [FlightEvent.from_dict(event)
+                 for event in json_data["positive_flight_events"]],
+                key=lambda event: event.start_time)
+            for event in events:
+                fp.add_event(event)
+
+        if "negative_flight_events" in json_data:
+            events = sorted(
+                [FlightEvent.from_dict(event)
+                 for event in json_data["negative_flight_events"]],
+                key=lambda event: event.start_time,
+                reverse=True)
+            for event in events:
+                fp.add_event(event)
+
+        return fp

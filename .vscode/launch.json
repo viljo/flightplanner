@@ -6,7 +6,10 @@
             "name": "Python: Current File",
             "program": "${file}",
             "console": "integratedTerminal",
-            "justMyCode": true
+            "justMyCode": true,
+            "env": {
+                "PYTEST_ADDOPTS": "--no-cov"
+            },
         },
         {
             "type": "debugpy",
@@ -14,6 +17,26 @@
             "name": "Debug init",
             "program": "${workspaceFolder}/__init__.py",
             "console": "integratedTerminal",
+            "justMyCode": true,
+            "env": {
+                "PYTEST_ADDOPTS": "--no-cov"
+            },
+        },
+        {
+            "name": "Python Test Debugger",
+            "request": "attach",
+            "module": "pytest",
+            "console": "integratedTerminal",
+            "purpose": [
+                "debug-test"
+            ],
+            "envFile": "${workspaceFolder}/.env",
+        },
+        {
+            "name": "Debug qgis",
+            "request": "attach",
+            "type": "debugpy",
+            "processId": "${command:pickProcess}",
             "justMyCode": true
         }
     ],

@@ -1,6 +1,8 @@
+import json
 from qgis.PyQt.QtCore import QObject, pyqtSignal
 from FlightPath import FlightPath
 from FlightPath.FlightEvent import FlightEvent
+
 
 class FlightPathHandler(QObject):
     """
@@ -35,7 +37,7 @@ class FlightPathHandler(QObject):
 
     def modify_path(self, path: FlightPath):
         """Modify the current path using parameters from `path`.
-        
+
         Args:
             path (FlightPath): The new path to use.
         Note:
@@ -49,11 +51,28 @@ class FlightPathHandler(QObject):
 
         self.flight_path_changed.emit(path)
 
-    def remove_event(self, event: FlightEvent):
+    def remove_event(self, event: FlightEvent | None):
         """Remove `event` from the current path."""
+        if event is None:
+            return
         current: FlightPath = self.path()
         if event in current:
             current.remove_event(event)
+
+    def modify_event(self, current: FlightEvent, new: FlightEvent):
+        """Modify `current` event with parameters from `new`.
+        Args
+        current (FlightEvent): The event to modify.
+        new (FlightEvent): The new event to use.
+        Note:
+            Blindly overwrites the current event with the new event.
+        """
+        assert self.currentId in self.flight_paths
+
+        for path in self.flight_paths[self.currentId]:
+            if current in path:
+                path.modify_event(current, new)
+                break
 
     def add_event(self, event: FlightEvent):
         """Add a new event to the current FlightPath.
@@ -65,9 +84,6 @@ class FlightPathHandler(QObject):
         """
         if self.currentId in self.flight_paths:
             self.flight_paths[self.currentId][0].add_event(event)
-        else:
-            self.flight_paths[self.currentId] = []
-
 
     def set_current_id(self, layer_id: str) -> bool:
         """Set the current FlightPath to the one with the given layer_id.
@@ -88,7 +104,7 @@ class FlightPathHandler(QObject):
 
         self.currentId = layer_id
 
-        if layer_id in self.flight_paths:
+        if layer_id in self:
             self.flight_path_changed.emit(self[layer_id])
 
         return True
@@ -99,11 +115,11 @@ class FlightPathHandler(QObject):
 
     def __iter__(self):
         """Return an iterator for the current layer id."""
-        return iter(self[self.currentId])
+        return iter(self.flight_paths)
 
     def __len__(self) -> int:
-        """Return the ammount of FlightEvents connected to the current layer id."""
-        return len(self.flight_paths[self.currentId])
+        """Return the ammount of FlightPaths."""
+        return len(self.flight_paths)
 
     def __contains__(self, layer_id: str) -> bool:
         """Verify that the `id` id one of the cached layer ids."""
@@ -119,6 +135,53 @@ class FlightPathHandler(QObject):
         Returns:
             FlightPath: The FlightPath object associated with the given layer_id.
         """
+        return self.paths(layer_id)[0]
+
+    def paths(self, layer_id: str | None = None) -> list[FlightPath]:
+        """
+        Get the all `FlightPath`s.
+
+        If no layer_id is provided, the current FlightPath is returned.
+        Args:
+            layer_id (str, optional): The layer_id of the FlightPath to get. Defaults to None.
+        Returns:
+            FlightPath: The FlightPath object associated with the given layer_id.
+        """
         if layer_id is None:
             layer_id = self.currentId
-        return self.flight_paths[layer_id][0]
+        return self.flight_paths[layer_id]
+
+    def to_json(self) -> str:
+        """Serialize FlightPathHandler to JSON string"""
+        return json.dumps(self.to_dict())
+
+    def to_dict(self) -> dict:
+        """Serialize FlightPathHandler to dict"""
+        paths = {}
+        for k, path in self.flight_paths.items():
+            paths[k] = [v.to_dict() for v in path]
+
+        return {
+            'current_id': self.currentId,
+            'flight_paths': paths,
+        }
+
+    @classmethod
+    def from_json(cls, json_str: str) -> 'FlightPathHandler':
+        """Create FlightPathHandler from JSON string"""
+        return FlightPathHandler.from_dict(json.loads(json_str))
+
+    @classmethod
+    def from_dict(cls, dct: dict) -> 'FlightPathHandler':
+        """Create FlightPathHandler from dict"""
+        if not all(key in dct for key in ("flight_paths", "current_id")):
+            raise TypeError(
+                "Dict cannot be deserialized into a FlightPathHandler")
+
+        handler = FlightPathHandler()
+        for layer_id, paths_data in dct["flight_paths"].items():
+            handler.flight_paths[layer_id] = [
+                FlightPath.from_dict(path_data) for path_data in paths_data
+            ]
+        handler.currentId = dct["current_id"]
+        return handler

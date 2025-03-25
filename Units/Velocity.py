@@ -3,6 +3,7 @@ import math
 from typing import Callable
 import numpy as np
 
+
 class Velocity():
     """Wraps common velocity units and provides conversion methods."""
 
@@ -30,7 +31,7 @@ class Velocity():
     MS_TO_MPH = 0.44704
     MS_TO_MACH = 343.0
 
-    def __init__(self, velocity: float, vtype: Type=Type.MS):
+    def __init__(self, velocity: float, vtype: Type = Type.MS):
         """
         Initializes a `Velocity` object with the given velocity.
         Args:
@@ -122,6 +123,27 @@ class Velocity():
     def __truediv__(self, other: object) -> 'Velocity':
         return __arithmetic_operation__(self, other, lambda x, y: x / y)
 
+    def to_dict(self) -> dict:
+        return {
+            'velocity': self.velocity,
+            'vtype': int(self.vtype)
+        }
+
+    @classmethod
+    def from_dict(cls, dct: dict) -> 'Velocity':
+        """
+        Creates a Velocity object from a JSON dictionary.
+        Args:
+            json_data (dict): A dictionary containing the velocity information.
+
+        Returns:
+            Velocity: A Velocity object.
+        """
+        if not all(key in dct for key in ('velocity', 'vtype')):
+            raise ValueError("Invalid dictionary format")
+        return Velocity(dct['velocity'], Velocity.Type(dct['vtype']))
+
+
 def __type_to_value__(self: Velocity, vtype: Velocity.Type):
     """Return the conversion method mapped to `Type`"""
     if vtype == Velocity.Type.MS:
@@ -137,9 +159,10 @@ def __type_to_value__(self: Velocity, vtype: Velocity.Type):
     if vtype == Velocity.Type.MACH:
         return self.as_mach()
 
-def __arithmetic_operation__(left: Velocity, right: object, operation:Callable[[float, float], float]) -> 'Velocity':
+
+def __arithmetic_operation__(left: Velocity, right: object, operation: Callable[[float, float], float]) -> 'Velocity':
     """Return the result of `operation`, using `left` and `right`.
-    
+
     Args:
         left(Velocity): The left-hand object. The returned `Velocity` will have its vtype set to `left.vtype`.
         right(Velocity | int | float): The right-hand object used in the `operation`

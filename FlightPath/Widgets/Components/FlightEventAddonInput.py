@@ -6,6 +6,7 @@ from qgis.PyQt.QtWidgets import (QHBoxLayout, QRadioButton, QFormLayout,
 
 from FlightPath import FlightEvent
 
+
 class FlightEventAddonInput(QFormLayout):
     """A form for inputting FlightEvent addons."""
 
@@ -17,23 +18,30 @@ class FlightEventAddonInput(QFormLayout):
         # self.form_layout = QFormLayout()
         self.corridor = QRadioButton("Corridor")
         self.sun_feather = QRadioButton("Sun feather")
-        self.sun_feather.setEnabled(False)
         self.no_addon = QRadioButton("No addon")
+        self.delay_turn = QRadioButton("Delay turn")
 
         self.button_group = QButtonGroup()
         self.button_group.addButton(self.no_addon)
         self.button_group.addButton(self.corridor)
         self.button_group.addButton(self.sun_feather)
+        self.button_group.addButton(self.delay_turn)
 
         self.button_layout = QHBoxLayout()
 
         self.button_layout.addWidget(self.no_addon)
         self.button_layout.addWidget(self.corridor)
         self.button_layout.addWidget(self.sun_feather)
+        self.button_layout.addWidget(self.delay_turn)
 
-        self.button_group.setId(self.no_addon, FlightEvent.AddOn.Option.NONE)
-        self.button_group.setId(self.corridor, FlightEvent.AddOn.Option.CORRIDOR)
-        self.button_group.setId(self.sun_feather, FlightEvent.AddOn.Option.SUN_FEATHER)
+        self.button_group.setId(
+            self.no_addon, FlightEvent.AddOn.Option.NONE)
+        self.button_group.setId(
+            self.corridor, FlightEvent.AddOn.Option.CORRIDOR)
+        self.button_group.setId(
+            self.sun_feather, FlightEvent.AddOn.Option.SUN_FEATHER)
+        self.button_group.setId(
+            self.delay_turn, FlightEvent.AddOn.Option.DELAY_TURN)
 
         self.addon_option_width = QLineEdit()
         self.addon_option_width.setMaxLength(5)
@@ -49,15 +57,15 @@ class FlightEventAddonInput(QFormLayout):
         self.addon_option_count.setAlignment(Qt.AlignCenter)
 
         self.addon_option_layout = QHBoxLayout()
-        option_width_label = QLabel("Width:")
-        option_count_label = QLabel("Count:")
+        option_width_label = QLabel("Width")
+        option_count_label = QLabel("Count")
         self.addon_option_layout.addWidget(option_width_label)
         self.addon_option_layout.addWidget(self.addon_option_width)
         self.addon_option_layout.addWidget(option_count_label)
         self.addon_option_layout.addWidget(self.addon_option_count)
 
-        self.addRow("Type:", self.button_layout)
-        self.addRow("Options:", self.addon_option_layout)
+        self.addRow("Type", self.button_layout)
+        self.addRow("Options", self.addon_option_layout)
 
         self.button_group.buttonClicked.connect(self.__update_addon)
 
@@ -69,24 +77,27 @@ class FlightEventAddonInput(QFormLayout):
         if checkedId == FlightEvent.AddOn.Option.NONE:
             return (
                 FlightEvent.AddOn.Option.NONE,
-                 100,
-                 1
-                )
+                100,
+                1
+            )
         width = self.addon_option_width.text()
         if len(width) == 0:
             raise ValueError("Please enter an addon width")
         return (checkedId,
-                 int(width),
-                 self.addon_option_count.value()
+                int(width),
+                self.addon_option_count.value()
                 )
 
     def clear(self):
         """Clear internal states."""
-        self.button_group.button(FlightEvent.AddOn.Option.NONE).setChecked(True)
+        self.button_group.button(
+            FlightEvent.AddOn.Option.NONE).setChecked(True)
         self.addon_option_width.clear()
         self.addon_option_width.setEnabled(False)
         self.addon_option_count.setValue(1)
         self.addon_option_count.setEnabled(False)
+        self.sun_feather.setEnabled(True)
+        self.delay_turn.setEnabled(False)
 
     def set_addon(self, addon: FlightEvent.AddOn):
         """Set the addon option, width, and count."""
@@ -97,10 +108,15 @@ class FlightEventAddonInput(QFormLayout):
         self.addon_option_count.setEnabled(option_enabled)
         self.addon_option_width.setEnabled(option_enabled)
 
+    def set_addon_option_enabled(self, option: FlightEvent.AddOn.Option, enable: bool):
+        """ Sets button realated to FlightEvent.AddOn.Option to the bool enable"""
+        self.button_group.button(option).setEnabled(enable)
 
     def __update_addon(self, button):
         """Callback for selection changed event."""
-        text_input_enabled = self.button_group.id(button) != FlightEvent.AddOn.Option.NONE
+        text_input_enabled = self.button_group.id(
+            button) != FlightEvent.AddOn.Option.NONE
         self.addon_option_count.setEnabled(text_input_enabled)
         self.addon_option_width.setEnabled(text_input_enabled)
-        self.selectionChanged.emit(FlightEvent.AddOn.Option(self.button_group.id(button)))
+        self.selectionChanged.emit(
+            FlightEvent.AddOn.Option(self.button_group.id(button)))

@@ -1,23 +1,26 @@
 import math
-from operator import ne
+
+from Units import Rotation
 from qgis.core import (QgsGeometry,
-                        QgsPoint,
-                        QgsPointXY,
-                        Qgis,
-                        QgsLineString,
-                        QgsGeometryUtils
-                        )
+                       QgsPoint,
+                       QgsPointXY,
+                       QgsLineString,
+                       QgsVectorLayer,
+                       QgsFeature,
+                       QgsField,
+                       QgsFields)
+from qgis.PyQt.QtCore import QVariant
 from FlightPath import FlightPath
 from FlightPath.FlightEvent import FlightEvent
+from FlightPath.TrackSymbolizer import TrackSymbolizer
 
 
 class Track():
     """
     A class representing a track in a flight path.
 
-    It provides methods for adding points to the track,
-    calculating the length of the track, and converting
-    the track to a QgsLineString object.
+    Creates QgsFeatures from the FlightPath and FlightEvent objects.
+    Uses `TrackSymbolizer` to renderer track onto a layer.
     """
 
     def __init__(self, path: FlightPath):
@@ -26,26 +29,44 @@ class Track():
 
         :param path: The FlightPath object to create the track from.
         """
-        self.main_line = path.as_linestring()
-        self.addons = QgsGeometry()
-        self.time_markers = QgsGeometry()
-        self.t0_marker =  self.__add_t0_marker(path)
-        length = self.main_line.length()
-        if path.get_active_path():
-            total_duration = path.duration()
-            self.__apply_addons__(total_duration, length, path.get_active_path())
-            self.__add_time_markers__(total_duration, length, path.get_active_path()[0].addon.value)
-        # self.__add_labels(event)
+        self.main_line: QgsLineString = path.as_linestring()
+        self.addons: list[QgsFeature] = []
+        self.major_time_markers: list[QgsFeature] = []
+        self.minor_time_markers: list[QgsFeature] = []
+        self.t0_marker: QgsLineString = self.__add_t0_marker(path)
+        length: float = self.main_line.length()
+        self.path = path
 
-    def as_geometry(self) -> QgsGeometry:
-        """Return the track as a QgsGeometry object."""
-        return QgsGeometry.collectGeometry(
-            [
-                QgsGeometry.fromPolyline(self.main_line.points()),
-                QgsGeometry.fromPolyline(self.t0_marker.points()),
-                self.addons, self.time_markers
-            ]
-        )
+        if path:
+            self.__apply_addons__(path)
+            self.__add_time_markers__(length, path)
+
+    def features(self) -> list[QgsFeature]:
+        """Return all the features for this track."""
+        features = []
+
+        # Main centerline
+        feature_fields = QgsFields()
+        feature_fields.append(
+            QgsField(TrackSymbolizer.FEATURE_TYPE, QVariant.String))
+        feature_fields.append(
+            QgsField(TrackSymbolizer.TIMESTAMP_FIELD, QVariant.Double))
+        feature = QgsFeature(feature_fields)
+        feature.setGeometry(QgsGeometry(self.main_line))
+        feature[TrackSymbolizer.FEATURE_TYPE] = TrackSymbolizer.CATEGORY_MAIN
+        features.append(feature)
+
+        # T0 marker
+        feature = QgsFeature(feature_fields)
+        feature.setGeometry(QgsGeometry(self.t0_marker))
+        feature[TrackSymbolizer.FEATURE_TYPE] = TrackSymbolizer.CATEGORY_T0
+        features.append(feature)
+
+        features.extend(self.addons)
+        features.extend(self.major_time_markers)
+        features.extend(self.minor_time_markers)
+
+        return features
 
     def as_linestring(self) -> QgsLineString:
         """Return the track as a QgsLineString object."""
@@ -53,9 +74,10 @@ class Track():
 
     def __add_t0_marker(self, path: FlightPath) -> QgsLineString:
         """Add a marker at the t0 position."""
-        d = path.get_active_path()[0].addon.value * 2 if path.get_active_path() else 50
+        d = path[0].addon.value * \
+            2 if path else 50
 
-        perp_heading = math.atan2(path.R[1, 0], path.R[1, 1]) + math.radians(90)
+        perp_heading = Rotation.ndarray_to_radians(path.R) + math.radians(90)
 
         x0, y0 = path.initial_position[0][0], path.initial_position[1][0]
         x1 = x0 + d * math.cos(perp_heading)
@@ -65,25 +87,7 @@ class Track():
 
         return QgsLineString([QgsPoint(x1, y1), QgsPoint(x2, y2)])
 
-
-    def __add_labels__(self, event: FlightEvent):
-        """
-        Add labels to the track.
-
-        Args:
-            event (FlightEvent): The FlightEvent to add labels for.
-        """
-        duration = event.duration()
-        length = self.main_line.length()
-        points = [self.main_line.interpolate(length * (d/duration)).asPoint() for d in range(1, duration + 1)]
-        for i, point in enumerate(points):
-            text = f"-{i}"
-            label_geometry = QgsGeometry.fromPointXY(QgsPointXY(point.x(), point.y()))
-            label_geometry.addText(text)
-            # Add label to the track geometry
-            self.main_line.addGeometry(label_geometry)
-
-    def __apply_addons__(self, total_duration:int, total_length: float, events: list[FlightEvent]):
+    def __apply_addons__(self, path: FlightPath) -> None:
         """
         Apply addons to the track.
 
@@ -92,73 +96,148 @@ class Track():
             total_length (float): The total length of the track.
             events (list[FlightEvent]): The list of FlightEvent objects representing the events on the track.
         """
-        addons = []
-        for event in events:
-            # Calculate exact proportions based on time segments
-            if not event.isActive:
+        feature_fields = QgsFields()
+        feature_fields.append(
+            QgsField(TrackSymbolizer.FEATURE_TYPE, QVariant.String))
+        for event in path:
+
+            feature = QgsFeature(feature_fields)
+
+            geo = event.render_addon()
+            if geo is None:
                 continue
-            # Calculate proportions based on time segments
-            start_proportion = event.start_time / total_duration
-            end_proportion = event.end_time / total_duration
 
-            # Convert proportions to distances along geometry
-            start_distance = total_length * start_proportion
-            end_distance = total_length * end_proportion
-            substring = QgsGeometry.fromPolyline(self.main_line.curveSubstring(start_distance, end_distance))
-            addons.append(event.addon.apply(substring))
-        self.addons = QgsGeometry.collectGeometry(addons)
+            feature.setGeometry(geo)
+            feature[TrackSymbolizer.FEATURE_TYPE] = TrackSymbolizer.CATEGORY_ADDON
+            self.addons.append(feature)
 
-    def __add_time_markers__(self, duration: int, length: float, width: float):
+    def __add_time_markers__(self, length: float, path: FlightPath) -> None:
         """
-        Add a time markers to the track.
+        Add time markers to the track based on event durations.
 
         Args:
-            duration (int): The duration of the track.
-            length (float): The length of the track.
-            width (float): The width of the track.
+            length (float): The length of the track
+            path (FlightPath): The flight path object
         """
+        MAJOR_INTERVAL = 30  # seconds before and after t0
+        T0_RANGE = 10  # seconds before and after t0
 
-        points = [self.main_line.interpolatePoint(length * (d/duration)) for d in range(0, duration + 1)]
+        def is_major_marker(seconds: int) -> bool:
+            return (seconds % MAJOR_INTERVAL == 0 or seconds == T0_RANGE)
 
-        # Find t0 intersection point
-        t0_point = QgsGeometryUtils.closestPoint(self.main_line, self.t0_marker.interpolatePoint(self.t0_marker.length() / 2))
+        def is_minor_marker(seconds: int) -> bool:
+            """
+            Return True if the given seconds represent a minor marker, False otherwise.
 
-        # Find closest point index to t0
-        t0_index = min(range(len(points)), key=lambda i: points[i].distance(t0_point))
+            Args:
+                seconds (int): The value of seconds to check. Should be and absolute value.
+            """
+            return seconds < T0_RANGE
 
-        current_point = points[0]
-        next_point = points[1]
-        assert current_point is not None, "Current point is None"
-        assert next_point is not None, "Next point is None"
-        dx = next_point.x() - current_point.x()
-        dy = next_point.y() - current_point.y()
+        def is_marker(seconds: int) -> bool:
+            if seconds <= 0:
+                return False
+            return is_major_marker(seconds) or is_minor_marker(seconds)
 
-        # Calculate perpendicular vector
-        perp_x = -dy
-        perp_y = dx
+        def add_marker_at_position(position: float, timestamp: int):
+            """
+            Add a marker at the given position with the given timestamp.
+            """
 
-        # Normalize and scale
-        length = (perp_x**2 + perp_y**2)**0.5
-        perp_x = (perp_x/length)
-        perp_y = (perp_y/length)
+            def calculate_marker_width(default_width: int):
+                """
+                Calculate the width of the marker based on the event's addon value.
 
-        # Add markers in both directions
-        for i, current_point in enumerate(points):
-            # Calculate marker size
-            d = width * 4 if abs(i - t0_index) % 30 == 0 else width
+                Warning:
+                    This function uses Python's global scope polution as a feature.
+                """
+                marker_width = default_width if event.addon.option is FlightEvent.AddOn.Option.NONE else event.addon.width()
+                marker_width *= 1.1 if is_major_marker(abs(timestamp)) else 1
+                return marker_width
 
-            # Skip small markers except for every 10th
-            if abs(i - t0_index) > 10 and abs(i - t0_index) % 30 != 0:
-                continue
+            def calculate_marker_endpoints(position: float) -> list[QgsPointXY]:
+                current_point = self.main_line.interpolatePoint(position)
+                assert current_point is not None
 
-            next_point = points[i+1] if i < len(points)-1 else points[i-1]
+                if position <= 0:
+                    position += 0.1
+                else:
+                    position -= 0.1
+                next_point = self.main_line.interpolatePoint(position)
+                assert next_point is not None
 
-            assert next_point is not None
-            assert current_point is not None
+                marker_width = calculate_marker_width(50)
 
-            # Create perpendicular marker line
-            marker_line = QgsLineString([
-                QgsPoint(current_point.x() - perp_x * d, current_point.y() - perp_y * d),
-                QgsPoint(current_point.x() + perp_x * d, current_point.y() + perp_y * d)
-            ])
-            self.time_markers.addPart(marker_line, Qgis.GeometryType.Line)
+                dx = current_point.x() - next_point.x()
+                dy = current_point.y() - next_point.y()
+
+                perp_x = -dy
+                perp_y = dx
+                length_perp = (perp_x**2 + perp_y**2)**0.5
+                perp_x = (perp_x/length_perp) * marker_width
+                perp_y = (perp_y/length_perp) * marker_width
+
+                return [
+                    QgsPointXY(current_point.x() - perp_x,
+                               current_point.y() - perp_y),
+                    QgsPointXY(current_point.x() + perp_x,
+                               current_point.y() + perp_y)
+                ]
+
+            def add_feature_at_timestamp(timestamp: int, marker_points: list[QgsPointXY]):
+                feature = QgsFeature(fields)
+                feature.setGeometry(QgsGeometry.fromPolylineXY(marker_points))
+                feature[TrackSymbolizer.TIMESTAMP_FIELD] = str(timestamp)
+                if is_major_marker(abs(timestamp)):
+                    feature[TrackSymbolizer.FEATURE_TYPE] = TrackSymbolizer.CATEGORY_MAJOR_TIME_MARKER
+                    self.major_time_markers.append(feature)
+                else:
+                    feature[TrackSymbolizer.FEATURE_TYPE] = TrackSymbolizer.CATEGORY_MINOR_TIME_MARKER
+                    self.minor_time_markers.append(feature)
+
+            marker_points = calculate_marker_endpoints(position)
+
+            add_feature_at_timestamp(timestamp, marker_points)
+
+        def add_markers_for_event(event: FlightEvent):
+            """
+            Add a markers for the given event.
+            """
+
+            def add_marker_at_timestamp(timestamp: int):
+                if not is_marker(abs(timestamp)):
+                    return
+                position = start_distance + event_length * \
+                    (seconds / event_duration)
+
+                add_marker_at_position(position, timestamp)
+
+            event_start_proportion = (
+                event.start_time - offset_time) / path_duration
+            event_duration = event.duration()
+            event_length = length * (event_duration / path_duration)
+            start_distance = length * event_start_proportion
+
+            for seconds in range(event_duration):
+                add_marker_at_timestamp(seconds + event.start_time)
+
+        fields = QgsFields()
+        fields.append(QgsField(TrackSymbolizer.FEATURE_TYPE, QVariant.String))
+        fields.append(
+            QgsField(TrackSymbolizer.TIMESTAMP_FIELD, QVariant.Double))
+
+        path_duration = path.duration()
+        events = path.events()
+        offset_time = events[0].start_time
+        # Process events
+        for event in events:
+            add_markers_for_event(event)
+
+    def render(self, layer: QgsVectorLayer) -> None:
+        """
+        Render the track on the given layer.
+        Args:
+            layer (QgsVectorLayer): The layer to render the track on.
+        """
+        symbolizer = TrackSymbolizer()
+        symbolizer.symbolize_layer(layer, self.features())

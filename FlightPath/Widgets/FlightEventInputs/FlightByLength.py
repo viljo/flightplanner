@@ -1,7 +1,7 @@
-from FlightPath.Widgets.Components.VelocityInput import VelocityInput
 from qgis.PyQt.QtGui import (QIntValidator)
 from qgis.PyQt.QtWidgets import (QFormLayout, QLineEdit, QVBoxLayout)
 from FlightPath import FlightEvent
+from FlightPath.Widgets.Components.VelocityInput import VelocityInput
 
 from FlightPath.Widgets.FlightEventInputs.FlightEventInput import FlightEventInput
 from FlightPath.Widgets.Components.PlanarDirectionInput import PlanarDirectionInput
@@ -10,12 +10,13 @@ from FlightPath.Widgets.Components.FlightEventAddonInput import FlightEventAddon
 from FlightPath.Widgets.Components.PanelButtons import PanelButtons
 from FlightPath.Widgets.Components.EventActiveCheckBox import EventActiveCheckBox
 
+
 class FlightByLength(FlightEventInput):
     """A form for inputting FlightByLength by length and velocity."""
 
     def __init__(self, parent=None):
         """Initialize the FlightByLength.
-        
+
         Args:
             parent (QWidget, optional): The parent widget. Defaults to None.
         """
@@ -24,10 +25,10 @@ class FlightByLength(FlightEventInput):
         form_layout = QFormLayout()
 
         self.planar_direction = PlanarDirectionInput()
-        form_layout.addRow("Planar direction:", self.planar_direction)
+        form_layout.addRow("Planar direction", self.planar_direction)
 
         self.elevation_direction = ElevationDirectionInput()
-        form_layout.addRow("Elevation direction:", self.elevation_direction)
+        form_layout.addRow("Elevation direction", self.elevation_direction)
 
         self.addon_input = FlightEventAddonInput()
 
@@ -38,32 +39,20 @@ class FlightByLength(FlightEventInput):
         self.length_input.setValidator(QIntValidator(1, 10000))
         self.length_input.setPlaceholderText("1000")
 
-        form_layout.addRow("Length [m]:", self.length_input)
-        form_layout.addRow("Addon:", self.addon_input)
-
+        form_layout.addRow("Length [m]", self.length_input)
+        form_layout.addRow("Addon", self.addon_input)
 
         layout.addLayout(form_layout)
 
         self.panel_buttons = PanelButtons()
         self.panel_buttons.save_button.setEnabled(False)
-        layout.addLayout(self.panel_buttons)
-
-        self.active_checkbox = EventActiveCheckBox()
-        form_layout.addRow("Active:", self.active_checkbox)
-
-        self.active_checkbox.stateChanged.connect(self.toggle_event_active)
+        layout.addWidget(self.panel_buttons)
 
         self.panel_buttons.accepted.connect(self.save_event)
         self.panel_buttons.removed.connect(self.__remove_current_event)
         self.panel_buttons.cancelled.connect(self.__cancelled)
 
         self.current_event = None
-
-    def toggle_event_active(self, state):
-        """Toggle the active state of the event."""
-        if self.current_event:
-            self.current_event.isActive = self.active_checkbox.isChecked()
-            self.event_modified.emit(self.current_event)
 
     def __cancelled(self):
         """Callback for when cancel button is clicked."""
@@ -76,7 +65,7 @@ class FlightByLength(FlightEventInput):
         self.addon_input.clear()
         self.length_input.clear()
         self.delta_velocity.clear()
-    
+
     def refresh(self):
         """Refresh the form to its initial state."""
         self.__clear__()
@@ -105,7 +94,7 @@ class FlightByLength(FlightEventInput):
             super().event_input_failed.emit(str(e))
         self.__clear__()
         super().save_event()
-    
+
     def __remove_current_event(self):
         """Overrides base class implementation."""
         if self.current_event:
