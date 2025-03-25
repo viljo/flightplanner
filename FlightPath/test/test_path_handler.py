@@ -125,14 +125,14 @@ def test_flight_path_handler_from_dict():
     assert handler_path.initial_velocity == 175
     assert handler_path.initial_velocity == Velocity(175, Velocity.Type.MS)
     assert len(handler_path) == 4
-    current_path = handler_path.get_path()
-    assert current_path[0].start_time == -100
-    assert current_path[0].addon.value == 100
-    assert current_path[0].addon.option == FlightEvent.AddOn.Option.CORRIDOR
-    assert current_path[0].addon.count == 1
-    assert current_path[1].end_time == 0
-    assert current_path[2].end_time == 10
-    assert current_path[3].end_time == 25
+    current_events = handler_path.events()
+    assert current_events[0].start_time == -100
+    assert current_events[0].addon.value == 100
+    assert current_events[0].addon.option == FlightEvent.AddOn.Option.CORRIDOR
+    assert current_events[0].addon.count == 1
+    assert current_events[1].end_time == 0
+    assert current_events[2].end_time == 10
+    assert current_events[3].end_time == 25
 
 
 def test_flight_path_handler_round_trip_dict():

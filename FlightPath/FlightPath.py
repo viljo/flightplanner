@@ -56,22 +56,15 @@ class FlightPath():
         self.positive_flight_events: list[FlightEvent] = []
         self.negative_flight_events: list[FlightEvent] = []
 
-    def get_path(self) -> list[FlightEvent]:
+    def events(self) -> list[FlightEvent]:
         """
         Return the path in the form of a list of FlightEvents in chronological order.
         """
-
         return list(reversed(self.negative_flight_events)) + self.positive_flight_events
-
-    def get_active_path(self) -> list[FlightEvent]:
-        """Return the path in the form of a list of active FlightEvents."""
-        return [event for event in self.get_path() if event.isActive]
 
     def duration(self) -> int:
         """Return the duration of the flight path in seconds."""
-        if not self.get_path():
-            return 0
-        return sum([e.duration() for e in self.get_path()])
+        return sum([e.duration() for e in self.events()])
 
     def length(self) -> float:
         """
@@ -186,7 +179,7 @@ class FlightPath():
                     events[i].start_time += duration
                     events[i].end_time += duration
 
-        if event not in self.get_path():
+        if event not in self.events():
             return False
 
         update_times(self.positive_flight_events, event, -event.duration())
@@ -290,11 +283,19 @@ class FlightPath():
 
     def __iter__(self):
         """Return an iterator object that can be used to iterate over the flight events in the flight path."""
-        return iter(self.get_path())
+        return iter(self.events())
 
     def __len__(self):
         """Return the number of flight events in the flight path."""
-        return len(self.get_path())
+        return len(self.events())
+
+    def __bool__(self):
+        """Return True if the FlightPath is not empty, False otherwise."""
+        return bool(self.events())
+
+    def __getitem__(self, index):
+        """Return the flight event at the specified index."""
+        return self.events()[index]
 
     @classmethod
     def from_dict(cls, json_data: dict) -> 'FlightPath':
