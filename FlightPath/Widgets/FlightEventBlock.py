@@ -100,8 +100,8 @@ class FlightEventBlock(QGraphicsRectItem):
         rect = self.boundingRect()
         painter.drawRoundedRect(rect, self.rounded_r, self.rounded_r)
         painter.fillRect(rect, self.brush())
-        padding = 5
-        text_rect = rect.adjusted(3*padding, padding, -padding, -padding)
+        padding: int = int(self.popup_width / 3)
+        text_rect = rect.adjusted(3 * padding, padding, -padding, -padding)
 
         # Draw text in the center of the rectangle
         metrics = QFontMetrics(font)
@@ -160,14 +160,14 @@ class FlightEventPopupBlock(QGraphicsRectItem):
         self.active_brush = QBrush(self.gradient)  # Update brush to gradient
         self.setBrush(self.active_brush)
         self.svg_item.setVisible(True)  # Show svg item
-        super().hoverMoveEvent(event)
+        super().hoverEnterEvent(event)
 
     def hoverLeaveEvent(self, event):
         '''Set the active brush to default and hide the svg item'''
         self.active_brush = self.default_brush  # Update brush to default
         self.setBrush(self.active_brush)
         self.svg_item.setVisible(False)  # Show svg item
-        super().hoverMoveEvent(event)
+        super().hoverLeaveEvent(event)
 
     def setRect(self, x, y, width, height):
         '''Sets self to new position, updates gradient if needed, and updates position of the svg item'''
@@ -189,11 +189,35 @@ class FlightEventPopupBlock(QGraphicsRectItem):
         # Use correct brush
         rect = self.boundingRect()
         if not self.active_brush == self.default_brush:
-            # self.svg_item.setVisible(True)
             self.gradient.setStart(rect.x(), 0)
             self.gradient.setFinalStop(rect.x()+rect.width(), 0)
             self.active_brush = QBrush(self.gradient)
-        # self.svg_item.setVisible(False)
         self.setBrush(self.active_brush)
-        rect = self.boundingRect()
         painter.fillRect(rect, self.brush())
+
+
+class FlightEventT0Marker(FlightEventBlock):
+    """
+    A QGraphicsItem representing a marker at the start of a flight event."
+
+    """
+
+    def __init__(self, height: int, row: int = 0, parent=None):
+        """
+        Initialize the FlightEventT0Marker.
+        Args:
+            x (int): The x-coordinate of the marker.
+            parent (QGraphicsItem, optional): The parent item. Defaults to None.
+        """
+        super().__init__(height, 1, FlightEvent(0, 1), row)
+        self.tooltip = "T0"
+        super().setToolTip(self.tooltip)
+        self.event.end_time = 0
+
+    def setRect(self, x, y, width, height):
+        '''Sets position of self and member objects'''
+        super().setRect(x, y, width, height)
+        self.left_hover.setRect(x-self.popup_width, y,
+                                self.popup_width, height)
+        self.right_hover.setRect(
+            x+width, y, self.popup_width, height)

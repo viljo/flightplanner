@@ -5,6 +5,8 @@ The FlightPathEditor provides methods for editing the FlightPath object, includi
 and editing the FlightPath properties.
 """
 import numpy as np
+from Units.Position import Position
+from Units import Rotation
 from qgis.PyQt.QtCore import pyqtSignal, Qt
 from qgis.PyQt.QtGui import (QIntValidator,
                              QDoubleValidator
@@ -102,14 +104,10 @@ class FlightPathEditor(QgsDockWidget):
             path (FlightPath): The flight path to edit.
         """
         self.velocity_input.set_input(path.initial_velocity)
-        self.heading.setText(f"{np.degrees(path.R):.0f}")
-        self.setPoint(
-            QgsPoint(
-                path.initial_position[0, 0],
-                path.initial_position[1, 0],
-                path.initial_position[2, 0]
-            )
-        )
+        rotation: float = Rotation.ndarray_to_degrees(path.R)
+        self.heading.setText(f"{rotation:.0f}")
+        self.setPoint(Position.from_ndarray(
+            path.initial_position).to_qgis_point())
 
     def __add_path(self):
         """Add the flight path to the flight manager."""
@@ -121,12 +119,14 @@ class FlightPathEditor(QgsDockWidget):
 
         point = np.array([[x], [y], [z]])
         try:
-            self.path_changed.emit(FlightPath(initial_position=point,
-                                              initial_velocity=velocity,
-                                              heading=heading,
-                                              inclination=0
-                                              )
-                                   )
+            self.path_changed.emit(
+                FlightPath(
+                    initial_position=point,
+                    initial_velocity=velocity,
+                    heading=heading,
+                    inclination=0
+                )
+            )
             self.panel_buttons.set_update_text()
         except (AssertionError, ValueError) as e:
             self.event_input_failed.emit(Qgis.MessageLevel.Warning, str(e))
@@ -141,3 +141,4 @@ class FlightPathEditor(QgsDockWidget):
         self.x_input.clear()
         self.y_input.clear()
         self.z_input.clear()
+        self.heading.setText("0")
