@@ -339,7 +339,7 @@ class FlightEventTimeline(QgsDockWidget):
         self.timeline_view.clear()
         for row, path in enumerate(paths):
             path_duration = path.duration()
-            for event in path.get_path():
+            for event in path:
                 self.__add_event_rectangle(row, event, path_duration)
         self.timeline_view.auto_scale()
 

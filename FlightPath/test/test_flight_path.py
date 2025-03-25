@@ -102,8 +102,8 @@ def test_flight_path_remove_event():
     FP.add_event(FE2)
 
     FP.remove_event(FE1)
-    assert FE1 not in FP.get_path()
-    assert FE2 in FP.get_path()
+    assert FE1 not in FP
+    assert FE2 in FP
 
 
 def test_flight_path_right_turn():
@@ -193,7 +193,7 @@ def test_flight_path_remove_all_events():
 
     FP.remove_event(FE1)
     FP.remove_event(FE2)
-    assert len(FP.get_path()) == 0
+    assert not FP
 
 
 def test_flight_path_remove_event_updates_duration():
@@ -234,7 +234,7 @@ def test_flight_path_no_gap_after_event_removal():
 
     FP.remove_event(FE2)
 
-    events = FP.get_path()
+    events = FP.events()
     for i in range(len(events) - 1):
         assert events[i].end_time == events[i + 1].start_time
 
@@ -847,7 +847,7 @@ def test_flight_path_length_is_not_zero_when_events_are_inactive():
                       direction=FlightEvent.Direction.LEFT, theta=0.3, isActive=False)
     FP.add_event(FE1)
     assert FP.duration() == 10
-    assert FP.length() == 1500
+    assert math.isclose(FP.length(), 1500)
 
 
 def test_flight_path_add_negative_concurent_event_changes_start_and_end_time_of_all_previous_events():
@@ -968,4 +968,4 @@ def test_flight_path_from_dict():
     FP_from_dict = FlightPath.from_dict(FP_dict)
     assert np.array_equal(FP_from_dict.initial_position, FP.initial_position)
     assert FP_from_dict.initial_velocity == FP.initial_velocity
-    assert len(FP_from_dict.get_path()) == len(FP.get_path())
+    assert len(FP_from_dict) == len(FP)

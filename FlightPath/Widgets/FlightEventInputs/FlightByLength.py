@@ -10,12 +10,13 @@ from FlightPath.Widgets.Components.FlightEventAddonInput import FlightEventAddon
 from FlightPath.Widgets.Components.PanelButtons import PanelButtons
 from FlightPath.Widgets.Components.EventActiveCheckBox import EventActiveCheckBox
 
+
 class FlightByLength(FlightEventInput):
     """A form for inputting FlightByLength by length and velocity."""
 
     def __init__(self, parent=None):
         """Initialize the FlightByLength.
-        
+
         Args:
             parent (QWidget, optional): The parent widget. Defaults to None.
         """
@@ -41,30 +42,17 @@ class FlightByLength(FlightEventInput):
         form_layout.addRow("Length [m]:", self.length_input)
         form_layout.addRow("Addon:", self.addon_input)
 
-
         layout.addLayout(form_layout)
 
         self.panel_buttons = PanelButtons()
         self.panel_buttons.save_button.setEnabled(False)
         layout.addLayout(self.panel_buttons)
 
-        self.active_checkbox = EventActiveCheckBox()
-        form_layout.addRow("Active:", self.active_checkbox)
-
-        self.active_checkbox.stateChanged.connect(self.toggle_event_active)
-
         self.panel_buttons.accepted.connect(self.save_event)
         self.panel_buttons.removed.connect(self.__remove_current_event)
         self.panel_buttons.cancelled.connect(self.__cancelled)
 
         self.current_event = None
-
-    def toggle_event_active(self, state):
-        #pylint: disable=unused-argument
-        """Toggle the active state of the event."""
-        if self.current_event:
-            self.current_event.isActive = self.active_checkbox.isChecked()
-            self.event_modified.emit(self.current_event)
 
     def __cancelled(self):
         """Callback for when cancel button is clicked."""

@@ -70,7 +70,7 @@ class FlightPathHandler(QObject):
         assert self.currentId in self.flight_paths
 
         for path in self.flight_paths[self.currentId]:
-            if current in path.get_path():
+            if current in path:
                 path.modify_event(current, new)
                 break
 

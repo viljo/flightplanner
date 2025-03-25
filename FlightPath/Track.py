@@ -36,10 +36,8 @@ class Track():
         length: float = self.main_line.length()
         self.path = path
 
-        if path.get_active_path():
-            total_duration = path.duration()
-            self.__apply_addons__(total_duration, length,
-                                  path.get_active_path())
+        if path:
+            self.__apply_addons__(path)
             self.__add_time_markers__(length, path)
 
     def features(self) -> list[QgsFeature]:
@@ -75,8 +73,8 @@ class Track():
 
     def __add_t0_marker(self, path: FlightPath) -> QgsLineString:
         """Add a marker at the t0 position."""
-        d = path.get_active_path()[0].addon.value * \
-            2 if path.get_active_path() else 50
+        d = path[0].addon.value * \
+            2 if path else 50
 
         perp_heading = math.atan2(
             path.R[1, 0], path.R[1, 1]) + math.radians(90)
@@ -89,7 +87,7 @@ class Track():
 
         return QgsLineString([QgsPoint(x1, y1), QgsPoint(x2, y2)])
 
-    def __apply_addons__(self, total_duration: int, total_length: float, events: list[FlightEvent]) -> None:
+    def __apply_addons__(self, path: FlightPath) -> None:
         """
         Apply addons to the track.
 
@@ -101,15 +99,15 @@ class Track():
         feature_fields = QgsFields()
         feature_fields.append(
             QgsField(TrackSymbolizer.FEATURE_TYPE, QVariant.String))
-        for event in events:
-            
+        for event in path:
+
             feature = QgsFeature(feature_fields)
-            if not event.isActive:
-                continue
-            if event.addon.option == FlightEvent.AddOn.Option.NONE:
+
+            geo = event.render_addon()
+            if geo is None:
                 continue
 
-            feature.setGeometry(event.render_addon())
+            feature.setGeometry(geo)
             feature[TrackSymbolizer.FEATURE_TYPE] = TrackSymbolizer.CATEGORY_ADDON
             self.addons.append(feature)
 
@@ -229,9 +227,10 @@ class Track():
             QgsField(TrackSymbolizer.TIMESTAMP_FIELD, QVariant.Double))
 
         path_duration = path.duration()
-        offset_time = path.get_active_path()[0].start_time
+        events = path.events()
+        offset_time = events[0].start_time
         # Process events
-        for event in path.get_active_path():
+        for event in events:
             add_markers_for_event(event)
 
     def render(self, layer: QgsVectorLayer) -> None:

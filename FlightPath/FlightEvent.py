@@ -400,13 +400,6 @@ class FlightEvent:
         Returns:
             The result of calling the generator function with the current FlightEvent instance.
         """
-
-        if not self.isActive:
-            return self.__straight_flight()
-
-        if self.isInPositiveTimeDomain():
-            return self.generator(self)
-
         return self.generator(self)
 
     def as_linestring(self) -> QgsLineString:
@@ -421,7 +414,7 @@ class FlightEvent:
         for point in x.T:
             line.addVertex(QgsPoint(point[0], point[1], point[2]))
         return line
-        
+
     def load_factor(self) -> np.array:
         '''
         A function that calculates the load factor, i.e. the force in terms of number of g's, 
@@ -433,11 +426,11 @@ class FlightEvent:
 
         Returns: Unitless load factor
         '''
-        load_factor = np.zeros((3,1))
+        load_factor = np.zeros((3, 1))
         a = self.delta_velocity.as_meters_per_second()/self.duration()
-        g=9.81
+        g = 9.81
 
-        #No turn, g-force only expericend by acceleration
+        # No turn, g-force only expericend by acceleration
         if self.theta == 0:
             load_factor = np.array([
                 [a/g],
@@ -453,27 +446,29 @@ class FlightEvent:
             [1/np.cos(self.theta)]])
         return load_factor
 
-
-    def render_addon(self):
+    def render_addon(self) -> QgsGeometry | None:
         '''
         Returns: QgsGeometry|None 
             Gives a QgsGeometry with addon lines based on `AddOn.Option`
             If `AddOn.Option.None`, None is returned
         '''
-        addon_lines = QgsGeometry(self.as_linestring())
         if self.addon == self.AddOn.Option.NONE:
-            #Do nothing
+            # Do nothing
             return None
-        elif self.addon.option == self.AddOn.Option.CORRIDOR:
+
+        addon_lines = QgsGeometry(self.as_linestring())
+        if self.addon.option == self.AddOn.Option.CORRIDOR:
             # Makes parallel lines to the original line
             line = QgsGeometry(self.as_linestring())
             for i in range(self.addon.count):
-                right_offset = line.offsetCurve(self.addon.width()*(i+1), 1, Qgis.JoinStyle.Round, 1)
+                right_offset = line.offsetCurve(
+                    self.addon.width()*(i+1), 1, Qgis.JoinStyle.Round, 1)
                 addon_lines.addPartGeometry(right_offset)
-                left_offset = line.offsetCurve(-self.addon.width()*(i+1), 1, Qgis.JoinStyle.Round, 1)
+                left_offset = line.offsetCurve(-self.addon.width()
+                                               * (i+1), 1, Qgis.JoinStyle.Round, 1)
                 addon_lines.addPartGeometry(left_offset)
 
-        elif self.addon.option == self.AddOn.Option.SUN_FEATHER:  
+        elif self.addon.option == self.AddOn.Option.SUN_FEATHER:
             # Makes a copy of line and rotates it 10 degrees for every count input
             # given by user
             # TODO: Degree input from user?
@@ -495,16 +490,19 @@ class FlightEvent:
             for i in range(self.addon.count):
                 if self.direction == self.Direction.LEFT or self.direction == self.Direction.RIGHT:
                     original_initial_position = self.initial_position
-                    self.initial_position = original_initial_position + self.R@np.array([[(i+1)*self.addon.width()],[0],[0]])
-                    addon_lines.addPart(self.as_linestring(), Qgis.GeometryType.Line)
+                    self.initial_position = original_initial_position + \
+                        self.R@np.array([[(i+1)*self.addon.width()], [0], [0]])
+                    addon_lines.addPart(
+                        self.as_linestring(), Qgis.GeometryType.Line)
 
-                    self.initial_position = original_initial_position + self.R@np.array([[-(i+1)*self.addon.width()],[0],[0]])
-                    addon_lines.addPart(self.as_linestring(), Qgis.GeometryType.Line)
-                    
-                    #Reset
+                    self.initial_position = original_initial_position + \
+                        self.R@np.array([[-(i+1)*self.addon.width()], [0], [0]])
+                    addon_lines.addPart(
+                        self.as_linestring(), Qgis.GeometryType.Line)
+
+                    # Reset
                     self.initial_position = original_initial_position
         return addon_lines
-               
 
     def subsets(self, event: 'FlightEvent'):
         """
