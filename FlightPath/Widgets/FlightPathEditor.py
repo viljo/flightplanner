@@ -96,7 +96,7 @@ class FlightPathEditor(QgsDockWidget):
         if point.is3D():
             self.z_input.setText(f"{point.z():5.5f}")
         else:
-            self.z_input.setText("0.00")
+            self.z_input.setText(f"{0.0:5.5f}")
 
     def set_path(self, path: FlightPath):
         """Set the flight path to edit.
@@ -105,7 +105,7 @@ class FlightPathEditor(QgsDockWidget):
         """
         self.velocity_input.set_input(path.initial_velocity)
         rotation: float = Rotation.ndarray_to_degrees(path.R)
-        self.heading.setText(f"{rotation:.0f}")
+        self.heading.setText(f"{int(rotation)}")
         self.setPoint(Position.from_ndarray(
             path.initial_position).to_qgis_point())
 
@@ -115,7 +115,7 @@ class FlightPathEditor(QgsDockWidget):
         x = float(self.x_input.text().replace(",", "."))
         y = float(self.y_input.text().replace(",", "."))
         z = float(self.z_input.text().replace(",", "."))
-        heading = np.radians(int(self.heading.text()))
+        heading = np.radians(int(self.heading.text())+90)
 
         point = np.array([[x], [y], [z]])
         try:
