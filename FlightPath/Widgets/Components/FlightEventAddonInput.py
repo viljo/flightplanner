@@ -67,7 +67,7 @@ class FlightEventAddonInput(QFormLayout):
         self.addRow("Type", self.button_layout)
         self.addRow("Options", self.addon_option_layout)
 
-        self.button_group.buttonClicked.connect(self.__update_addon)
+        self.button_group.idClicked.connect(self.__update_addon)
 
         self.clear()
 
@@ -91,32 +91,25 @@ class FlightEventAddonInput(QFormLayout):
     def clear(self):
         """Clear internal states."""
         self.button_group.button(
-            FlightEvent.AddOn.Option.NONE).setChecked(True)
+            FlightEvent.AddOn.Option.NONE).click()
         self.addon_option_width.clear()
-        self.addon_option_width.setEnabled(False)
         self.addon_option_count.setValue(1)
-        self.addon_option_count.setEnabled(False)
         self.sun_feather.setEnabled(True)
         self.delay_turn.setEnabled(False)
 
     def set_addon(self, addon: FlightEvent.AddOn):
         """Set the addon option, width, and count."""
-        self.button_group.button(addon.option).setChecked(True)
+        self.button_group.button(addon.option).click()
         self.addon_option_width.setText(str(addon.value))
         self.addon_option_count.setValue(addon.count)
-        option_enabled = addon.option != FlightEvent.AddOn.Option.NONE
-        self.addon_option_count.setEnabled(option_enabled)
-        self.addon_option_width.setEnabled(option_enabled)
 
     def set_addon_option_enabled(self, option: FlightEvent.AddOn.Option, enable: bool):
         """ Sets button realated to FlightEvent.AddOn.Option to the bool enable"""
         self.button_group.button(option).setEnabled(enable)
 
-    def __update_addon(self, button):
+    def __update_addon(self, id):
         """Callback for selection changed event."""
-        text_input_enabled = self.button_group.id(
-            button) != FlightEvent.AddOn.Option.NONE
+        text_input_enabled = id != FlightEvent.AddOn.Option.NONE
         self.addon_option_count.setEnabled(text_input_enabled)
         self.addon_option_width.setEnabled(text_input_enabled)
-        self.selectionChanged.emit(
-            FlightEvent.AddOn.Option(self.button_group.id(button)))
+        self.selectionChanged.emit(FlightEvent.AddOn.Option(id))
