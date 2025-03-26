@@ -45,3 +45,20 @@ def test_is_zero_after_clear(default_velocity_input):
     default_velocity_input.clear()
 
     assert default_velocity_input.is_zero()
+
+
+def test_velocity_is_zero_when_input_is_empty(default_velocity_input):
+    default_velocity_input.set_input(Velocity(0, Velocity.Type.KNOTS))
+    default_velocity_input.velocity_input.clear()
+    assert default_velocity_input.velocity() == Velocity(0)
+
+
+def test_velocity_is_zero_when_input_is_disabled(default_velocity_input):
+    default_velocity_input.set_input(Velocity(0, Velocity.Type.KNOTS))
+    default_velocity_input.setEnabled(False)
+    assert default_velocity_input.velocity() == Velocity(0)
+
+
+def test_velocity_is_not_zero_when_input_is_minus(default_velocity_input):
+    default_velocity_input.velocity_input.setText("-")
+    assert not default_velocity_input.is_zero()
