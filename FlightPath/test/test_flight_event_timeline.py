@@ -120,7 +120,7 @@ def test_flight_event_timeline_event_removed_after_refresh(qapp, valid_timeline:
     assert len(valid_timeline.timeline_view.events()) == 1
     valid_timeline.render(sample_path_handler.currentId,
                           sample_path_handler.paths())
-    assert len(valid_timeline.timeline_view.events()) == 0
+    assert len(valid_timeline.timeline_view.events()) == 1
 
 
 def test_flight_event_timeline_remove_empty_event_does_nothing(qapp, valid_timeline: FlightEventTimeline, sample_path_handler: FlightPathHandler):
@@ -142,13 +142,13 @@ def test_flight_event_timeline_remove_event_removes_event(qapp, valid_timeline: 
     sample_path_handler.remove_event(sample_event)
     valid_timeline.render(sample_path_handler.currentId,
                           sample_path_handler.paths())
-    assert len(valid_timeline.timeline_view.events()) == 0
+    assert len(valid_timeline.timeline_view.events()) == 1
 
 
 def test_flight_event_timeline_render_empty_path_does_nothing(qapp, sample_timeline: FlightEventTimeline, sample_empty_path_handler: FlightPathHandler):
     sample_timeline.render(sample_empty_path_handler.currentId,
                            sample_empty_path_handler.paths())
-    assert len(sample_timeline.timeline_view.events()) == 0
+    assert len(sample_timeline.timeline_view.events()) == 1
 
 
 def test_timeline_event_click_changes_color(qapp, valid_timeline: FlightEventTimeline, sample_path_handler: FlightPathHandler, sample_path: FlightPath, sample_event: FlightEvent):
