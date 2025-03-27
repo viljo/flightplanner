@@ -1,6 +1,7 @@
 from enum import IntEnum
 import math
 
+
 class Temperature():
     """Wraps common temperature units and provides conversion methods."""
 
@@ -9,7 +10,8 @@ class Temperature():
     CELSIUS_TO_FAHRENHEIT_RATIO = 9/5
     FAHRENHEIT_TO_CELSIUS_RATIO = 5/9
     FAHRENHEIT_TO_RANKINE_OFFSET = 459.67
-    CELSIUS_TO_RANKINE_OFFSET = FAHRENHEIT_TO_RANKINE_OFFSET + CELSIUS_TO_FAHRENHEIT_OFFSET
+    CELSIUS_TO_RANKINE_OFFSET = FAHRENHEIT_TO_RANKINE_OFFSET + \
+        CELSIUS_TO_FAHRENHEIT_OFFSET
 
     class Type(IntEnum):
         """Unit of temperature."""
@@ -18,7 +20,7 @@ class Temperature():
         FAHRENHEIT = 2
         RANKINE = 3
 
-    def __init__(self, temperature: float, ttype: Type=Type.KELVIN):
+    def __init__(self, temperature: float, ttype: Type = Type.KELVIN):
         """
         Initializes a `Temperature` object with the given temperature.
         Args:
@@ -31,8 +33,6 @@ class Temperature():
         """
         Return the temperature in kelvin.
         """
-        if self.ttype == Temperature.Type.KELVIN:
-            return self.temperature
         if self.ttype == Temperature.Type.CELSIUS:
             return self.temperature + self.CELSIUS_TO_KELVIN_OFFSET
         if self.ttype == Temperature.Type.FAHRENHEIT:
@@ -123,4 +123,16 @@ class Temperature():
             return Temperature(self.as_kelvin() - other.as_kelvin(), self.ttype)
         if isinstance(other, (int, float)):
             return Temperature(self.temperature - other, self.ttype)
+        return NotImplemented
+
+    def __radd__(self, other: object) -> 'Temperature':
+        """Adds a number and a `Temperature` object."""
+        if isinstance(other, (int, float)):
+            return Temperature(self.temperature + other, self.ttype)
+        return NotImplemented
+
+    def __rsub__(self, other: object) -> 'Temperature':
+        """Subtracts a `Temperature` object from a number."""
+        if isinstance(other, (int, float)):
+            return Temperature(other - self.temperature, self.ttype)
         return NotImplemented

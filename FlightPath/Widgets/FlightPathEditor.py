@@ -115,7 +115,7 @@ class FlightPathEditor(QgsDockWidget):
         x = float(self.x_input.text().replace(",", "."))
         y = float(self.y_input.text().replace(",", "."))
         z = float(self.z_input.text().replace(",", "."))
-        heading = np.radians(int(self.heading.text())+90)
+        heading = np.radians(int(self.heading.text()))
 
         point = np.array([[x], [y], [z]])
         try:
