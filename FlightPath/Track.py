@@ -77,7 +77,7 @@ class Track():
         d = path[0].addon.value * \
             2 if path else 50
 
-        perp_heading = Rotation.ndarray_to_radians(path.R) + math.radians(90)
+        perp_heading = Rotation.rotation_to_radians(path.R) + math.radians(90)
 
         x0, y0 = path.initial_position[0][0], path.initial_position[1][0]
         x1 = x0 + d * math.cos(perp_heading)
