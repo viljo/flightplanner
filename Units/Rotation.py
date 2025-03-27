@@ -1,15 +1,16 @@
 import numpy as np
 
 
-def ndarray_to_degrees(array: np.ndarray) -> float:
+def rotation_to_degrees(array: np.ndarray) -> float:
     """
     Convert a numpy array to degrees.
     """
-    return np.degrees(ndarray_to_radians(array))
+    return np.degrees(rotation_to_radians(array))
 
 
-def ndarray_to_radians(array: np.ndarray) -> float:
+def rotation_to_radians(array: np.ndarray) -> float:
     """
     Convert a numpy array to radians.
     """
-    return np.arctan2(array[0, 1], array[1, 1])
+    assert array.shape == (3, 3), "Array must be a 3x3 matrix."
+    return np.arccos(array[0, 0])

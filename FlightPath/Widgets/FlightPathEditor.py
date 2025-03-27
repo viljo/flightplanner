@@ -104,8 +104,8 @@ class FlightPathEditor(QgsDockWidget):
             path (FlightPath): The flight path to edit.
         """
         self.velocity_input.set_input(path.initial_velocity)
-        rotation: float = Rotation.ndarray_to_degrees(path.R)
-        self.heading.setText(f"{int(rotation)}")
+        rotation: float = Rotation.rotation_to_degrees(path.R)
+        self.heading.setText(f"{int(rotation)-90}")
         self.setPoint(Position.from_ndarray(
             path.initial_position).to_qgis_point())
 
