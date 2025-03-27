@@ -177,7 +177,7 @@ class CurveDrawingTool(QgsMapTool):
             self.flight_manager.modify_path(path)
         else:
             self.flight_manager.add_path(path)
-            self.__render_path()
+        self.__render_path()
 
         if not self.event_editor.isVisible():
             canvas.window().addDockWidget(Qt.RightDockWidgetArea, self.event_editor)
