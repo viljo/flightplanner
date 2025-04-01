@@ -262,14 +262,13 @@ def test_flight_path_handler_from_dict():
     assert handler_path.initial_velocity == 175
     assert handler_path.initial_velocity == Velocity(175, Velocity.Type.MS)
     assert len(handler_path) == 4
-    current_path = handler_path.get_path()
-    assert current_path[0].start_time == -100
-    assert current_path[0].addon.value == 100
-    assert current_path[0].addon.option == FlightEvent.AddOn.Option.CORRIDOR
-    assert current_path[0].addon.count == 1
-    assert current_path[1].end_time == 0
-    assert current_path[2].end_time == 10
-    assert current_path[3].end_time == 25
+    assert handler_path[0].start_time == -100
+    assert handler_path[0].addon.value == 100
+    assert handler_path[0].addon.option == FlightEvent.AddOn.Option.CORRIDOR
+    assert handler_path[0].addon.count == 1
+    assert handler_path[1].end_time == 0
+    assert handler_path[2].end_time == 10
+    assert handler_path[3].end_time == 25
 
 
 def test_flight_path_handler_from_dict_no_currentid_raises_type_error():
@@ -352,7 +351,7 @@ def test_flight_path_handler_modiy_events(flight_handler, sample_flight_path, sa
     flight_handler.add_event(sample_flight_event)
     modified_event = FlightEvent(0, 150)
     flight_handler.modify_event(sample_flight_event, modified_event)
-    current_path = flight_handler.path().get_path()
+    current_path = flight_handler.path()
     assert len(current_path) == 1
     assert current_path[0].start_time == modified_event.start_time
     assert current_path[0].end_time == modified_event.end_time

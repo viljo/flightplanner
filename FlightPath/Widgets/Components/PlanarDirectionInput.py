@@ -5,6 +5,7 @@ from qgis.PyQt.QtWidgets import (QHBoxLayout, QRadioButton, QFormLayout,
                                  QLineEdit, QButtonGroup)
 from FlightPath import FlightEvent
 
+
 class PlanarDirectionInput(QFormLayout):
     """A form for inputting planar direction."""
 
@@ -43,17 +44,18 @@ class PlanarDirectionInput(QFormLayout):
 
         self.no_turn.setChecked(True)
 
-        self.button_group.buttonClicked.connect(self.__update_direction)
-        self.addRow("Direction:", self.button_layout)
-        self.addRow("Banking Angle [deg]:", self.banking_angle)
-    
-    def __update_direction(self, button):
+        self.button_group.idClicked.connect(self.__update_direction)
+        self.addRow("Direction", self.button_layout)
+        self.addRow("Banking Angle [deg]", self.banking_angle)
+
+    def __update_direction(self, id):
         """Callback for addon radio group clicks."""
-        turnSelected = self.button_group.id(button) != FlightEvent.Direction.NONE
+        turnSelected = id != FlightEvent.Direction.NONE
         self.banking_angle.setEnabled(turnSelected)
         if not turnSelected:
             self.banking_angle.clear()
-        self.selectionChanged.emit(FlightEvent.Direction(self.button_group.id(button)))
+        self.selectionChanged.emit(
+            FlightEvent.Direction(id))
 
     def direction(self) -> tuple[float, FlightEvent.Direction]:
         buttonId = self.button_group.checkedId()
@@ -68,14 +70,11 @@ class PlanarDirectionInput(QFormLayout):
         return (
             float(self.banking_angle.text().replace(",", ".")),
             FlightEvent.Direction(self.button_group.checkedId())
-            )
+        )
 
-    def set_input(self, value:float, direction: FlightEvent.Direction):
-        self.button_group.button(direction).setChecked(True)
+    def set_input(self, value: float, direction: FlightEvent.Direction):
+        self.button_group.button(direction).click()
         self.banking_angle.setText(f"{math.degrees(value):1.2f}")
-
-    def direction_text(self) -> str:
-        return self.button_group.button(self.button_group.checkedId()).text()
 
     def clear(self):
         self.banking_angle.setEnabled(False)

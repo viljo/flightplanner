@@ -68,9 +68,6 @@ class FlightEventEditor(QgsDockWidget):
             self.main_widget.setCurrentWidget(self.__flight_by_length)
 
     def prefill_event_time_before(self, event: FlightEvent):
-        if not event:
-            self.refresh()
-            return
 
         if event.etype == FlightEvent.Type.BY_DURATION:
             self.__flight_by_duration.refresh()
@@ -90,9 +87,6 @@ class FlightEventEditor(QgsDockWidget):
             self.main_widget.setCurrentWidget(self.__flight_by_duration)
 
     def prefill_event_time_after(self, event: FlightEvent):
-        if not event:
-            self.refresh()
-            return
 
         if event.etype == FlightEvent.Type.BY_DURATION:
             self.__flight_by_duration.refresh()

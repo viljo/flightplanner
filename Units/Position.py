@@ -84,7 +84,8 @@ class Position:
         Returns:
             Position: A Position object representing the position specified in the QGIS point.
         """
-        return Position(point.x(), point.y(), point.z(), crs)
+        z = point.z() if point.is3D() else 0.0
+        return Position(point.x(), point.y(), z, crs)
 
     @classmethod
     def from_ndarray(cls, array: np.ndarray) -> 'Position':

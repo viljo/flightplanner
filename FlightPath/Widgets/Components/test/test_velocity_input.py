@@ -2,50 +2,63 @@ import pytest
 from Units.Velocity import Velocity
 from FlightPath.Widgets.Components.VelocityInput import VelocityInput
 
-def test_the_correct_type_is_selected(qapp):
-    v_input = VelocityInput()
-    v_input.velocity_input.setText("100")
-    v_input.selection.setCurrentIndex(Velocity.Type.__index__(Velocity.Type.KMH))
 
-    v = v_input.velocity()
+@pytest.fixture
+def default_velocity_input(qapp):
+    return VelocityInput()
+
+
+def test_the_correct_type_is_selected(default_velocity_input):
+    default_velocity_input.set_input(Velocity(100, Velocity.Type.KMH))
+
+    v = default_velocity_input.velocity()
     assert v.velocity == 100
     assert v.vtype == Velocity.Type.KMH
 
-def test_set_input_selects_correct_type(qapp):
-    v_input = VelocityInput()
 
-    v_input.set_input(Velocity(100,Velocity.Type.KNOTS))
+def test_set_input_selects_correct_type(default_velocity_input):
+    default_velocity_input.set_input(Velocity(100, Velocity.Type.KNOTS))
 
-    v = v_input.velocity()
+    v = default_velocity_input.velocity()
     assert v.velocity == 100
     assert v.vtype == Velocity.Type.KNOTS
 
-def test_clear_resets_widget_state(qapp):
 
-    v_input = VelocityInput()
+def test_clear_resets_widget_state(default_velocity_input):
 
-    v_input.set_input(Velocity(100,Velocity.Type.KNOTS))
+    default_velocity_input.set_input(Velocity(100, Velocity.Type.KNOTS))
+    default_velocity_input.clear()
 
-    v_input.clear()
+    assert int(default_velocity_input.velocity_input.text()) == 0
+    assert default_velocity_input.selection.currentIndex() == 0
 
-    assert int(v_input.velocity_input.text()) == 0
-    assert v_input.selection.currentIndex() == 0
 
-def test_velocity_is_zero_after_clear(qapp):
+def test_velocity_is_zero_after_clear(default_velocity_input):
+    default_velocity_input.set_input(Velocity(100, Velocity.Type.KNOTS))
+    default_velocity_input.clear()
 
-    v_input = VelocityInput()
+    assert default_velocity_input.velocity().is_zero()
 
-    v_input.set_input(Velocity(100,Velocity.Type.KNOTS))
 
-    v_input.clear()
+def test_is_zero_after_clear(default_velocity_input):
+    default_velocity_input.set_input(Velocity(100, Velocity.Type.KNOTS))
+    default_velocity_input.clear()
 
-    v = v_input.velocity()
-    assert v.is_zero()
+    assert default_velocity_input.is_zero()
 
-def test_is_zero_after_clear(qapp):
-    v_input = VelocityInput()
 
-    v_input.set_input(Velocity(100,Velocity.Type.KNOTS))
+def test_velocity_is_zero_when_input_is_empty(default_velocity_input):
+    default_velocity_input.set_input(Velocity(0, Velocity.Type.KNOTS))
+    default_velocity_input.velocity_input.clear()
+    assert default_velocity_input.velocity() == Velocity(0)
 
-    v_input.clear()
-    assert v_input.is_zero()
+
+def test_velocity_is_zero_when_input_is_disabled(default_velocity_input):
+    default_velocity_input.set_input(Velocity(0, Velocity.Type.KNOTS))
+    default_velocity_input.setEnabled(False)
+    assert default_velocity_input.velocity() == Velocity(0)
+
+
+def test_velocity_is_not_zero_when_input_is_minus(default_velocity_input):
+    default_velocity_input.velocity_input.setText("-")
+    assert not default_velocity_input.is_zero()
