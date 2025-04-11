@@ -1,5 +1,4 @@
 from collections.abc import Sequence
-from typing import Union
 import math
 from qgis.core import (QgsTextFormat,
                        QgsExpression,
@@ -10,9 +9,8 @@ from qgis.core import (QgsTextFormat,
                        QgsVectorLayer,
                        QgsRenderContext,
                        QgsLineSymbolLayer,
-                       QgsWkbTypes
-                       )
-from qgis.core import (QgsLineString,
+                       QgsWkbTypes,
+                       QgsLineString,
                        QgsPointXY,
                        QgsPoint,
                        QgsFeature,
@@ -24,7 +22,7 @@ from qgis.PyQt.QtGui import QColor, QFont, QPainter, QPen
 from .lexer import lexer
 from .parser import parser
 
-Value = Union[str | int | float | Sequence[float] | Sequence[int]]
+Value = str | int | float | list[float] | list[int]
 
 
 def get_labels(layer: QgsVectorLayer) -> list[QgsAnnotationPointTextItem]:
@@ -233,7 +231,7 @@ class Property:
     def __repr__(self, level=0) -> str:
         # pylint: disable=line-too-long
         """Export a Property as string."""
-        indents = f"{"\t" * level}"
+        indents = "\t" * level
         if self.name == "point":
             valuestr = "[\n"
             if not isinstance(self.value, list):
@@ -250,8 +248,10 @@ class Property:
         elif self.name == "coordIndex":
             if not isinstance(self.value, list):
                 return f"{indents}{self.name} [\n{indents} invalid\n{indents}]\n"
-            return f"{indents}{self.name} [\n\t{indents}{f"\n{indents}\t".join([str(v) for v in self.value])}\n{indents}]"
-        return f"{indents}{self.name} {self.value if isinstance(self.value, (int, float, str)) else " ".join([str(v) for v in self.value])}"
+            values = f"\n{indents}\t".join([str(v) for v in self.value])
+            return f"{indents}{self.name} [\n\t{indents}{values}\n{indents}]"
+        return f"{indents}{self.name} {self.value}" if isinstance(self.value, (
+            int, float, str)) else f"{indents}{self.name} {' '.join(map(str, self.value))}"
 
 
 class Node():
@@ -313,7 +313,7 @@ class Node():
 
     def __repr__(self, level=0) -> str:
         """Export a node as string."""
-        indent = f"{"\t" * level}"
+        indent = "\t" * level
         nodestr = "\n".join([n.__repr__(level+1) for n in self.nodes])
         if len(self.properties) == 0:
             ret = f"{indent}{self.name} {{\n{nodestr}{indent}}}\n"

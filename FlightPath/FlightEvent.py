@@ -33,7 +33,7 @@ Functions:
 """
 from enum import IntEnum
 import numpy as np
-from qgis.core import QgsGeometry, QgsLineString, QgsPoint, QgsGeometryUtils
+from qgis.core import QgsGeometry, QgsLineString, QgsPoint, QgsGeometryUtils, QgsWkbTypes
 from qgis.utils import Qgis
 from Units.Velocity import Velocity
 from Units.Acceleration import Acceleration
@@ -497,12 +497,12 @@ class FlightEvent:
                     self.initial_position = original_initial_position + \
                         self.R@np.array([[(i+1)*self.addon.width()], [0], [0]])
                     addon_lines.addPart(
-                        self.as_linestring(), Qgis.GeometryType.Line)
+                        self.as_linestring(), QgsWkbTypes.LineGeometry)
 
                     self.initial_position = original_initial_position + \
                         self.R@np.array([[-(i+1)*self.addon.width()], [0], [0]])
                     addon_lines.addPart(
-                        self.as_linestring(), Qgis.GeometryType.Line)
+                        self.as_linestring(), QgsWkbTypes.LineGeometry)
 
                     # Reset
                     self.initial_position = original_initial_position

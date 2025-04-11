@@ -4,7 +4,7 @@ from . import Stripped
 
 
 def test_export_node():
-    assert "Text3{}" ==  Stripped(f"{oi.Node("Text3")}")
+    assert "Text3{}" ==  Stripped(f"{oi.Node('Text3')}")
 
 
 def test_export_with_props():

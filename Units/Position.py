@@ -15,6 +15,7 @@ class Position:
     def __init__(self, x: float, y: float, z: float, crs: QgsCoordinateReferenceSystem = QgsCoordinateReferenceSystem.fromOgcWmsCrs("EPSG:4326")):
         """
         Initializes a new instance of the Position class.
+        Uses WGS 84 as standard coordinate system.
         Args:
             x (float): The x-coordinate of the position.
             y (float): The y-coordinate of the position.
