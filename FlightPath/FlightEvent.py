@@ -33,7 +33,7 @@ Functions:
 """
 from enum import IntEnum
 import numpy as np
-from qgis.core import QgsGeometry, QgsLineString, QgsPoint, QgsGeometryUtils, QgsWkbTypes
+from qgis.core import QgsGeometry, QgsLineString, QgsPoint, QgsPointXY, QgsWkbTypes
 from qgis.utils import Qgis
 from Units.Velocity import Velocity
 from Units.Acceleration import Acceleration
@@ -138,52 +138,6 @@ class FlightEvent:
             if self.count == 0:
                 return 0
             return self.value
-
-        def apply(self, geo: QgsGeometry) -> QgsGeometry:
-            """
-            Applies the add-on option to the given line.
-            """
-            ret = QgsGeometry(geo)
-            if self.option == self.Option.CORRIDOR:
-                # value is the radius of the corridor
-                for i in range(1, self.count + 1):
-                    offset = i / self.count * self.width()
-                    # Create right parallel line
-                    right_offset = geo.offsetCurve(
-                        offset, 1, Qgis.JoinStyle.Round, 1)
-                    ret.addPartGeometry(right_offset)
-
-                    # Create left parallel line
-                    left_offset = geo.offsetCurve(-offset,
-                                                  1, Qgis.JoinStyle.Round, 1)
-                    ret.addPartGeometry(left_offset)
-            elif self.option == self.Option.SUN_FEATHER:
-                def create_sun_feather(start_point, end_point, radius):
-                    line = QgsLineString()
-                    for prop in range(0, 11):
-                        x, y = QgsGeometryUtils.perpendicularOffsetPointAlongSegment(
-                            start_point.x(),
-                            start_point.y(),
-                            end_point.x(),
-                            end_point.y(),
-                            prop/10,
-                            radius * prop**2/10
-                        )
-                        line.addVertex(QgsPoint(x, y))
-                    return line
-
-                main_line = geo.asPolyline()
-                start_point = main_line[0]
-                end_point = main_line[-1]
-                # value is the radius of the sun feather
-                for i in range(1, self.count + 1):
-                    ret.addPart(
-                        create_sun_feather(start_point, end_point, i * self.value))
-                    ret.addPart(
-                        create_sun_feather(start_point, end_point, -i * self.value))
-
-            # Combine all geometries
-            return ret
 
         def to_dict(self):
             return {
@@ -364,6 +318,12 @@ class FlightEvent:
         """Set the initial position of the flight event."""
         assert x.shape == (3, 1)
         self.initial_position = x
+    
+    def set_direction(self, direction: Direction):
+        '''Changes direction enum and associated generator function of FlightEvent'''
+        self.direction = direction
+        self.generator = self.__generators[self.direction]
+    
 
     def end_velocity(self) -> Velocity:
         """Return calculated end velocity."""
@@ -476,36 +436,67 @@ class FlightEvent:
             # Makes a copy of line and rotates it 10 degrees for every count input
             # given by user
             # TODO: Degree input from user?
+            line = QgsGeometry(self.as_linestring())
+            original_theta = self.theta
+            original_direction = self.direction
+            delta_theta = self.addon.width()
             for i in range(self.addon.count):
-                line = QgsGeometry(self.as_linestring())
-                pos = line.interpolate(line.length())
-                rotated_line = line.rotate(10*(i+1), pos.asPoint())
-                addon_lines.addPartGeometry(line)
+                #For straight events, make banked turns
+                if original_direction == self.Direction.NONE:
+                    self.theta = (i+1)*np.radians(delta_theta)
+                    self.set_direction(self.Direction.RIGHT)
+                    addon_lines.addPart(self.as_linestring(), Qgis.GeometryType.Line)
+                    self.set_direction(self.Direction.LEFT)
+                    addon_lines.addPart(self.as_linestring(), Qgis.GeometryType.Line)
+                #For turns, increase/decrease banking angle or make a stright segment 
+                elif original_direction == self.Direction.LEFT or original_direction == self.Direction.RIGHT:
+                    self.theta = original_theta + (i+1)*np.radians(delta_theta)
+                    addon_lines.addPart(self.as_linestring(), Qgis.GeometryType.Line)
 
-                line = QgsGeometry(self.as_linestring())
-                pos = line.interpolate(line.length())
-                rotated_line = line.rotate(-10*(i+1), pos.asPoint())
-                addon_lines.addPartGeometry(line)
+                    decreasing_theta = original_theta - (i+1)*np.radians(delta_theta)
+                    if decreasing_theta > 0:
+                        self.theta = decreasing_theta
+                        addon_lines.addPart(self.as_linestring(), Qgis.GeometryType.Line)
+                    elif decreasing_theta == 0:
+                        self.set_direction(self.Direction.NONE)
+                        self.theta = 0
+                        addon_lines.addPart(self.as_linestring(), Qgis.GeometryType.Line)
+                    elif decreasing_theta < 0:
+                        if original_direction == self.Direction.LEFT:
+                            self.set_direction(self.Direction.RIGHT)
+                        elif original_direction == self.Direction.RIGHT:
+                            self.set_direction(self.Direction.LEFT)
+                        self.theta = abs(decreasing_theta)
+                        addon_lines.addPart(self.as_linestring(), Qgis.GeometryType.Line)
+                #Reset variables
+                self.theta = original_theta
+                self.set_direction(original_direction)
 
         elif self.addon.option == self.AddOn.Option.DELAY_TURN:
             # Delays the turn by starting addon.width meters before/after the initial turning point
             # Makes a copy of original line and moves it
+            # TODO: Find a way to connect lines when initial posstions are moved without loosing
+            #       time conservation
+            # TODO: Add time as input for delay and correlate to distance trhough velocity
             line = QgsGeometry(self.as_linestring())
-            for i in range(self.addon.count):
-                if self.direction == self.Direction.LEFT or self.direction == self.Direction.RIGHT:
+            if self.direction == self.Direction.LEFT or self.direction == self.Direction.RIGHT:
+                for i in range(self.addon.count):
+                
                     original_initial_position = self.initial_position
-                    self.initial_position = original_initial_position + \
-                        self.R@np.array([[(i+1)*self.addon.width()], [0], [0]])
-                    addon_lines.addPart(
-                        self.as_linestring(), QgsWkbTypes.LineGeometry)
+                    offset = (i+1)*self.addon.width()*self.velocity.as_meters_per_second()
+                    self.initial_position = original_initial_position + self.R@np.array([[offset],[0],[0]])
+                    addon_lines.addPart(self.as_linestring(), QgsWkbTypes.LineGeometry)
 
-                    self.initial_position = original_initial_position + \
-                        self.R@np.array([[-(i+1)*self.addon.width()], [0], [0]])
-                    addon_lines.addPart(
-                        self.as_linestring(), QgsWkbTypes.LineGeometry)
+                    self.initial_position = original_initial_position + self.R@np.array([[-offset],[0],[0]])
+                    addon_lines.addPart(self.as_linestring(), QgsWkbTypes.LineGeometry)
 
                     # Reset
                     self.initial_position = original_initial_position
+
+                offset_arr = self.R@np.array([[self.addon.count*offset],[0],[0]])
+                start_pos = self.initial_position - offset_arr
+                end_pos = self.initial_position + offset_arr
+                addon_lines.addPartGeometry(QgsGeometry.fromPolylineXY([QgsPointXY(start_pos[0][0],start_pos[1][0]), QgsPointXY(end_pos[0][0], end_pos[1][0])]))
         return addon_lines
 
     def subsets(self, event: 'FlightEvent'):
