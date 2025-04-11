@@ -25,6 +25,6 @@
         "DOTENV_PATH": ".env.windows"
     },
     "terminal.integrated.env.linux": {
-        "DOTENV_PATH": ".env.linux"
+        "DOTENV_PATH": ".env.debian"
     }
 }
