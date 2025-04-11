@@ -1,0 +1,39 @@
+stages:
+  - test
+  - check-coverage
+
+variables:
+  IMAGE_NAME: "$CI_REGISTRY_IMAGE"
+  IMAGE_TAG: latest
+
+before_script:
+    - apt-get update && apt-get install -y xvfb mesa-utils libgl1-mesa-dri # Install dependencies
+    - export DISPLAY=:99  # Set virtual display
+    - Xvfb :99 -screen 0 1920x1080x24 &  # Start Xvfb in the background
+
+# Step 1: Run tests and generate a coverage report
+test:
+  stage: test
+  image: $IMAGE_NAME:$IMAGE_TAG
+  script:
+    - pytest FlightPath OpenInventor Units --cov --cov-report=term --cov-report=xml:cov.xml --cov-config=.coveragerc
+  coverage: '/TOTAL.*? (100(?:\.0+)?\%|[1-9]?\d(?:\.\d+)?\%)$/'
+  artifacts:
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: cov.xml
+  rules:
+    - if: $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "dev"
+
+# Step 2: Compare coverage with the previous merge
+check-coverage:
+  stage: check-coverage
+  needs:
+    - test
+  image: $IMAGE_NAME:$IMAGE_TAG
+  script:
+    - chmod +x ci/check_coverage.sh
+    - ci/check_coverage.sh
+  rules:
+    - if: $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "dev"

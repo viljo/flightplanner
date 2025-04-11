@@ -1,17 +1,23 @@
-# Use Debian 12 as the base image
-FROM debian:bookworm
+# Use python as the base image
+FROM python:3.11-slim-bookworm
 
 # Set environment variables to make installations non-interactive
 ENV DEBIAN_FRONTEND=noninteractive
 
 # Update package lists and install required dependencies
 RUN apt-get update && apt-get install -y \
-    python3 \
+    bc \
+    curl \
+    jq \
     python3-pip \
     python3-qgis \
     python3-pytest \
     python3-pytest-cov \
     python3-pytestqt \
+    python3-mock \
+    python3-dotenv \
+    python3-lxml \
+    libxml2-utils \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 

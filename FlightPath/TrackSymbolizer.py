@@ -13,11 +13,12 @@ from qgis.core import (
     QgsFields,
     QgsFeature,
     QgsProperty,
-    Qgis,
+    QgsWkbTypes,
     QgsPalLayerSettings,
     QgsTextFormat,
     QgsRuleBasedLabeling,
-    QgsPropertyCollection
+    QgsPropertyCollection,
+    QgsPalLayerSettings
 )
 
 
@@ -78,7 +79,7 @@ class TrackSymbolizer:
         Creates a renderer for the given layer.
         """
         info = TrackInfo(ttype)
-        main_line_symbol = QgsSymbol.defaultSymbol(Qgis.GeometryType.Line)
+        main_line_symbol = QgsSymbol.defaultSymbol(QgsWkbTypes.LineGeometry)
         assert isinstance(main_line_symbol, QgsSymbol)
         main_line_layer = QgsSimpleLineSymbolLayer(
             info.main.color,
@@ -88,7 +89,7 @@ class TrackSymbolizer:
         main_line_symbol.changeSymbolLayer(0, main_line_layer)
 
         # T0 Marker
-        t0_symbol = QgsSymbol.defaultSymbol(Qgis.GeometryType.Line)
+        t0_symbol = QgsSymbol.defaultSymbol(QgsWkbTypes.LineGeometry)
         assert isinstance(t0_symbol, QgsSymbol)
         t0_layer = QgsSimpleLineSymbolLayer(
             info.t0.color,
@@ -98,7 +99,7 @@ class TrackSymbolizer:
         t0_symbol.changeSymbolLayer(0, t0_layer)
 
         # Addon Lines
-        addon_symbol = QgsSymbol.defaultSymbol(Qgis.GeometryType.Line)
+        addon_symbol = QgsSymbol.defaultSymbol(QgsWkbTypes.LineGeometry)
         assert isinstance(addon_symbol, QgsSymbol)
         addon_line_layer = QgsSimpleLineSymbolLayer(
             info.addon.color,
@@ -113,7 +114,7 @@ class TrackSymbolizer:
         addon_symbol.changeSymbolLayer(0, addon_line_layer)
 
         # Major time marker lines
-        major_marker_symbol = QgsSymbol.defaultSymbol(Qgis.GeometryType.Line)
+        major_marker_symbol = QgsSymbol.defaultSymbol(QgsWkbTypes.LineGeometry)
         assert isinstance(major_marker_symbol, QgsSymbol)
         major_marker_line_layer = QgsSimpleLineSymbolLayer(
             info.major_time_marker.color,
@@ -123,7 +124,7 @@ class TrackSymbolizer:
         major_marker_symbol.changeSymbolLayer(0, major_marker_line_layer)
 
         # Minor time marker lines
-        minor_marker_symbol = QgsSymbol.defaultSymbol(Qgis.GeometryType.Line)
+        minor_marker_symbol = QgsSymbol.defaultSymbol(QgsWkbTypes.LineGeometry)
         assert isinstance(minor_marker_symbol, QgsSymbol)
         minor_marker_layer = QgsSimpleLineSymbolLayer(
             info.minor_time_marker.color,
@@ -179,15 +180,18 @@ class TrackSymbolizer:
             label_settings.setFormat(text_format)
             label_settings.fieldName = TrackSymbolizer.TIMESTAMP_FIELD
             label_settings.enabled = True
-            label_settings.placement = Qgis.LabelPlacement.Line
+            label_settings.placement = QgsPalLayerSettings.Line
             label_settings.drawLabels = True
             props = QgsPropertyCollection()
 
-            props.setProperty(QgsPalLayerSettings.PositionPoint,
+            props.setProperty(QgsPalLayerSettings.PositionX,
                               QgsProperty.fromExpression(
-                                  "start_point($geometry)")
+                                  "x(start_point($geometry))")
                               )
-
+            props.setProperty(QgsPalLayerSettings.PositionY,
+                              QgsProperty.fromExpression(
+                                  "y(start_point($geometry))")
+                              )
             label_settings.setDataDefinedProperties(props)
 
             root_rule = QgsRuleBasedLabeling.Rule(None)

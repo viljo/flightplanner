@@ -1,9 +1,12 @@
 [run]
-branch = True
-omit =
-    **/test/*
-    **/tests/*
-    **/__init__.py
-    **/conftest.py
-    plugin_upload.py
-    **/OSGeo4W/**
+    branch = True
+    source = 
+        OpenInventor
+        FlightPath
+        Units
+
+    omit =
+        **/test/*
+        **/tests/*
+        **/conftest.py
+        **/__init__.py

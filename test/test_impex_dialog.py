@@ -14,7 +14,7 @@ __copyright__ = 'Copyright 2024, FMV'
 
 import unittest
 
-from qgis.PyQt.QtGui import QDialogButtonBox, QDialog
+from qgis.PyQt.QtGui import QDialog, QDialogButtonBox
 
 from impex_dialog import ImpexDialog
 
