@@ -15,6 +15,8 @@ def test_cancel_button_hidden_when_only_accept_should_be_visible(qapp):
 
     assert not buttons.button_is_visible(PanelButtons.Buttons.CANCEL)
     assert not buttons.button_is_visible(PanelButtons.Buttons.REMOVE)
+    assert not buttons.remove_button.isVisible()
+    assert not buttons.cancel_button.isVisible()
 
 
 def test_cancel_signal_emitted_when_cancel_button_clicked(qapp):
