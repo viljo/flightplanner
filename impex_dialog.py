@@ -65,6 +65,7 @@ class ImpexDialog(QtWidgets.QDialog, FORM_CLASS):
         self.setupUi(self)
         self.canvas = canvas
         self.settings = QSettings("impex")
+        self.setWindowTitle("Import")
 
         importSelection = ""
 
