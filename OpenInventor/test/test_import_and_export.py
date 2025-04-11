@@ -24,6 +24,7 @@ data = """Separator {
 }
 """
 
+
 def test_import_and_export_single_layer():
     o_import = oi.OpenInventor.fromString(data)
     layers = o_import.toVectorLayers()
@@ -32,8 +33,10 @@ def test_import_and_export_single_layer():
     o_export = oi.OpenInventor.fromQGisLayers(layers)
     assert o_export == o_import
 
+
 def test_import_and_export_multiple_layers():
-    o_import = oi.OpenInventor.fromString(f"Separator{{{data}\n{data}\n{data}}}")
+    o_import = oi.OpenInventor.fromString(
+        f"Separator{{{data}\n{data}\n{data}}}")
     layers = o_import.toVectorLayers()
     assert len(layers) == 3
 

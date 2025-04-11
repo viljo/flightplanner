@@ -1,0 +1,18 @@
+stages:
+    - triggers
+
+trigger_build:
+    stage: triggers
+    trigger:
+        include: ci/builder.yml
+        strategy: depend  # Fails parent if child pipeline fails
+    when:
+        manual
+
+trigger_test:
+    stage: triggers
+    trigger:
+        include: ci/tester.yml
+        strategy: depend  # Fails parent if child pipeline fails
+    rules:
+        - if: $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "dev"

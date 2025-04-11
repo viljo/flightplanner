@@ -30,7 +30,7 @@
             "purpose": [
                 "debug-test"
             ],
-            "envFile": "${workspaceFolder}/.env",
+            "envFile": "${workspaceFolder}/${DOTENV_PATH}",
         },
         {
             "name": "Debug qgis",

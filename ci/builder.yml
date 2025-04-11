@@ -1,0 +1,14 @@
+stages:
+  - build
+
+build-image:
+  stage: build
+  image: docker:latest
+  services:
+    - docker:dind
+  variables:
+    IMAGE_TAG: "latest"
+  script:
+    - docker login registry.gitlab.com
+    - docker build -t $CI_REGISTRY_IMAGE:$IMAGE_TAG ci
+    - docker push $CI_REGISTRY_IMAGE:$IMAGE_TAG

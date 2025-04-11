@@ -16,7 +16,8 @@ from qgis.core import (QgsTextFormat,
                        QgsFeature,
                        QgsGeometry,
                        QgsLineSymbol,
-                       QgsSingleSymbolRenderer
+                       QgsSingleSymbolRenderer,
+                       QgsMapLayerType
                        )
 from qgis.PyQt.QtGui import QColor, QFont, QPainter, QPen
 from .lexer import lexer
@@ -573,7 +574,7 @@ class OpenInventor():
         Will only use vector layers.
         Returns None if no vector layers are found.
         """
-        layertypes = [QgsMapLayer.LayerType.Vector]
+        layertypes = [QgsMapLayerType.VectorLayer]
         vector_layers = [
             layer for layer in layers if layer.type() in layertypes]
         root = Node("Separator")

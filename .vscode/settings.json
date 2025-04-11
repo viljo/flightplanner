@@ -4,8 +4,9 @@
         "OpenInventor",
         "Units",
         "--cov",
+        "--cov-config=.coveragerc",
         "--cov-report=xml:cov.xml",
-        "--pdb"
+        "--cov-report=term",
     ],
     "python.testing.unittestEnabled": false,
     "python.testing.pytestEnabled": true,
@@ -19,5 +20,11 @@
     "python.analysis.autoFormatStrings": true,
     "python.analysis.exclude": [
         "C:\\OSGeo4W\\apps\\qgis-ltr\\python\\qgis",
-    ]
+    ],
+    "terminal.integrated.env.windows": {
+        "DOTENV_PATH": ".env.windows"
+    },
+    "terminal.integrated.env.linux": {
+        "DOTENV_PATH": ".env.linux"
+    }
 }
