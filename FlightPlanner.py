@@ -35,11 +35,11 @@ from qgis.core import QgsProject, QgsCoordinateReferenceSystem, QgsVectorLayer, 
 from impex_dialog import ImpexDialog
 from export_dialog import ExportDialog
 
-class Impex:
+class FlightPlanner:
     """QGIS Plugin Implementation."""
 
     def __init__(self, iface):
-        """Construct Impex.
+        """Construct FlighPlanner.
 
         :param iface: An interface instance that will be passed to this class
             which provides the hook by which you can manipulate the QGIS
@@ -57,7 +57,7 @@ class Impex:
 
         # Declare instance attributes
         self.actions = []
-        self.menu = self.tr('&Impex')
+        self.menu = self.tr('&Flight Planner')
 
         # Check if plugin was started the first time in current QGIS session
         # Must be set in initGui() to survive plugin reloads
@@ -78,7 +78,7 @@ class Impex:
         :rtype: QString
         """
         # noinspection PyTypeChecker,PyArgumentList,PyCallByClass
-        return QCoreApplication.translate('Impex', message)
+        return QCoreApplication.translate('Flight Planner', message)
 
     def add_action(
             self,
@@ -176,7 +176,7 @@ class Impex:
 
         self.add_action(
             icon_path,
-            text=self.tr('Curve Tool'),
+            text=self.tr('Flight Path Creator'),
             callback= self.curve_tool_callback,
             parent=self.iface.mainWindow())
 

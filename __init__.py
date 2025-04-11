@@ -36,8 +36,8 @@ def classFactory(iface):  # pylint: disable=invalid-name
     :param iface: A QGIS interface instance.
     :type iface: QgsInterface
     """
-    from impex import Impex
-    return Impex(iface)
+    from FlightPlanner import FlightPlanner
+    return FlightPlanner(iface)
 
 
 if __name__ == '__main__':
@@ -55,7 +55,7 @@ if __name__ == '__main__':
     from qgis.core import QgsRectangle, QgsApplication, QgsVectorLayer, QgsProject
     from qgis.gui import QgsMapCanvas, QgsMessageBar, QgisInterface, QgsDialog
 
-    class ImpexIface(QgisInterface):
+    class FlightPlannerIface(QgisInterface):
         """A mock QGIS interface for testing purposes."""
 
         def __init__(self, appwindow):
@@ -63,7 +63,7 @@ if __name__ == '__main__':
 
             # Create a QgsMapCanvas widget
             self.canvas = QgsMapCanvas()
-            self.canvas.setCanvasColor(QColor('lightGrey'))
+            self.canvas.setCanvasColor(QColor('white'))
             self.canvas.setRenderFlag(True)
             self.canvas.enableAntiAliasing(True)
             self.canvas.setParallelRenderingEnabled(True)
@@ -114,7 +114,7 @@ if __name__ == '__main__':
     class NewLayerDialog(QgsDialog):
         """A dialog for adding a new layer."""
 
-        def __init__(self, iface: ImpexIface, parent=None):
+        def __init__(self, iface: FlightPlannerIface, parent=None):
             super().__init__(parent, buttons=QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
             self.setWindowTitle("Add Layer")
             self.iface = iface
@@ -130,7 +130,7 @@ if __name__ == '__main__':
     class Layers():
         """A class for managing layers."""
 
-        def __init__(self, iface: ImpexIface):
+        def __init__(self, iface: FlightPlannerIface):
             super().__init__()
             self.iface = iface
             appwindow = self.iface.mainWindow()
@@ -184,7 +184,7 @@ if __name__ == '__main__':
             # Create a QWidget and set it as the central widget
             central_widget = QWidget()
             self.setCentralWidget(central_widget)
-            self.iface = ImpexIface(self)
+            self.iface = FlightPlannerIface(self)
 
             # Create a QVBoxLayout to contain the canvas
             layout = QVBoxLayout(central_widget)
@@ -197,8 +197,8 @@ if __name__ == '__main__':
             # Create a menu for zoom/pan actions
             self.create_menu()
 
-            self.impex = classFactory(self.iface)
-            self.impex.initGui()
+            self.flightPlanner = classFactory(self.iface)
+            self.flightPlanner.initGui()
 
             self.layers = Layers(self.iface)
             canvas = self.iface.mapCanvas()
