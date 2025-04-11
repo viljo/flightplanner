@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from enum import IntEnum
+from enum import StrEnum
 
 from qgis.PyQt.QtCore import Qt, QVariant
 from qgis.PyQt.QtGui import QColor, QFont
@@ -22,11 +22,31 @@ from qgis.core import (
 )
 
 
-class TrackType(IntEnum):
+class TrackType(StrEnum):
     """
     An enumeration representing the different types of tracks.
     """
-    FOX = 0
+    TARGET = "Target"
+    INTERCEPTOR = "Interceptor"
+    DRONER = "Droner"
+    TOWED_TARGET = "Towed Target"
+    MISSILE = "Missile"
+    OTHER = "Other"
+
+    def color(self) -> QColor:
+        match self:
+            case self.TARGET:
+                return QColor("blue")
+            case self.INTERCEPTOR:
+                return QColor("red")
+            case self.DRONER:
+                return QColor("cyan")
+            case self.TOWED_TARGET:
+                return QColor("orange")
+            case self.MISSILE:
+                return QColor("lightgreen")
+            case self.OTHER:
+                return QColor("magenta")
 
 
 @dataclass(frozen=True)
@@ -43,17 +63,18 @@ class TrackInfo:
     """
     A class representing track information.
     """
+    BASE_COLOR = QColor("white")
 
     def __init__(self, ttype: TrackType):
-        color = QColor('blue') if ttype == TrackType.FOX else QColor('red')
-        self.main: GeometrySymbol = GeometrySymbol(color, 1.5)
+        color = ttype.color()
+        self.main: GeometrySymbol = GeometrySymbol(self.BASE_COLOR, 1)
         self.t0: GeometrySymbol = GeometrySymbol(color, 1)
         self.addon: GeometrySymbol = GeometrySymbol(
-            color, 0.5, Qt.PenStyle.DashLine)
+            self.BASE_COLOR, 0.75, Qt.PenStyle.DashLine)
         self.major_time_marker: GeometrySymbol = GeometrySymbol(
-            QColor('darkGreen'), 1)
+            color, 1)
         self.minor_time_marker: GeometrySymbol = GeometrySymbol(
-            QColor('darkGreen'), 0.75)
+            color, 0.75)
 
 
 class TrackSymbolizer:
@@ -70,11 +91,11 @@ class TrackSymbolizer:
     TIMESTAMP_FIELD = "timestamp"
 
     LABEL_LAYER_NAME = "labels"
-    MINOR_SCALE_LIMIT = 20000
+    MINOR_SCALE_LIMIT = 40000
     MAJOR_SCALE_LIMIT = 100000
     ADDON_SCALE_LIMIT = 60000
 
-    def __init__(self, ttype: TrackType = TrackType.FOX):
+    def __init__(self, ttype: TrackType = TrackType.TARGET):
         """
         Creates a renderer for the given layer.
         """

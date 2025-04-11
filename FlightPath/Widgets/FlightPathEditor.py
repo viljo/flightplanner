@@ -5,6 +5,7 @@ The FlightPathEditor provides methods for editing the FlightPath object, includi
 and editing the FlightPath properties.
 """
 import numpy as np
+from FlightPath.TrackSymbolizer import TrackType
 from Units.Position import Position
 from Units import Rotation
 from qgis.PyQt.QtCore import pyqtSignal, Qt
@@ -17,6 +18,7 @@ from qgis.PyQt.QtWidgets import (QWidget,
                                  QVBoxLayout,
                                  QFormLayout,
                                  QLineEdit,
+                                 QComboBox
                                  )
 
 from qgis.gui import QgsDockWidget
@@ -78,6 +80,10 @@ class FlightPathEditor(QgsDockWidget):
         layout.addRow("Y", self.y_input)
         layout.addRow("Z", self.z_input)
 
+        self.track_type = QComboBox()
+        self.track_type.addItems([str(t) for t in TrackType])
+        layout.addRow("Track type", self.track_type)
+
         self.panel_buttons = PanelButtons()
         self.panel_buttons.accepted.connect(self.__add_path)
         self.panel_buttons.cancelled.connect(self.__cancel_path)
@@ -108,6 +114,7 @@ class FlightPathEditor(QgsDockWidget):
         self.heading.setText(f"{int(rotation)-90}")
         self.setPoint(Position.from_ndarray(
             path.initial_position).to_qgis_point())
+        self.track_type.setCurrentText(path.ptype)
 
     def __add_path(self):
         """Add the flight path to the flight manager."""
@@ -124,21 +131,26 @@ class FlightPathEditor(QgsDockWidget):
                     initial_position=point,
                     initial_velocity=velocity,
                     heading=heading,
-                    inclination=0
+                    inclination=0,
+                    path_type=TrackType(self.track_type.currentText())
                 )
             )
             self.panel_buttons.set_update_text()
         except (AssertionError, ValueError) as e:
             self.event_input_failed.emit(Qgis.MessageLevel.Warning, str(e))
 
+        self.track_type.setEnabled(False)
+
     def __cancel_path(self):
         """Cancel adding the flight path."""
-        self.clear()
+        self.clear(True)
 
-    def clear(self):
+    def clear(self, clear_track_type=False):
         """Reset widget to its default state."""
         self.panel_buttons.clear()
         self.x_input.clear()
         self.y_input.clear()
         self.z_input.clear()
         self.heading.setText("0")
+        self.track_type.setEnabled(clear_track_type)
+        self.track_type.setCurrentIndex(0)

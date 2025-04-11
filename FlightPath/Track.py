@@ -239,5 +239,5 @@ class Track():
         Args:
             layer (QgsVectorLayer): The layer to render the track on.
         """
-        symbolizer = TrackSymbolizer()
+        symbolizer = TrackSymbolizer(self.path.ptype)
         symbolizer.symbolize_layer(layer, self.features())

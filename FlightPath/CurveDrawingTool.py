@@ -123,7 +123,7 @@ class CurveDrawingTool(QgsMapTool):
         self.flight_manager.set_current_id(layer.id())
         if layer.id() not in self.flight_manager:
             self.event_editor.hide()
-            self.path_editor.clear()
+            self.path_editor.clear(True)
             self.timeline.hide()
         else:
             self.__modify_path(self.flight_manager.path())
