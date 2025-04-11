@@ -19,6 +19,7 @@ class PanelButtons(QWidget):
         ACCEPT = auto()
         CANCEL = auto()
         REMOVE = auto()
+        ALL = ACCEPT | CANCEL | REMOVE
 
     def __init__(self, flags: Buttons = Buttons.ACCEPT | Buttons.CANCEL):
         """Initialize PanelButtons.
@@ -46,7 +47,11 @@ class PanelButtons(QWidget):
         layout.addWidget(self.remove_button)
         layout.addWidget(self.cancel_button)
 
-        self.set_buttons_visible(self.initial_flags, True)
+        for b in self.Buttons.ALL:
+            self.button_group.button(b.value).setVisible(False)
+
+        for b in self.initial_flags:
+            self.button_group.button(b.value).setVisible(True)
 
         layout.setAlignment(Qt.AlignRight)
         self.setLayout(layout)
