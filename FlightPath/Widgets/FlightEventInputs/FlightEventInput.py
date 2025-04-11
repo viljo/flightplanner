@@ -1,7 +1,7 @@
 #pylint: disable=missing-module-docstring
 from qgis.PyQt.QtWidgets import (QWidget)
 from qgis.PyQt.QtCore import (pyqtSignal)
-from qgis.gui import Qgis
+from qgis.core import Qgis
 
 from FlightPath import FlightEvent
 

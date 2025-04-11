@@ -1,6 +1,6 @@
 from qgis.PyQt.QtGui import (QIntValidator)
 from qgis.PyQt.QtWidgets import (QFormLayout, QLineEdit, QVBoxLayout)
-from qgis.gui import Qgis
+from qgis.core import Qgis
 from Units import Velocity
 from FlightPath import FlightEvent
 from FlightPath.Widgets.FlightEventInputs.FlightEventInput import FlightEventInput
