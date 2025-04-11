@@ -3,6 +3,8 @@ It provides methods to render, plot, and manipulate the flight path.
 Classes:
     FlightPath: Represents a flight path and provides methods to render and manipulate it."""
 import numpy as np
+from FlightPath.TrackSymbolizer import TrackSymbolizer, TrackType
+from FlightPath.TrackSymbolizer import TrackType
 from qgis.core import QgsLineString, QgsPoint
 from Units.Velocity import Velocity
 from Units import Position
@@ -21,7 +23,8 @@ class FlightPath():
                  initial_position: np.ndarray,
                  initial_velocity: Velocity,
                  heading: float | None = None,
-                 inclination: float | None = None
+                 inclination: float | None = None,
+                 path_type: TrackType = TrackType.TARGET
                  ):
         """
         Initializes a `FlightPath` object with the given parameters.
@@ -55,6 +58,7 @@ class FlightPath():
         self.R = rotationMatrix(heading + np.radians(90), inclination)
         self.positive_flight_events: list[FlightEvent] = []
         self.negative_flight_events: list[FlightEvent] = []
+        self.ptype = path_type
 
     def events(self) -> list[FlightEvent]:
         """
