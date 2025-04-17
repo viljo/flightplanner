@@ -324,6 +324,11 @@ class FlightEvent:
         self.direction = direction
         self.generator = self.__generators[self.direction]
     
+    def set_end_time(self, new_end_time):
+        assert self.start_time != new_end_time, "Start and end time must not be the same."
+        assert self.start_time < new_end_time, "Start time must be less than end time."
+        self.end_time = new_end_time
+        self.N = int((self.duration()/self.dt) + 1)
 
     def end_velocity(self) -> Velocity:
         """Return calculated end velocity."""
@@ -497,8 +502,10 @@ class FlightEvent:
             # |     C c c |
             # |       c c |
             # --         -- 
+            # were each c is a vector on the format c = [c_x, c_y, c_z]^T
             if self.direction == self.Direction.LEFT or self.direction == self.Direction.RIGHT:
-                no_rows = 3*(self.N + int((2*self.addon.count*self.addon.width())/self.dt)) #Remove overlap elements for straight line +turn
+                no_dim = 3
+                no_rows = no_dim*(self.N + int((2*self.addon.count*self.addon.width())/self.dt)) 
                 no_cols = 2*self.addon.count + 1 
                 X_arr = np.full((no_rows, no_cols), None)
 
@@ -509,7 +516,7 @@ class FlightEvent:
 
                 #Add initial line in the middle of the array
                 x,_ = self.render_function()
-                iter_offset = 3*int(self.addon.count*self.addon.width()/self.dt)
+                iter_offset = no_dim*int(self.addon.count*self.addon.width()/self.dt)
                 x = x.flatten('F')
                 X_arr[iter_offset:len(x)+iter_offset,self.addon.count] = x
 
@@ -523,7 +530,7 @@ class FlightEvent:
                     self.initial_position = original_initial_position + self.R@np.array([[-offset],[0],[0]])
                     x,_ = self.render_function()
                     addon_lines.addPart(QgsLineString(x[0,:], x[1,:], x[2,:]), Qgis.GeometryType.Line)
-                    iter_offset = 3*int((self.addon.count-(i+1))*self.addon.width()/self.dt)
+                    iter_offset = no_dim*int((self.addon.count-(i+1))*self.addon.width()/self.dt)
                     x = x.flatten('F')
                     X_arr[iter_offset:len(x)+iter_offset, self.addon.count-(i+1)] = x
 
@@ -531,7 +538,7 @@ class FlightEvent:
                     self.initial_position = original_initial_position + self.R@np.array([[offset],[0],[0]])
                     #Add initial line in the middle of the array
                     x,_ = self.render_function()
-                    iter_offset = 3*int((self.addon.count+(i+1))*self.addon.width()/self.dt)
+                    iter_offset = no_dim*int((self.addon.count+(i+1))*self.addon.width()/self.dt)
                     #Add from offset point
 
                     # Add straight line segment to connect with initial position of main line
@@ -547,7 +554,7 @@ class FlightEvent:
                     x_tot = np.concatenate((x_straight,x), axis=1)
                     addon_lines.addPart(QgsLineString(x_tot[0,:], x_tot[1,:], x_tot[2,:]), Qgis.GeometryType.Line)
                     #Add from 0 point
-                    iter_offset = 3*int(self.addon.count*self.addon.width()/self.dt)
+                    iter_offset = no_dim*int(self.addon.count*self.addon.width()/self.dt)
                     x_tot = x_tot.flatten('F')
                     X_arr[iter_offset:len(x_tot)+iter_offset,self.addon.count+(i+1)] = x_tot
 
@@ -565,37 +572,60 @@ class FlightEvent:
                 #         continue #Skip main line
                 #     line_vec = X_arr[:,i]
                 #     line_vec_trim = line_vec[np.nonzero(line_vec)]
-                #     line_vec_reshaped = line_vec_trim.reshape((3,int(len(line_vec_trim)/3)), order='F')
+                #     line_vec_reshaped = line_vec_trim.reshape((no_dim,int(len(line_vec_trim)/no_dim)), order='F')
                 #     line = QgsLineString(line_vec_reshaped[0,:], line_vec_reshaped[1,:], line_vec_reshaped[2,:])
                 #     addon_lines.addPart(line, Qgis.GeometryType.Line)
 
                 time_lines = QgsGeometry()
                 #For timelines
-                no_cols_timelines = int(self.duration()/self.addon.width()) + 2*self.addon.count   + 1
-                n = 3*int((self.addon.width())/self.dt) 
-                i_from = 0
-                i_to = 0
-       
-                for i in range(no_cols_timelines):
-                    if i < self.addon.count:
-                        i_to += 1
-                    if i == self.addon.count:
-                        i_to += self.addon.count + 1
-                    if i >= no_cols_timelines - 2*self.addon.count:
-                        i_from += 1
 
-                    line_vec = X_arr[i*n:i*n+3,:]
-                    line_vec_trim = line_vec[:,i_from:i_to]
-                    line_vec_reshaped = line_vec_trim#line_vec_trim.reshape((3,int(len(line_vec_trim)/3)))
+                # How many timelines we are to make based on the duration of the main line
+                # plus the delay caused by the number of addon lines
+                no_cols_timelines = int(self.duration()/self.addon.width()) + 2*self.addon.count + 1
+
+                # The index distance between each
+                n = no_dim*int((self.addon.width())/self.dt) 
+
+                def __index_range(i, number_of_timelines, addon_count):
+                    ''' Gives the range the legal number of indices when picking a timeline out of
+                        the large positional array vector
+                    
+                        i - the current index for the row where the timeline is to be extrapolated
+                        number_of_timelines - 
+                        count - number of addons
+
+                        The 
+                    '''
+                    if i < addon_count:
+                        return np.array([0,i+1])
+
+                    if i >= number_of_timelines - 2*addon_count:
+                        return np.array([i-(number_of_timelines - 2*addon_count)+1, 2*addon_count+ 1])
+                    
+                    return np.array([0, 2*addon_count + 1])
+
+                for i in range(no_cols_timelines):
+                    #Take out every n:th timeline vector by slicing the 
+                    line_vec = X_arr[i*n:i*n+no_dim,:]
+                    # Trim vector to remove None elements of spliced vector
+                    index_range = __index_range(i,no_cols_timelines,self.addon.count)
+                    line_vec_trim = line_vec[:,index_range[0]:index_range[1]]
+
+                    line_vec_reshaped = line_vec_trim
                     line = QgsLineString(line_vec_reshaped[0,:], line_vec_reshaped[1,:], line_vec_reshaped[2,:])
-                    time_lines.addPart(line, Qgis.GeometryType.Line)
+                    addon_lines.addPart(line, Qgis.GeometryType.Line)
                 
                 # n = int((self.addon.width())/self.dt)
-                # time_lines = X_arr.reshape(-1,3)[0::n]
+                # time_lines = X_arr.reshape(-1,no_dim)[0::n]
                 # for i in time_lines.shape()[]
                 #     line = QgsLineString(line_vec_reshaped[:,0], line_vec_reshaped[:,1], line_vec_reshaped[:,2])
                 #     addon_lines.addPart(line, Qgis.GeometryType.Line)
-                return (addon_lines, time_lines)
+
+
+                # flytta ut indexifsatser till en lambdafunkation
+                # separera linerendrering från tidlinjerendrering igen
+                # göra funktionsanrop men lite rimliga nman för förståelsen
+                return addon_lines
 
         time_lines = QgsGeometry()
         return (addon_lines, time_lines)
