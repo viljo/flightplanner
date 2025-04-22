@@ -158,14 +158,19 @@ class FlightEvent:
     def __straight_flight(self):
         """Calculate an event with a straight flight path."""
         x = np.zeros((3, self.N))
+        Rs = np.zeros((3, 3, self.N))
+        accelerations = np.zeros([3, self.N])
         x[:, 0] = self.initial_position.reshape((3, ))
         v = self.velocity.as_vector()
         a = self.acceleration.as_vector()
+        # accelerations.fill(a)
+        velocities = [self.velocity]*self.N
         step = (self.R@(v*self.dt + (a/2)*self.dt**2)).reshape((3,))
         for i in range(0, self.N-1):
             x[:, i+1] = x[:, i] + step
-        R = self.R  # Rotation stays the same for straight flight
-        return x, R
+            Rs[:, :, i] = self.R
+        # Rs.append(self.R)  # Rotation stays the same for straight flight
+        return x, Rs, accelerations, velocities
 
     def __bank_right_flight(self):
         """Calculate an event with a bank right flight path."""
@@ -318,12 +323,11 @@ class FlightEvent:
         """Set the initial position of the flight event."""
         assert x.shape == (3, 1)
         self.initial_position = x
-    
+
     def set_direction(self, direction: Direction):
         '''Changes direction enum and associated generator function of FlightEvent'''
         self.direction = direction
         self.generator = self.__generators[self.direction]
-    
 
     def end_velocity(self) -> Velocity:
         """Return calculated end velocity."""
@@ -374,12 +378,12 @@ class FlightEvent:
             A LineString object representing the flight path of the FlightEvent.
         """
         line = QgsLineString()
-        x, _ = self.render_function()
+        x, _, _, _ = self.render_function()
         for point in x.T:
             line.addVertex(QgsPoint(point[0], point[1], point[2]))
         return line
 
-    def load_factor(self) -> np.array:
+    def load_factor(self) -> np.ndarray:
         '''
         A function that calculates the load factor, i.e. the force in terms of number of g's, 
         experienced by the pilot.
@@ -441,34 +445,41 @@ class FlightEvent:
             original_direction = self.direction
             delta_theta = self.addon.width()
             for i in range(self.addon.count):
-                #For straight events, make banked turns
+                # For straight events, make banked turns
                 if original_direction == self.Direction.NONE:
                     self.theta = (i+1)*np.radians(delta_theta)
                     self.set_direction(self.Direction.RIGHT)
-                    addon_lines.addPart(self.as_linestring(), Qgis.GeometryType.Line)
+                    addon_lines.addPart(
+                        self.as_linestring(), Qgis.GeometryType.Line)
                     self.set_direction(self.Direction.LEFT)
-                    addon_lines.addPart(self.as_linestring(), Qgis.GeometryType.Line)
-                #For turns, increase/decrease banking angle or make a stright segment 
+                    addon_lines.addPart(
+                        self.as_linestring(), Qgis.GeometryType.Line)
+                # For turns, increase/decrease banking angle or make a stright segment
                 elif original_direction == self.Direction.LEFT or original_direction == self.Direction.RIGHT:
                     self.theta = original_theta + (i+1)*np.radians(delta_theta)
-                    addon_lines.addPart(self.as_linestring(), Qgis.GeometryType.Line)
+                    addon_lines.addPart(
+                        self.as_linestring(), Qgis.GeometryType.Line)
 
-                    decreasing_theta = original_theta - (i+1)*np.radians(delta_theta)
+                    decreasing_theta = original_theta - \
+                        (i+1)*np.radians(delta_theta)
                     if decreasing_theta > 0:
                         self.theta = decreasing_theta
-                        addon_lines.addPart(self.as_linestring(), Qgis.GeometryType.Line)
+                        addon_lines.addPart(
+                            self.as_linestring(), Qgis.GeometryType.Line)
                     elif decreasing_theta == 0:
                         self.set_direction(self.Direction.NONE)
                         self.theta = 0
-                        addon_lines.addPart(self.as_linestring(), Qgis.GeometryType.Line)
+                        addon_lines.addPart(
+                            self.as_linestring(), Qgis.GeometryType.Line)
                     elif decreasing_theta < 0:
                         if original_direction == self.Direction.LEFT:
                             self.set_direction(self.Direction.RIGHT)
                         elif original_direction == self.Direction.RIGHT:
                             self.set_direction(self.Direction.LEFT)
                         self.theta = abs(decreasing_theta)
-                        addon_lines.addPart(self.as_linestring(), Qgis.GeometryType.Line)
-                #Reset variables
+                        addon_lines.addPart(
+                            self.as_linestring(), Qgis.GeometryType.Line)
+                # Reset variables
                 self.theta = original_theta
                 self.set_direction(original_direction)
 
@@ -480,23 +491,31 @@ class FlightEvent:
             # TODO: Add time as input for delay and correlate to distance trhough velocity
             line = QgsGeometry(self.as_linestring())
             if self.direction == self.Direction.LEFT or self.direction == self.Direction.RIGHT:
+                offset = 0
                 for i in range(self.addon.count):
-                
-                    original_initial_position = self.initial_position
-                    offset = (i+1)*self.addon.width()*self.velocity.as_meters_per_second()
-                    self.initial_position = original_initial_position + self.R@np.array([[offset],[0],[0]])
-                    addon_lines.addPart(self.as_linestring(), QgsWkbTypes.LineGeometry)
 
-                    self.initial_position = original_initial_position + self.R@np.array([[-offset],[0],[0]])
-                    addon_lines.addPart(self.as_linestring(), QgsWkbTypes.LineGeometry)
+                    original_initial_position = self.initial_position
+                    offset = (i+1)*self.addon.width() * \
+                        self.velocity.as_meters_per_second()
+                    self.initial_position = original_initial_position + \
+                        self.R@np.array([[offset], [0], [0]])
+                    addon_lines.addPart(
+                        self.as_linestring(), QgsWkbTypes.LineGeometry)
+
+                    self.initial_position = original_initial_position + \
+                        self.R@np.array([[-offset], [0], [0]])
+                    addon_lines.addPart(
+                        self.as_linestring(), QgsWkbTypes.LineGeometry)
 
                     # Reset
                     self.initial_position = original_initial_position
 
-                offset_arr = self.R@np.array([[self.addon.count*offset],[0],[0]])
+                offset_arr = self.R@np.array(
+                    [[self.addon.count*offset], [0], [0]])
                 start_pos = self.initial_position - offset_arr
                 end_pos = self.initial_position + offset_arr
-                addon_lines.addPartGeometry(QgsGeometry.fromPolylineXY([QgsPointXY(start_pos[0][0],start_pos[1][0]), QgsPointXY(end_pos[0][0], end_pos[1][0])]))
+                addon_lines.addPartGeometry(QgsGeometry.fromPolylineXY([QgsPointXY(
+                    start_pos[0][0], start_pos[1][0]), QgsPointXY(end_pos[0][0], end_pos[1][0])]))
         return addon_lines
 
     def subsets(self, event: 'FlightEvent'):

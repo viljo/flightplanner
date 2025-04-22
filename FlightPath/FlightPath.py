@@ -3,9 +3,11 @@ It provides methods to render, plot, and manipulate the flight path.
 Classes:
     FlightPath: Represents a flight path and provides methods to render and manipulate it."""
 import numpy as np
+from FlightPath.PositionData import PositionData
 from FlightPath.TrackSymbolizer import TrackSymbolizer, TrackType
 from FlightPath.TrackSymbolizer import TrackType
-from qgis.core import QgsLineString, QgsPoint
+from FlightPath.PositionParameters import PositionParameters
+from qgis.core import QgsLineString
 from Units.Velocity import Velocity
 from Units import Position
 from FlightPath.FlightEvent import FlightEvent
@@ -56,6 +58,12 @@ class FlightPath():
         if heading is None:
             heading = 0
         self.R = rotationMatrix(heading + np.radians(90), inclination)
+        self.initial_params = PositionParameters.from_numpy(
+            initial_position,
+            self.R,
+            np.zeros((3, 1)),
+            initial_velocity.as_meters_per_second()
+        )
         self.positive_flight_events: list[FlightEvent] = []
         self.negative_flight_events: list[FlightEvent] = []
         self.ptype = path_type
@@ -79,72 +87,27 @@ class FlightPath():
         """
         return self.as_linestring().length3D()
 
-    def render(self) -> list[tuple[np.ndarray, np.ndarray]]:
+    def render(self) -> PositionData:
         """
         Render the flight path by iterating through the flight events and
         updating the position and rotation for each event.
 
         Returns:
-        list[tuple[np.ndarray, np.ndarray]]: A list of tuples where each
-                tuple contains with the position (3xN ndarray) and rotation matrix
-                (3x3 ndarray) for a flight event.
+        PositionData: A PositionData object containing the positions, rotations, accelerations, etc
        """
-
-        position_and_rotations = []
-
-        previous_event_last_position = self.initial_position
-        previous_event_rotation = self.R
-
-        # The negative flight events are rendered from (0,0,0) with no inital rotataion so that the rotation
-        # can be applied after moving the endpoint of the curve to (0,0,0). The initail point is then added to
-        # translate the curve
-        for event in self.negative_flight_events:
-            # Render all the events at (0,0) with no initial rotation
-            event.set_initial_position(np.zeros((3, 1)))
-            event.R = np.eye(3)
-            x, R = event.render_function()
-            # Update R
-            R = np.transpose(R)@previous_event_rotation
-            for i in range(x.shape[1]):
-                # Subtract last postition from the vector
-                x[:, i] = x[:, i] - x[:, -1]
-                # Apply rotation
-                x[:, i] = R@x[:, i]
-                # Add initial position
-                x[:, i] = x[:, i] + previous_event_last_position.reshape((3,))
-
-            # Update initial position and rotation of the event
-            event.set_initial_position(x[:, 0].reshape((3, 1)))
-            event.R = R
-            # Add to list
-            position_and_rotations.insert(0, (x, previous_event_rotation))
-            # Update variables for next loop
-            previous_event_last_position = x[:, 0].reshape((3, 1))
-            previous_event_rotation = R
-
-        # Update variables for
-        previous_event_last_position = self.initial_position
-        previous_event_rotation = self.R
-        # For the positive events, the rotation can be applied and kept track of during rendering
-        for event in self.positive_flight_events:
-            # Set initial conditions and render
-            event.set_initial_position(previous_event_last_position)
-            event.R = previous_event_rotation
-            x, R = event.render_function()
-            # Update variables
-            previous_event_rotation = R
-            previous_event_last_position = x[:, -1].reshape((3, 1))
-            # Add to list
-            position_and_rotations.append((x, R))
-
-        return position_and_rotations
+        return PositionData.from_FlightEvents(
+            self.initial_position,
+            self.R,
+            self.negative_flight_events,
+            self.positive_flight_events
+        )
 
     def as_linestring(self) -> QgsLineString:
         """Render the flight path as a QgsLineString."""
         linestring = QgsLineString()
-        for x, _ in self.render():
-            for p in x.T:
-                linestring.addVertex(QgsPoint(p[0], p[1], p[2]))
+        x = self.render()
+        for p in x.positions:
+            linestring.addVertex(p.position.to_qgis_point())
         return linestring
 
     def modify_event(self, current_event: FlightEvent, new_event: FlightEvent):
