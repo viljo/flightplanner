@@ -1,0 +1,90 @@
+import pytest
+from FlightPath.FlightRelation import FlightRelation
+from FlightPath.FlightRelationManager import FlightRelationManager
+from Units.Velocity import Velocity
+
+SOME_ID = "some_id"
+
+
+@pytest.fixture
+def default_manager():
+    return FlightRelationManager()
+
+
+@pytest.fixture
+def default_relation():
+    data = {}
+    data[FlightRelation.Type.BY_SPEED] = Velocity(-50)
+    return FlightRelation(
+        "id",
+        data
+    )
+
+
+@pytest.fixture
+def none_relation():
+    data = {}
+    data[FlightRelation.Type.BY_SPEED] = Velocity(-50)
+    return FlightRelation(
+        FlightRelationManager.NO_RELATION,
+        data
+    )
+
+
+def test_set_relation_to_empty_id_does_nothing(default_relation: FlightRelation):
+    empty_manager = FlightRelationManager()
+    empty_manager.add_relation("", default_relation)
+    assert empty_manager[""] == None
+
+
+def test_set_relation_relation_to_a_layer_id_sets_relation(default_manager: FlightRelationManager, default_relation: FlightRelation):
+    default_manager.add_relation(SOME_ID, default_relation)
+    assert default_manager.get_relation(SOME_ID) == default_relation
+
+
+def test_set_valid_relation_to_none_clears_relation(default_manager: FlightRelationManager, default_relation: FlightRelation, none_relation: FlightRelation):
+    default_manager.add_relation(SOME_ID, default_relation)
+    default_manager.add_relation(SOME_ID, none_relation)
+    assert default_manager.get_relation(SOME_ID) == None
+
+
+def test_remove_relation_removes_relation(default_manager: FlightRelationManager, default_relation: FlightRelation):
+    default_manager.add_relation(SOME_ID, default_relation)
+    default_manager.remove_relation(SOME_ID)
+    assert default_manager.get_relation(SOME_ID) == None
+
+
+def test_manager_is_indexable(default_manager: FlightRelationManager, default_relation: FlightRelation):
+    default_manager.add_relation(SOME_ID, default_relation)
+    assert default_manager[SOME_ID] == default_relation
+    assert default_manager[FlightRelationManager.NO_RELATION] == None
+
+
+def test_manager_indexing_none_returns_none(default_manager: FlightRelationManager):
+    assert default_manager[None] == None
+
+
+def test_manager_get_parent_id_returns_none_if_no_parent(default_manager: FlightRelationManager):
+    assert default_manager.get_parent(SOME_ID) == None
+
+
+def test_manager_get_parent_id_returns_parent_id(default_manager: FlightRelationManager, default_relation: FlightRelation):
+    default_manager.add_relation(SOME_ID, default_relation)
+    assert default_manager.get_parent(
+        "id") == SOME_ID
+
+
+def test_manager_has_relation_returns_true_if_relation_exists(default_manager: FlightRelationManager, default_relation: FlightRelation):
+    default_manager.add_relation(SOME_ID, default_relation)
+    assert default_manager.has_relation(SOME_ID)
+
+
+def test_manager_has_relation_returns_false_if_relation_does_not_exist(default_manager: FlightRelationManager, default_relation: FlightRelation):
+    default_manager.add_relation(SOME_ID, default_relation)
+    assert not default_manager.has_relation("not_a_relation")
+
+
+def test_manager_add_relation_to_none_parent_does_nothing(default_manager: FlightRelationManager, default_relation: FlightRelation):
+    default_manager.add_relation(
+        FlightRelationManager.NO_RELATION, default_relation)
+    assert default_manager.get_relation(SOME_ID) == None

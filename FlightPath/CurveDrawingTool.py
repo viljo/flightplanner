@@ -1,7 +1,7 @@
 """
 CurveDrawingTool Module
 This module provides the CurveDrawingTool class, which is used to create and manage flight paths on a QGIS map canvas.
-It includes functionality for initializing paths, handling flight events, 
+It includes functionality for initializing paths, handling flight events,
 rendering paths, and highlighting events on the map.
 Classes:
     CurveDrawingTool: A QGIS map tool for drawing and managing flight paths.
@@ -11,14 +11,17 @@ Usage:
     """
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtGui import QColor
-from qgis.gui import QgsMapTool, QgisInterface, QgsMapMouseEvent, QgsRubberBand
+from qgis.gui import QgsMapTool, QgisInterface, QgsMapMouseEvent, QgsRubberBand, QgsMapCanvas
 from qgis.core import QgsPoint, Qgis, QgsMapLayer, QgsGeometry, QgsVectorLayer, QgsProject
 from FlightPath import FlightPath, FlightEvent
 from FlightPath.Widgets.FlightEventTimeline import FlightEventTimeline
 from FlightPath.Widgets.FlightEventEditor import FlightEventEditor
 from FlightPath.Widgets.FlightPathEditor import FlightPathEditor
 from FlightPath.FlightPathHandler import FlightPathHandler
+from FlightPath.FlightRelationManager import FlightRelationManager
 from FlightPath.Track import Track
+from FlightPath.Widgets.FlightPathEditor import LayerID
+from FlightPath.FlightRelation import FlightRelation
 
 
 class CurveDrawingTool(QgsMapTool):
@@ -46,6 +49,7 @@ class CurveDrawingTool(QgsMapTool):
         self.highlight_band.setColor(QColor("green"))
         self.highlight_band.setWidth(5)
         canvas.currentLayerChanged.connect(self.__set_current_layer)
+        self.path_relations = FlightRelationManager()
 
     def __connect_signals(self):
         """Connect signals to event handlers."""
@@ -75,17 +79,52 @@ class CurveDrawingTool(QgsMapTool):
         self.path_editor.event_input_failed.connect(
             self.__write_log_message__)
 
+        self.path_editor.relatedPathChanged.connect(self.__onRelationChanged)
+
+        # self.flight_manager.flight_path_changed.connect(
+        #     self.__render_path)
+    def __onRelationChanged(self, relation: FlightRelation):
+        """
+        Handle the event when the relation between two paths is changed.
+        Args:
+            relation (FlightRelation): The relation between two paths.
+        """
+        canvas = self.canvas()
+        assert canvas, "Canvas must be initialized."
+        assert self.flight_manager, "Flight manager must be initialized."
+        id = get_layer_id_from_name(canvas, relation.id)
+        if id is None:
+            return
+        if id not in self.flight_manager:
+            return
+        relation.id = canvas.currentLayer().id()  # type: ignore
+        self.path_relations.add_relation(id, new_relation=relation)
+        self.__modify_path(self.flight_manager.path())
+
     def __lazy_load_objects(self, point: QgsPoint | None = None):
         """Connect signals to event handlers."""
 
-        if self.event_editor is None:
-            self.event_editor = FlightEventEditor()
-        if self.timeline is None:
-            self.timeline = FlightEventTimeline()
         if self.flight_manager is None:
             self.flight_manager = FlightPathHandler()
+
+        canvas = self.canvas()
+        assert canvas, "Canvas must be initialized."
+        window = canvas.window()
+        assert window, "Window must be initialized."
+
         if self.path_editor is None:
             self.path_editor = FlightPathEditor(point)
+            window.addDockWidget(Qt.RightDockWidgetArea, self.path_editor)
+
+        if self.event_editor is None:
+            self.event_editor = FlightEventEditor()
+            window.addDockWidget(Qt.RightDockWidgetArea, self.event_editor)
+            self.event_editor.hide()
+
+        if self.timeline is None:
+            self.timeline = FlightEventTimeline()
+            window.addDockWidget(Qt.BottomDockWidgetArea, self.timeline)
+            self.timeline.hide()
 
         self.__connect_signals()
 
@@ -119,18 +158,37 @@ class CurveDrawingTool(QgsMapTool):
         assert self.timeline is not None
         assert self.event_editor is not None
         assert self.flight_manager, "Flight manager must be initialized."
-        assert self.path_editor is not None
-        self.flight_manager.set_current_id(layer.id())
-        if layer.id() not in self.flight_manager:
+        assert self.path_editor is not None,  "Path editor must be initialized."
+        layer_id = layer.id()
+        layers = self.flight_manager.get_layers()
+        if layer_id in layers:
+            layers.remove(layer_id)
+
+        self.flight_manager.set_current_id(layer_id)
+        self.path_editor.set_availiable_layer_names(
+            [LayerID(*layer) for layer in zip(
+                layers,
+                get_layer_names_from_ids(
+                    self.canvas(),
+                    layers
+                )
+            )]
+        )
+
+        if layer_id not in self.flight_manager:
             self.event_editor.hide()
             self.path_editor.clear(True)
             self.timeline.hide()
-        else:
-            self.__modify_path(self.flight_manager.path())
-            self.path_editor.set_path(self.flight_manager.path())
+            self.timeline.clear(layer.name())
+            return
 
+        self.timeline.render(
+            layer.name(),
+            self.flight_manager.paths()
+        )
         self.event_editor.refresh()
         self.__highlight_event_on_map(None)
+        self.__modify_path(self.flight_manager.path())
 
     def __write_log_message__(self, messageLevel: Qgis.MessageLevel, error_message: str) -> None:
         """
@@ -154,15 +212,19 @@ class CurveDrawingTool(QgsMapTool):
         assert self.flight_manager, "Flight manager must be initialized."
         self.render(currentLayer)
         self.timeline.render(
-            currentLayer.name(), self.flight_manager.paths(currentLayer.id()))
+            currentLayer.name(),
+            self.flight_manager.paths(
+                currentLayer.id()
+            )
+        )
 
     def __modify_path(self, path: FlightPath) -> None:
         """Add a new FlightPath to the Gantt chart.
 
         Note:
-            This method is called when the user has finished drawing the first path.
+            This method is called when the user has finished modifying a path.
         Args:
-            path (FlightPath): The new FlightPath to add.
+            path (FlightPath): A modified or a new FlightPath to add.
         """
         canvas = self.iface.mapCanvas()
         assert canvas, "Canvas must be initialized."
@@ -173,19 +235,40 @@ class CurveDrawingTool(QgsMapTool):
         assert self.timeline is not None, "Timeline must be initialized."
         assert self.event_editor is not None, "Event editor must be initialized."
         self.flight_manager.set_current_id(layer_id)
+        parent_id = self.path_relations.get_parent(layer_id)
         if layer_id in self.flight_manager:
-            self.flight_manager.modify_path(path)
+            if not parent_id:
+                # paths with parents should not be modified
+                self.flight_manager.modify_path(path)
+
+                # if path has a child, modify the child as well
+                relation = self.path_relations[layer_id]
+                if relation is not None:
+                    related_path = path - relation
+                    related_layer = get_layer_from_id(canvas, relation.id)
+                    if related_layer is not None:
+                        self.flight_manager.set_current_id(related_layer.id())
+                        self.flight_manager.modify_path(related_path)
+                        self.render(related_layer)
+                        # reset the current layer to the original layer
+                        self.flight_manager.set_current_id(layer_id)
+            else:
+                # current path is a child of another path
+                relation = self.path_relations[parent_id]
+                related_path = self.flight_manager.path(parent_id) - relation
+                self.flight_manager.modify_path(related_path)
+
         else:
             self.flight_manager.add_path(path)
         self.__render_path()
+        self.path_editor.set_path(  # type: ignore
+            self.flight_manager.path(layer_id),
+            self.path_relations[parent_id],
+            get_layer_name_from_id(canvas, parent_id)
+        )
 
-        if not self.event_editor.isVisible():
-            canvas.window().addDockWidget(Qt.RightDockWidgetArea, self.event_editor)
-            self.event_editor.show()
-
-        if not self.timeline.isVisible():
-            canvas.window().addDockWidget(Qt.BottomDockWidgetArea, self.timeline)
-            self.timeline.show()
+        self.event_editor.show()
+        self.timeline.show()
 
     def __remove_event(self, flight_event: FlightEvent) -> None:
         """Callback for when events are to be removed."""
@@ -277,10 +360,11 @@ class CurveDrawingTool(QgsMapTool):
             point.setZ(1000.0)
             if self.path_editor is None:
                 self.__lazy_load_objects(point)
-
-                canvas.window().addDockWidget(Qt.RightDockWidgetArea, self.path_editor)
             else:
-                self.path_editor.setPoint(point)
+                currentLayer = canvas.currentLayer()
+                assert currentLayer, "Current layer must be initialized."
+                if not self.path_relations.has_parent(currentLayer.id()):
+                    self.path_editor.set_point(point)
 
     def __load_paths_from_project(self) -> None:
         """Load paths from a QGIS project.
@@ -305,9 +389,6 @@ class CurveDrawingTool(QgsMapTool):
             canvas.setLayers(project.mapLayers().values())
             canvas.setCurrentLayer(
                 project.mapLayer(self.flight_manager.currentId))
-            canvas.window().addDockWidget(Qt.RightDockWidgetArea, self.path_editor)
-            canvas.window().addDockWidget(Qt.RightDockWidgetArea, self.event_editor)
-            canvas.window().addDockWidget(Qt.BottomDockWidgetArea, self.timeline)
 
         else:
             self.__write_log_message__(
@@ -329,3 +410,65 @@ class CurveDrawingTool(QgsMapTool):
         else:
             self.__write_log_message__(
                 Qgis.MessageLevel.Warning, "Failed to save paths to project.")
+
+
+def get_layer_names_from_ids(canvas: QgsMapCanvas, layer_ids: list[str]) -> list[str]:
+    """Get layer names from layer ids.
+
+    Args:
+        layer_ids (list[str]): The layer ids to get names from.
+
+    Returns:
+        list[str]: The layer names.
+    """
+    return [get_layer_name_from_id(canvas, id) for id in layer_ids]  # type: ignore # nopep8
+
+
+def get_layer_from_id(canvas: QgsMapCanvas, layer_id: str | None) -> QgsMapLayer | None:
+    """Get layer names from layer ids.
+
+    Args:
+        layer_ids (list[str]): The layer ids to get names from.
+
+    Returns:
+        list[str]: The layer names.
+    """
+    if layer_id is None:
+        return None
+    layers = canvas.layers()
+    ret = None
+    for layer in layers:
+        if layer.id() == layer_id:
+            ret = layer
+            break
+    return ret
+
+
+def get_layer_id_from_name(canvas: QgsMapCanvas, layer_name: str) -> str | None:
+    """Get layer id from layer name.
+    Args:
+        layer_name (str): The layer name to get id from.
+    Returns:
+         str: The layer id.
+    """
+    layers = canvas.layers()
+    for layer in layers:
+        if layer.name() == layer_name:
+            return layer.id()
+    return None
+
+
+def get_layer_name_from_id(canvas: QgsMapCanvas, layer_id: str | None) -> str | None:
+    """Get layer name from layer id.
+    Args:
+        layer_id (str): The layer id to get name from.
+    Returns:
+         str: The layer name.
+    """
+    if layer_id is None:
+        return None
+    layers = canvas.layers()
+    for layer in layers:
+        if layer.id() == layer_id:
+            return layer.name()
+    return None

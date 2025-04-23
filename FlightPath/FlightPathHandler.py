@@ -109,6 +109,10 @@ class FlightPathHandler(QObject):
 
         return True
 
+    def get_layers(self) -> list[str]:
+        """Return a list of layer ids."""
+        return list(self.flight_paths.keys())
+
     def __getitem__(self, layer_id) -> FlightPath:
         """Return a FlightPath based on `layer_id`."""
         return self.path(layer_id)

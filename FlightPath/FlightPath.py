@@ -10,6 +10,7 @@ from Units.Velocity import Velocity
 from Units import Position
 from FlightPath.FlightEvent import FlightEvent
 from .curve_calculations import rotationMatrix
+from FlightPath.FlightRelation import FlightRelation
 
 
 class FlightPath():
@@ -307,6 +308,14 @@ class FlightPath():
         """Return the flight event at the specified index."""
         return self.events()[index]
 
+    def __eq__(self, value: object) -> bool:
+        if not isinstance(value, FlightPath):
+            return False
+        return (np.allclose(self.initial_position, value.initial_position)
+                and self.initial_velocity == value.initial_velocity
+                and np.allclose(self.R, value.R)
+                and self.ptype == value.ptype)
+
     @classmethod
     def from_dict(cls, json_data: dict) -> 'FlightPath':
         """
@@ -344,3 +353,40 @@ class FlightPath():
                 fp.add_event(event)
 
         return fp
+
+    def __sub__(self, other: object) -> 'FlightPath':
+        """
+        Subtracts another FlightPath from this one.
+        Args:
+            other (`FlightPath` | `FlightRelation`): The FlightPath to subtract.
+        Returns:
+            FlightPath: A new FlightPath representing the difference between the two FlightPaths.
+        Raises:
+            TypeError: If the other object is not a FlightPath or a FlightRelation.
+        Note:
+            The subtraction operation using two `FlightPaths` is performed in-place, meaning that the original FlightPath is modified.
+            Modifies position, velocity, and R of self.
+            Using `FlightRelation` will return a new FlightPath, without any events.
+            This should only be used to modify a FlightPath later, using `FlightPathManager.modify_path()`.
+        """
+        if isinstance(other, FlightRelation):
+            initial_position = self.initial_position + self.R @ other.translation_vector()
+            initial_velocity = other.velocity() + Velocity(
+                self.initial_velocity.velocity,
+                self.initial_velocity.vtype
+            )
+
+            path = FlightPath(
+                initial_position,
+                initial_velocity
+            )
+            path.R = self.R @ other.rotation()
+            return path
+        if not isinstance(other, FlightPath):
+            raise TypeError(
+                "Subtraction can only be performed between two FlightPaths or a FlightPath and a FlightRelation.")
+
+        self.initial_position @= other.initial_position
+        self.initial_velocity += other.initial_velocity
+        self.R @= other.R
+        return self

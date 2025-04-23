@@ -324,6 +324,10 @@ class FlightEventTimeline(QgsDockWidget):
         self.current_event = event
         self.eventSelectionChanged.emit(event)
 
+    def clear(self, name: str):
+        """Clear the flight events table and update the display."""
+        self.render(name, [])
+
     def render(self, name: str, paths: list[FlightPath]):
         """
         Refresh the flight events table and update the display.
@@ -337,12 +341,13 @@ class FlightEventTimeline(QgsDockWidget):
     def __refresh_table(self, paths: list[FlightPath]):
         """Refresh the flight events table and update the display."""
         self.timeline_view.clear()
-        if not paths[0]:
+        if not paths or not paths[0]:
             self.__add_t0_marker()
-        for row, path in enumerate(paths):
-            path_duration = path.duration()
-            for event in path:
-                self.__add_event_rectangle(row, event, path_duration)
+        else:
+            for row, path in enumerate(paths):
+                path_duration = path.duration()
+                for event in path:
+                    self.__add_event_rectangle(row, event, path_duration)
         self.timeline_view.auto_scale()
 
     def __add_event_rectangle(self, row: int, event: FlightEvent, duration: int):

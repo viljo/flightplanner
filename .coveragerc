@@ -10,3 +10,5 @@
         **/tests/*
         **/conftest.py
         **/__init__.py
+        FlightPath/unit_conversion_functions.py
+        FlightPath/CurveParameters.py
