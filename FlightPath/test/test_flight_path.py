@@ -3,6 +3,7 @@
 import math
 import numpy as np
 import pytest
+from FlightPath.FlightRelation import FlightRelation
 from Units.Velocity import Velocity
 from FlightPath.curve_calculations import rotationMatrix
 from FlightPath import FlightPath, FlightEvent
@@ -979,3 +980,21 @@ def test_flight_path_add_same_event_twice_does_not_change_flight_path():
     FP.add_event(FE1)
     FP.add_event(FE1)
     assert len(FP) == 1
+
+
+def test_subtract_relation_from_path_returns_path():
+    FP = FlightPath(initial_position=np.array(
+        [[3.78], [-432.0], [400.2]]), initial_velocity=Velocity(150))
+    DISTANCE = 100
+    relation = FlightRelation(
+        "id",
+        {
+            FlightRelation.Type.BY_DISTANCE: DISTANCE,
+            FlightRelation.Type.BY_ASPECT_ANGLE: math.radians(90)
+        }
+    )
+    FP_delta = FP - relation
+    assert np.allclose(
+        FP_delta.initial_position,
+        FP.initial_position + FP.R @ relation.translation_vector()
+    )

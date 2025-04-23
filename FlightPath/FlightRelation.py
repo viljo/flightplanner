@@ -1,0 +1,103 @@
+from dataclasses import dataclass, field
+from enum import Flag, auto
+
+import numpy as np
+from Units import Velocity
+from qgis.core import QgsPoint
+
+
+@dataclass
+class FlightRelation:
+    """
+    A class that represents a relation between two layers.
+    """
+    class Type(Flag):
+        BY_DISTANCE = auto()
+        BY_TIME = auto()
+        BY_SPEED = auto()
+        BY_ROTATION = auto()
+        BY_ASPECT_ANGLE = auto()
+        BY_SIDE_ANGLE = auto()
+        BY_DELTA_HEIGHT = auto()
+        BY_COURSE_DIFFERENCE = auto()
+
+    id: str
+    value: dict[Type, QgsPoint | float | int | np.ndarray |
+                Velocity] = field(default_factory=dict)
+
+    def velocity(self) -> Velocity:
+        """Get the velocity of the relation."""
+        if self.Type.BY_SPEED in self.value:
+            return self.value[self.Type.BY_SPEED]
+        return Velocity(0)
+
+    def translation_vector(self) -> np.ndarray:
+        """Get the delta position vector based on 3D distance, delta height, and side angle."""
+        distance_3d = self.distance()
+        delta_h = self.delta_height()
+        aa = np.radians(self.aspect_angle())
+        distance_2d = np.sqrt(distance_3d**2 - delta_h**2)
+        return np.array(
+            [
+                [distance_2d*np.cos(aa)],
+                [distance_2d*np.sin(aa)],
+                [delta_h],
+            ]
+        )
+
+    def __value(self, key: Type, default):
+        if key in self.value:
+            return self.value[key]
+        return default
+
+    def rotation(self) -> np.ndarray:
+        """Get the rotation of the relation."""
+        return self.__value(self.Type.BY_ROTATION, np.eye(3))
+
+    def inclination(self) -> float:
+        """Get the inclination of the relation."""
+        if self.Type.BY_ROTATION in self.value:
+            ret = np.arcsin(self.rotation()[2, 2])
+            return ret
+        return 0
+
+    def heading(self) -> float:
+        """Get the inclination of the relation."""
+        return np.arccos(self.rotation()[0, 0])
+
+    def distance(self) -> int:
+        """Get the distance in 2D of the relation."""
+        return self.__value(self.Type.BY_DISTANCE, 0)
+
+    def delta_height(self) -> float:
+        """Get the delta height of the relation."""
+        return self.__value(self.Type.BY_DELTA_HEIGHT, 0.0)
+
+    def time(self) -> int:
+        """Get the time of the relation."""
+        return self.__value(self.Type.BY_TIME, 0)
+
+    def aspect_angle(self) -> float:
+        """Get the aspect angle of the relation."""
+        return self.__value(self.Type.BY_ASPECT_ANGLE, 0.0)
+
+    def side_angle(self) -> float:
+        """Get the side angle of the relation."""
+        return self.__value(self.Type.BY_SIDE_ANGLE, 0.0)
+
+    def course_difference(self) -> float:
+        """Get the course difference of the relation."""
+        return self.__value(self.Type.BY_COURSE_DIFFERENCE, 0.0)
+
+    def __str__(self) -> str:
+        """Get the string representation of the relation."""
+        return f"Relation: {self.id}"
+
+    def __eq__(self, other: object) -> bool:
+        """Check if the relation is equal to another object."""
+        if isinstance(other, FlightRelation):
+            return self.id == other.id
+        if isinstance(other, str):
+            return self.id == other
+        raise TypeError(
+            f"Cannot compare {type(other)} to FlightRelation")
