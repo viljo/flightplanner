@@ -40,6 +40,13 @@ class FlightRelationManager:
         """
         return relation in self.path_relations
 
+    def has_parent(self, relation: str) -> bool:
+        """Check if the `relation` has a parent.
+        Returns:
+            bool: True if the relation has a parent, False otherwise.
+        """
+        return self.get_parent(relation) is not None
+
     def get_parent(self, relation: str) -> str | None:
         """Get the parent that contain `relation`.
 
