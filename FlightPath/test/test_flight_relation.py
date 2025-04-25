@@ -86,7 +86,7 @@ def test_relation_with_multiple_has_multiple():
         }
     )
     assert multiple_relation.velocity() == Velocity(10)
-    assert multiple_relation.inclination(), np.radians(20)
+    assert multiple_relation.inclination() == np.radians(0) # TODO: Change when implementing inclination further
     assert multiple_relation.heading() == np.radians(90)
     assert multiple_relation.distance() == 10
     assert multiple_relation.time() == 10

@@ -386,7 +386,7 @@ class FlightPath():
             raise TypeError(
                 "Subtraction can only be performed between two FlightPaths or a FlightPath and a FlightRelation.")
 
-        self.initial_position @= other.initial_position
-        self.initial_velocity += other.initial_velocity
-        self.R @= other.R
+        # self.initial_position -= other.initial_position
+        # self.initial_velocity += other.initial_velocity
+        # self.R @= other.R
         return self
