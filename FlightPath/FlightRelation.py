@@ -57,7 +57,8 @@ class FlightRelation:
     def inclination(self) -> float:
         """Get the inclination of the relation."""
         if self.Type.BY_ROTATION in self.value:
-            ret = np.arcsin(self.rotation()[2, 2])
+            # TODO: Implement when adding support for inclination in a relation
+            ret = 0
             return ret
         return 0
 
