@@ -164,7 +164,11 @@ class Track():
                 else:
                     position -= 0.1
                 next_point = self.main_line.interpolatePoint(position)
-                assert next_point is not None
+                if next_point is None:
+                    # The projection of the line in the plotting x,y plane is too
+                    # short for timelines - return "empty" timeline
+                    return [QgsPointXY(current_point.x(),current_point.y()),
+                             QgsPointXY(current_point.x(),current_point.y())]
 
                 marker_width = calculate_marker_width(50)
 
