@@ -2,7 +2,7 @@ from dataclasses import dataclass, field
 from enum import Flag, auto
 
 import numpy as np
-from Units import Velocity
+from Units import Rotation, Velocity
 from Units.Distance import Distance
 from qgis.core import QgsPoint
 
@@ -26,12 +26,6 @@ class FlightRelation:
     value: dict[Type, QgsPoint | float | int | np.ndarray |
                 Velocity | Distance] = field(default_factory=dict)
 
-    def velocity(self) -> Velocity:
-        """Get the velocity of the relation."""
-        if self.Type.BY_SPEED in self.value:
-            return self.value[self.Type.BY_SPEED]
-        return Velocity(0)
-
     def translation_vector(self) -> np.ndarray:
         """Get the delta position vector based on 3D distance, delta height, and side angle."""
         distance_3d = self.distance().as_meters()
@@ -51,6 +45,10 @@ class FlightRelation:
             return self.value[key]
         return default
 
+    def velocity(self) -> Velocity:
+        """Get the velocity of the relation."""
+        return self.__value(self.Type.BY_SPEED, Velocity(0))
+
     def rotation(self) -> np.ndarray:
         """Get the rotation of the relation."""
         return self.__value(self.Type.BY_ROTATION, np.eye(3))
@@ -64,7 +62,7 @@ class FlightRelation:
 
     def heading(self) -> float:
         """Get the inclination of the relation."""
-        return np.arccos(self.rotation()[0, 0])
+        return Rotation.rotation_to_degrees(self.rotation())
 
     def distance(self) -> Distance:
         """Get the distance in 3D of the relation."""
@@ -84,11 +82,19 @@ class FlightRelation:
 
     def side_angle(self) -> float:
         """Get the side angle of the relation."""
-        return self.__value(self.Type.BY_SIDE_ANGLE, 0.0)
+        return self.heading()
+
+    def is_side_angle(self) -> bool:
+        """Get the side angle of the relation."""
+        return self.__value(self.Type.BY_SIDE_ANGLE, False)
+
+    def is_course_difference(self) -> bool:
+        """Get the course difference of the relation."""
+        return self.__value(self.Type.BY_COURSE_DIFFERENCE, False)
 
     def course_difference(self) -> float:
         """Get the course difference of the relation."""
-        return self.__value(self.Type.BY_COURSE_DIFFERENCE, 0.0)
+        return self.heading()
 
     def __str__(self) -> str:
         """Get the string representation of the relation."""

@@ -29,7 +29,7 @@ def test_add_path_adds_path(default_flight_path_editor: FlightPathEditor, defaul
     assert default_flight_path_editor.velocity_input.velocity(
     ) == default_flight_path.initial_velocity
     # rotation is True North, but qgis uses angle fromm x-axis
-    assert default_flight_path_editor.heading.text() == "0"
+    assert default_flight_path_editor.heading.text() == "0.00"
     assert default_flight_path_editor.position_input.x_input.text() == "100.00000"
     assert default_flight_path_editor.position_input.y_input.text() == "0.00000"
     assert default_flight_path_editor.position_input.z_input.text() == "0.00000"
