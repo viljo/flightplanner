@@ -6,12 +6,13 @@ and editing the FlightPath properties.
 """
 from dataclasses import dataclass
 import numpy as np
+from FlightPath.Widgets.Components.DistanceInput import DistanceInput
 from FlightPath.curve_calculations import rotationMatrix
 from FlightPath.TrackSymbolizer import TrackType
 from Units.Position import Position
 from Units import Rotation
 from qgis.PyQt.QtCore import pyqtSignal, Qt
-from qgis.PyQt.QtGui import (QIntValidator
+from qgis.PyQt.QtGui import (QIntValidator, QDoubleValidator
                              )
 
 from qgis.PyQt.QtWidgets import (QWidget,
@@ -70,16 +71,12 @@ class RelationWidget(QWidget):
         self.layout.addRow("Aspect Angle [deg]", self.aspect_angle_input)
         self.aspect_angle_input.setText("90")
 
-        self.distance_input = QLineEdit()
-        self.distance_input.setValidator(QIntValidator())
-        self.distance_input.setText("200")
-        self.layout.addRow("Distance [m]", self.distance_input)
+        self.distance_input = DistanceInput(QDoubleValidator())
+        self.layout.addRow("Distance", self.distance_input)
 
-        self.delta_height_input = QLineEdit()
-        self.delta_height_input.setValidator(QIntValidator(10000, 10000))
-        self.delta_height_input.setText("0")
-        self.delta_height_input.setEnabled(False)
-        self.layout.addRow("Delta Height [m]", self.delta_height_input)
+        self.delta_height_input = DistanceInput(QIntValidator(-10000, 10000))
+        self.delta_height_input.set_enabled(False)
+        self.layout.addRow("Delta Height", self.delta_height_input)
 
         self.time_input = QLineEdit()
         self.time_input.setValidator(QIntValidator())
@@ -117,8 +114,8 @@ class RelationWidget(QWidget):
                 {
                     # FlightRelation.Type.BY_SPEED: self.veloctiy_input.velocity(),
                     FlightRelation.Type.BY_ROTATION: R,
-                    FlightRelation.Type.BY_DISTANCE: widget_to_float(self.distance_input),
-                    FlightRelation.Type.BY_DELTA_HEIGHT: 0,
+                    FlightRelation.Type.BY_DISTANCE: self.distance_input.get_distance(),
+                    FlightRelation.Type.BY_DELTA_HEIGHT: self.delta_height_input.get_distance(),
                     # FlightRelation.Type.BY_TIME: widget_to_int(self.time_input),
                     FlightRelation.Type.BY_ASPECT_ANGLE: widget_to_float(self.aspect_angle_input),
                 }
@@ -130,7 +127,7 @@ class RelationWidget(QWidget):
         self.veloctiy_input.clear()
         self.course_difference_input.setText("0")
         self.inclination_input.setText("0")
-        self.distance_input.setText("200")
+        self.distance_input.clear()
         self.time_input.setText("0")
         self.aspect_angle_input.setText("90")
 
@@ -146,10 +143,10 @@ class RelationWidget(QWidget):
             f"{np.degrees(relation.course_difference()): .2f}")
         self.inclination_input.setText(
             f"{np.degrees(relation.inclination()):.2f}")
-        self.distance_input.setText(f"{relation.distance():.2f}")
+        self.distance_input.set_distance(relation.distance())
         self.time_input.setText(f"{relation.time()}")
         self.aspect_angle_input.setText(f"{relation.aspect_angle():.2f}")
-        self.delta_height_input.setText(f"{relation.delta_height():.2f}")
+        self.delta_height_input.set_distance(relation.delta_height())
 
 
 class FlightPathEditor(QgsDockWidget):

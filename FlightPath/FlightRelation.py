@@ -3,6 +3,7 @@ from enum import Flag, auto
 
 import numpy as np
 from Units import Velocity
+from Units.Distance import Distance
 from qgis.core import QgsPoint
 
 
@@ -23,7 +24,7 @@ class FlightRelation:
 
     id: str
     value: dict[Type, QgsPoint | float | int | np.ndarray |
-                Velocity] = field(default_factory=dict)
+                Velocity | Distance] = field(default_factory=dict)
 
     def velocity(self) -> Velocity:
         """Get the velocity of the relation."""
@@ -33,8 +34,8 @@ class FlightRelation:
 
     def translation_vector(self) -> np.ndarray:
         """Get the delta position vector based on 3D distance, delta height, and side angle."""
-        distance_3d = self.distance()
-        delta_h = self.delta_height()
+        distance_3d = self.distance().as_meters()
+        delta_h = self.delta_height().as_meters()
         aa = np.radians(self.aspect_angle())
         distance_2d = np.sqrt(distance_3d**2 - delta_h**2)
         return np.array(
@@ -57,7 +58,7 @@ class FlightRelation:
     def inclination(self) -> float:
         """Get the inclination of the relation."""
         if self.Type.BY_ROTATION in self.value:
-            ret = np.arcsin(self.rotation()[2, 2])
+            ret = 0
             return ret
         return 0
 
@@ -65,13 +66,13 @@ class FlightRelation:
         """Get the inclination of the relation."""
         return np.arccos(self.rotation()[0, 0])
 
-    def distance(self) -> int:
-        """Get the distance in 2D of the relation."""
-        return self.__value(self.Type.BY_DISTANCE, 0)
+    def distance(self) -> Distance:
+        """Get the distance in 3D of the relation."""
+        return self.__value(self.Type.BY_DISTANCE, Distance(0))
 
-    def delta_height(self) -> float:
+    def delta_height(self) -> Distance:
         """Get the delta height of the relation."""
-        return self.__value(self.Type.BY_DELTA_HEIGHT, 0.0)
+        return self.__value(self.Type.BY_DELTA_HEIGHT, Distance(0))
 
     def time(self) -> int:
         """Get the time of the relation."""
