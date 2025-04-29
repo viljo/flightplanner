@@ -2,6 +2,7 @@ import pytest
 import numpy as np
 from FlightPath.FlightRelation import FlightRelation
 from FlightPath.curve_calculations import rotationMatrix
+from Units.Distance import Distance
 from Units.Velocity import Velocity
 
 
@@ -37,9 +38,9 @@ def test_relative_position_without_angle_of_attack_only_moves_y():
     relative_position = FlightRelation(
         DEFAULT_ID,
         {
-            FlightRelation.Type.BY_DISTANCE: 30,
+            FlightRelation.Type.BY_DISTANCE: Distance(30, Distance.Unit.METERS),
             FlightRelation.Type.BY_ASPECT_ANGLE: np.radians(90),
-            FlightRelation.Type.BY_DELTA_HEIGHT: 20,
+            FlightRelation.Type.BY_DELTA_HEIGHT: Distance(20, Distance.Unit.METERS),
         }
     )
     assert np.allclose(
@@ -53,9 +54,9 @@ def test_relative_position_with_angle_of_attack_and_negative_height_only_moves_y
     relative_position = FlightRelation(
         DEFAULT_ID,
         {
-            FlightRelation.Type.BY_DISTANCE: 200,
+            FlightRelation.Type.BY_DISTANCE: Distance(200, Distance.Unit.METERS),
             FlightRelation.Type.BY_ASPECT_ANGLE: np.radians(45),
-            FlightRelation.Type.BY_DELTA_HEIGHT: -100,
+            FlightRelation.Type.BY_DELTA_HEIGHT: Distance(-100, Distance.Unit.METERS),
         }
     )
     assert np.allclose(
@@ -80,13 +81,13 @@ def test_relation_with_multiple_has_multiple():
         {
             FlightRelation.Type.BY_SPEED: Velocity(10),
             FlightRelation.Type.BY_ROTATION: rotationMatrix(np.radians(90), np.radians(20)),
-            FlightRelation.Type.BY_DISTANCE: 10,
+            FlightRelation.Type.BY_DISTANCE: Distance(10, Distance.Unit.METERS),
             FlightRelation.Type.BY_TIME: 10,
             FlightRelation.Type.BY_ASPECT_ANGLE: np.radians(45),
         }
     )
     assert multiple_relation.velocity() == Velocity(10)
-    assert multiple_relation.inclination(), np.radians(20)
+    assert multiple_relation.inclination() == 0
     assert multiple_relation.heading() == np.radians(90)
     assert multiple_relation.distance() == 10
     assert multiple_relation.time() == 10
@@ -119,7 +120,7 @@ def test_relation_equal_to_other_id_retuns_false(empty_relation: FlightRelation)
     assert empty_relation != FlightRelation(
         "other_id",
         {
-            FlightRelation.Type.BY_DISTANCE: 10
+            FlightRelation.Type.BY_DISTANCE: Distance(10)
         }
     )
 
