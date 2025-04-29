@@ -262,12 +262,12 @@ def test_flight_path_to_dict():
         'start_time': 0,
         'end_time': 10,
         'velocity': {
-            'velocity': 50,
-            'vtype': Units.Velocity.Type.MS,
+            'value': 50,
+            'unit': Units.Velocity.Unit.MS,
         },
         'delta_velocity': {
-            'velocity': 0,
-            'vtype': Units.Velocity.Type.MS,
+            'value': 0,
+            'unit': Units.Velocity.Unit.MS,
         },
         'R':  [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
         'delta_elevation': 0,
@@ -285,12 +285,12 @@ def test_flight_path_from_dict():
         'start_time': 0,
         'end_time': 10,
         'velocity': {
-            'velocity': 50,
-            'vtype': Units.Velocity.Type.MS,
+            'value': 50,
+            'unit': Units.Velocity.Unit.MS,
         },
         'delta_velocity': {
-            'velocity': 0,
-            'vtype': Units.Velocity.Type.MS,
+            'value': 0,
+            'unit': Units.Velocity.Unit.MS,
         },
         'R': [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
         'delta_elevation': 0,
@@ -352,14 +352,17 @@ def test_straight_negative_delta_velocity():
 
     assert length2d == length3d
     assert length2d == 450
+
+
 def test_flight_event_load_factor_straight_flight():
     start_time = 0
     end_time = 10
     velocity = Velocity(150)
     event = FlightEvent(start_time, end_time, velocity)
-    expected_load_factor = np.array([[0],[0],[1]])
+    expected_load_factor = np.array([[0], [0], [1]])
 
-    assert np.allclose(event.load_factor(),expected_load_factor)
+    assert np.allclose(event.load_factor(), expected_load_factor)
+
 
 def test_flight_event_load_factor_left_banked_turn():
     theta = 45
@@ -369,11 +372,12 @@ def test_flight_event_load_factor_left_banked_turn():
         velocity=Velocity(150),
         direction=FlightEvent.Direction.LEFT,
         theta=theta
-        )
-    expected_load_factor = np.array([[0],[0],[1/np.cos(event.theta)]])
-    
+    )
+    expected_load_factor = np.array([[0], [0], [1/np.cos(event.theta)]])
+
     assert np.shape(expected_load_factor) == np.shape(event.load_factor())
-    assert np.allclose(event.load_factor(),expected_load_factor)
+    assert np.allclose(event.load_factor(), expected_load_factor)
+
 
 def test_flight_event_load_factor_right_banked_turn():
     theta = 45
@@ -383,8 +387,8 @@ def test_flight_event_load_factor_right_banked_turn():
         velocity=Velocity(150),
         direction=FlightEvent.Direction.LEFT,
         theta=theta
-        )
-    expected_load_factor = np.array([[0],[0],[1/np.cos(event.theta)]])
-    
+    )
+    expected_load_factor = np.array([[0], [0], [1/np.cos(event.theta)]])
+
     assert np.shape(expected_load_factor) == np.shape(event.load_factor())
-    assert np.allclose(event.load_factor(),expected_load_factor)
+    assert np.allclose(event.load_factor(), expected_load_factor)

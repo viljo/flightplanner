@@ -7,7 +7,7 @@ import numpy as np
 class Velocity():
     """Wraps common velocity units and provides conversion methods."""
 
-    class Type(IntEnum):
+    class Unit(IntEnum):
         """Unit of velocity."""
         MS = 0
         FS = 1
@@ -31,34 +31,34 @@ class Velocity():
     MS_TO_MPH = 0.44704
     MS_TO_MACH = 343.0
 
-    def __init__(self, velocity: float, vtype: Type = Type.MS):
+    def __init__(self, velocity: float, unit: Unit = Unit.MS):
         """
         Initializes a `Velocity` object with the given velocity.
         Args:
             velocity (float): The velocity of the object.
-            vtype (Type): The type of the velocity unit.
+            unit (Type): The type of the velocity unit.
         """
 
-        self.vtype = vtype
-        self.velocity = velocity
+        self.unit = unit
+        self.value = velocity
 
     def as_meters_per_second(self) -> float:
         """
         Return the velocity in meters per second.
         """
-        if self.vtype == Velocity.Type.MS:
-            return self.velocity
-        if self.vtype == Velocity.Type.FS:
-            return self.velocity * self.MS_TO_FS
-        if self.vtype == Velocity.Type.KMH:
-            return self.velocity * self.MS_TO_KMH
-        if self.vtype == Velocity.Type.KNOTS:
-            return self.velocity * self.MS_TO_KNOTS
-        if self.vtype == Velocity.Type.MPH:
-            return self.velocity * self.MS_TO_MPH
-        if self.vtype == Velocity.Type.MACH:
-            return self.velocity * self.MS_TO_MACH
-        return self.velocity
+        if self.unit == Velocity.Unit.MS:
+            return self.value
+        if self.unit == Velocity.Unit.FS:
+            return self.value * self.MS_TO_FS
+        if self.unit == Velocity.Unit.KMH:
+            return self.value * self.MS_TO_KMH
+        if self.unit == Velocity.Unit.KNOTS:
+            return self.value * self.MS_TO_KNOTS
+        if self.unit == Velocity.Unit.MPH:
+            return self.value * self.MS_TO_MPH
+        if self.unit == Velocity.Unit.MACH:
+            return self.value * self.MS_TO_MACH
+        return self.value
 
     def as_feet_per_second(self) -> float:
         """
@@ -106,7 +106,7 @@ class Velocity():
         if isinstance(other, Velocity):
             return math.isclose(self.as_meters_per_second(), other.as_meters_per_second())
         if isinstance(other, (int, float)):
-            return math.isclose(self.velocity, other)
+            return math.isclose(self.value, other)
         if isinstance(other, np.ndarray) and other.shape == (3, 1):
             return math.isclose(self.as_meters_per_second(), other[0, 0])
         return False
@@ -125,8 +125,8 @@ class Velocity():
 
     def to_dict(self) -> dict:
         return {
-            'velocity': self.velocity,
-            'vtype': int(self.vtype)
+            'value': self.value,
+            'unit': int(self.unit)
         }
 
     @classmethod
@@ -139,24 +139,24 @@ class Velocity():
         Returns:
             Velocity: A Velocity object.
         """
-        if not all(key in dct for key in ('velocity', 'vtype')):
+        if not all(key in dct for key in ('value', 'unit')):
             raise ValueError("Invalid dictionary format")
-        return Velocity(dct['velocity'], Velocity.Type(dct['vtype']))
+        return Velocity(dct['value'], Velocity.Unit(dct['unit']))
 
 
-def __type_to_value__(self: Velocity, vtype: Velocity.Type):
+def __type_to_value__(self: Velocity, unit: Velocity.Unit):
     """Return the conversion method mapped to `Type`"""
-    if vtype == Velocity.Type.MS:
+    if unit == Velocity.Unit.MS:
         return self.as_meters_per_second()
-    if vtype == Velocity.Type.FS:
+    if unit == Velocity.Unit.FS:
         return self.as_feet_per_second()
-    if vtype == Velocity.Type.KMH:
+    if unit == Velocity.Unit.KMH:
         return self.as_kilometers_per_hour()
-    if vtype == Velocity.Type.KNOTS:
+    if unit == Velocity.Unit.KNOTS:
         return self.as_knots()
-    if vtype == Velocity.Type.MPH:
+    if unit == Velocity.Unit.MPH:
         return self.as_miles_per_hour()
-    if vtype == Velocity.Type.MACH:
+    if unit == Velocity.Unit.MACH:
         return self.as_mach()
 
 
@@ -164,14 +164,14 @@ def __arithmetic_operation__(left: Velocity, right: object, operation: Callable[
     """Return the result of `operation`, using `left` and `right`.
 
     Args:
-        left(Velocity): The left-hand object. The returned `Velocity` will have its vtype set to `left.vtype`.
+        left(Velocity): The left-hand object. The returned `Velocity` will have its unit set to `left.unit`.
         right(Velocity | int | float): The right-hand object used in the `operation`
         operation(Callable[[float, float], float]): The `operation` to be called using `left` and `right`.
         Most likely a lambda.
     """
     if isinstance(right, Velocity):
-        ret = operation(left.velocity, __type_to_value__(right, left.vtype))
-        return Velocity(ret, left.vtype)
+        ret = operation(left.value, __type_to_value__(right, left.unit))
+        return Velocity(ret, left.unit)
     if isinstance(right, (int, float)):
-        return Velocity(operation(left.velocity, right), left.vtype)
+        return Velocity(operation(left.value, right), left.unit)
     return NotImplemented

@@ -16,7 +16,7 @@ def default_flight_path_editor(qapp):
 
 @pytest.fixture
 def default_flight_path():
-    return FlightPath(Position.from_qgis_point(QgsPoint(100, 0)).to_ndarray(), Velocity(100, Velocity.Type.KMH))
+    return FlightPath(Position.from_qgis_point(QgsPoint(100, 0)).to_ndarray(), Velocity(100, Velocity.Unit.KMH))
 
 
 def test_setPoint_sets_point(default_flight_path_editor: FlightPathEditor):
