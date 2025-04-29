@@ -57,7 +57,6 @@ class RelationWidget(QWidget):
 
         self.course_difference_input = QLineEdit()
         self.course_difference_input.setValidator(QIntValidator(0, 360))
-        self.course_difference_input.setEnabled(False)
         self.layout.addRow(
             "Course Difference [deg]", self.course_difference_input)
 
@@ -117,7 +116,10 @@ class RelationWidget(QWidget):
                     FlightRelation.Type.BY_DISTANCE: self.distance_input.get_distance(),
                     FlightRelation.Type.BY_DELTA_HEIGHT: self.delta_height_input.get_distance(),
                     # FlightRelation.Type.BY_TIME: widget_to_int(self.time_input),
-                    FlightRelation.Type.BY_ASPECT_ANGLE: widget_to_float(self.aspect_angle_input),
+                    FlightRelation.Type.BY_ASPECT_ANGLE: widget_to_float(
+                        self.aspect_angle_input),
+                    FlightRelation.Type.BY_SIDE_ANGLE: False,
+                    FlightRelation.Type.BY_COURSE_DIFFERENCE: True,
                 }
             )
         )
@@ -139,8 +141,11 @@ class RelationWidget(QWidget):
             self.clear()
             return
         self.veloctiy_input.set_input(relation.velocity())
+        course_difference = relation.course_difference()
+        if course_difference < 0:
+            course_difference += 360
         self.course_difference_input.setText(
-            f"{np.degrees(relation.course_difference()): .2f}")
+            f"{course_difference:.2f}")
         self.inclination_input.setText(
             f"{np.degrees(relation.inclination()):.2f}")
         self.distance_input.set_distance(relation.distance())
@@ -237,11 +242,13 @@ class FlightPathEditor(QgsDockWidget):
         """
         self.current_path = path
         rotation: float = Rotation.rotation_to_degrees(path.R)
+        if rotation < 0:
+            rotation += 360
 
         self.velocity_input.set_input(path.initial_velocity)
         self.velocity_input.setEnabled(related_path is None)
 
-        self.heading.setText(f"{int(rotation)-90}")
+        self.heading.setText(f"{rotation-90:.2f}")
         self.heading.setEnabled(related_path is None)
 
         self.set_point(Position.from_ndarray(
@@ -261,7 +268,7 @@ class FlightPathEditor(QgsDockWidget):
         velocity = self.velocity_input.velocity()
         point = Position.from_qgis_point(
             self.position_input.position()).to_ndarray()
-        heading = np.radians(int(self.heading.text()))
+        heading = np.radians(float(self.heading.text()))
         new_path = None
         try:
             new_path = FlightPath(

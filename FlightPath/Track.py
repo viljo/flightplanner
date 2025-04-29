@@ -1,5 +1,7 @@
 import math
 
+import numpy as np
+
 from Units import Rotation
 from qgis.core import (QgsGeometry,
                        QgsPoint,
@@ -77,15 +79,22 @@ class Track():
         d = path[0].addon.value * \
             2 if path else 50
 
-        perp_heading = Rotation.rotation_to_radians(path.R) + math.radians(90)
+        diff_vector = path.R @ np.array([[0], [d], [0]])
+        neg_diff = path.initial_position - diff_vector
+        pos_diff = path.initial_position + diff_vector
 
-        x0, y0 = path.initial_position[0][0], path.initial_position[1][0]
-        x1 = x0 + d * math.cos(perp_heading)
-        y1 = y0 + d * math.sin(perp_heading)
-        x2 = x0 - d * math.cos(perp_heading)
-        y2 = y0 - d * math.sin(perp_heading)
-
-        return QgsLineString([QgsPoint(x1, y1), QgsPoint(x2, y2)])
+        return QgsLineString(
+            [
+                QgsPoint(
+                    neg_diff[0][0],
+                    neg_diff[1][0]
+                ),
+                QgsPoint(
+                    pos_diff[0][0],
+                    pos_diff[1][0]
+                )
+            ]
+        )
 
     def __apply_addons__(self, path: FlightPath) -> None:
         """
