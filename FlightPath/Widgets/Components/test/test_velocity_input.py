@@ -9,24 +9,24 @@ def default_velocity_input(qapp):
 
 
 def test_the_correct_type_is_selected(default_velocity_input):
-    default_velocity_input.set_input(Velocity(100, Velocity.Type.KMH))
+    default_velocity_input.set_input(Velocity(100, Velocity.Unit.KMH))
 
-    v = default_velocity_input.velocity()
-    assert v.velocity == 100
-    assert v.vtype == Velocity.Type.KMH
+    v: Velocity = default_velocity_input.velocity()
+    assert v.value == 100
+    assert v.unit == Velocity.Unit.KMH
 
 
 def test_set_input_selects_correct_type(default_velocity_input):
-    default_velocity_input.set_input(Velocity(100, Velocity.Type.KNOTS))
+    default_velocity_input.set_input(Velocity(100, Velocity.Unit.KNOTS))
 
-    v = default_velocity_input.velocity()
-    assert v.velocity == 100
-    assert v.vtype == Velocity.Type.KNOTS
+    v: Velocity = default_velocity_input.velocity()
+    assert v.value == 100
+    assert v.unit == Velocity.Unit.KNOTS
 
 
 def test_clear_resets_widget_state(default_velocity_input):
 
-    default_velocity_input.set_input(Velocity(100, Velocity.Type.KNOTS))
+    default_velocity_input.set_input(Velocity(100, Velocity.Unit.KNOTS))
     default_velocity_input.clear()
 
     assert int(default_velocity_input.velocity_input.text()) == 0
@@ -34,27 +34,27 @@ def test_clear_resets_widget_state(default_velocity_input):
 
 
 def test_velocity_is_zero_after_clear(default_velocity_input):
-    default_velocity_input.set_input(Velocity(100, Velocity.Type.KNOTS))
+    default_velocity_input.set_input(Velocity(100, Velocity.Unit.KNOTS))
     default_velocity_input.clear()
 
     assert default_velocity_input.velocity().is_zero()
 
 
 def test_is_zero_after_clear(default_velocity_input):
-    default_velocity_input.set_input(Velocity(100, Velocity.Type.KNOTS))
+    default_velocity_input.set_input(Velocity(100, Velocity.Unit.KNOTS))
     default_velocity_input.clear()
 
     assert default_velocity_input.is_zero()
 
 
 def test_velocity_is_zero_when_input_is_empty(default_velocity_input):
-    default_velocity_input.set_input(Velocity(0, Velocity.Type.KNOTS))
+    default_velocity_input.set_input(Velocity(0, Velocity.Unit.KNOTS))
     default_velocity_input.velocity_input.clear()
     assert default_velocity_input.velocity() == Velocity(0)
 
 
 def test_velocity_is_zero_when_input_is_disabled(default_velocity_input):
-    default_velocity_input.set_input(Velocity(0, Velocity.Type.KNOTS))
+    default_velocity_input.set_input(Velocity(0, Velocity.Unit.KNOTS))
     default_velocity_input.setEnabled(False)
     assert default_velocity_input.velocity() == Velocity(0)
 

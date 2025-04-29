@@ -207,7 +207,7 @@ def test_flight_path_handler_to_dict():
     dict_data = path_handler.to_dict()
     assert dict_data["current_id"] == path_layer.id()
     dict_path = dict_data["flight_paths"][path_layer.id()][0]
-    assert dict_path["initial_velocity"]["velocity"] == 200
+    assert dict_path["initial_velocity"]["value"] == 200
     assert len(dict_path["positive_flight_events"]) == 1
 
 
@@ -228,7 +228,7 @@ def test_flight_path_handler_from_dict():
                         "z": 30,
                         "crs": "EPSG:4326"
                     },
-                    "initial_velocity": {"velocity": 175, "vtype": Velocity.Type.MS},
+                    "initial_velocity": {"value": 175, "unit": Velocity.Unit.MS},
                     "R": [
                          [0, 0, 0],
                          [0, 0, 0],
@@ -260,7 +260,7 @@ def test_flight_path_handler_from_dict():
 
     assert path_handler.currentId == path_layer.id()
     assert handler_path.initial_velocity == 175
-    assert handler_path.initial_velocity == Velocity(175, Velocity.Type.MS)
+    assert handler_path.initial_velocity == Velocity(175, Velocity.Unit.MS)
     assert len(handler_path) == 4
     assert handler_path[0].start_time == -100
     assert handler_path[0].addon.value == 100
