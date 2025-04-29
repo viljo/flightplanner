@@ -239,7 +239,8 @@ class TimelineView(QGraphicsView):
                 this_item = item.parentItem()
 
             # Deselect event if it is selected
-            this_item.parentItem().set_selected(False)
+            for e in self.events():
+                e.set_selected(False)
             self.eventSelectionChanged.emit(None)
 
             if this_item.popup_side == FlightEventPopupBlock.PopupSide.LEFT:

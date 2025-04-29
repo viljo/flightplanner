@@ -97,33 +97,60 @@ class FlightByDuration(FlightEventInput):
 
     def load_event(self, event: FlightEvent | None = None):
         """Load an existing event into the form for editing, or clear for new event."""
-        self.current_event = event
-        if event:
-            self.start_time_input.setText(str(event.start_time))
-            self.start_time_input.setEnabled(True)
-            self.end_time_input.setText(str(event.end_time))
-            self.end_time_input.setEnabled(True)
-
-            if event.theta != 0:
-                self.planar_direction.set_input(event.theta, event.direction)
-                self.update_elevation_direction(event.direction)
-            elif event.delta_elevation != 0:
-                self.update_planar_direction(event.direction)
-                self.elevation_direction.set_input(
-                    event.delta_elevation, event.direction)
-            elif not event.delta_velocity.is_zero():
-                self.update_directions()
-                self.delta_velocity.set_input(event.delta_velocity)
-            self.addon_option.set_addon(event.addon)
-            self.panel_buttons.set_update_text()
-            self.panel_buttons.set_buttons_visible(
-                PanelButtons.Buttons.REMOVE, True)
-        else:
+        if not event:
             self.__clear__()
+            return
+        if event.etype != FlightEvent.Type.BY_DURATION:
+            return
+
+        self.current_event = event
+        self.start_time_input.setText(str(event.start_time))
+        self.start_time_input.setEnabled(True)
+        self.end_time_input.setText(str(event.end_time))
+        self.end_time_input.setEnabled(True)
+
+        if event.theta != 0:
+            self.planar_direction.set_input(event.theta, event.direction)
+            self.update_elevation_direction(event.direction)
+        elif event.delta_elevation != 0:
+            self.update_planar_direction(event.direction)
+            self.elevation_direction.set_input(
+                event.delta_elevation, event.direction)
+        elif not event.delta_velocity.is_zero():
+            self.update_directions()
+            self.delta_velocity.set_input(event.delta_velocity)
+        self.addon_option.set_addon(event.addon)
+        self.panel_buttons.set_update_text()
+        self.panel_buttons.set_buttons_visible(
+            PanelButtons.Buttons.REMOVE, True)
 
     def refresh(self):
         """Refresh the form to its initial state."""
         self.__clear__()
+
+    def prefill_event_time_before(self, event: FlightEvent):
+        super().prefill_event_time_before(event)
+        if event.isT0():
+            self.end_time_input.setText(str(event.start_time))
+            self.end_time_input.setEnabled(False)
+        elif event.isInPositiveTimeDomain():
+            self.start_time_input.setText(str(event.start_time))
+            self.start_time_input.setEnabled(False)
+        else:
+            self.end_time_input.setText(str(event.start_time))
+            self.end_time_input.setEnabled(False)
+
+    def prefill_event_time_after(self, event: FlightEvent):
+        super().prefill_event_time_after(event)
+        if event.isT0():
+            self.start_time_input.setText(str(event.end_time))
+            self.start_time_input.setEnabled(False)
+        elif event.isInPositiveTimeDomain():
+            self.start_time_input.setText(str(event.end_time))
+            self.start_time_input.setEnabled(False)
+        else:
+            self.end_time_input.setText(str(event.end_time))
+            self.end_time_input.setEnabled(False)
 
     def __cancelled(self):
         """Callback for when cancel button is clicked."""
