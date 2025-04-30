@@ -240,7 +240,6 @@ class FlightPathEditor(QgsDockWidget):
         Args:
             path (FlightPath): The flight path to edit.
         """
-        self.current_path = path
         rotation: float = Rotation.rotation_to_degrees(path.R)
         if rotation < 0:
             rotation += 360
