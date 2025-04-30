@@ -281,19 +281,18 @@ class FlightPathEditor(QgsDockWidget):
             self.event_input_failed.emit(Qgis.MessageLevel.Warning, str(e))
             return
 
-        if self.current_path != new_path:
+        if self.relation is not None:
+            self.relation.id = self.related_layer_input.currentText()
+            self.relatedPathChanged.emit(self.relation)
+
+        if self.current_path != new_path - self.relation:
             self.path_changed.emit(
                 new_path
             )
             self.current_path = new_path
         self.panel_buttons.set_update_text()
 
-        if self.relation is not None:
-            self.relation.id = self.related_layer_input.currentText()
-            self.relatedPathChanged.emit(
-                self.relation)
-            self.relation = None
-
+        self.relation = None
         self.track_type.setEnabled(False)
 
     def __cancel_path(self):
