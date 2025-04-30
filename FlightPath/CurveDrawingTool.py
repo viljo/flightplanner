@@ -237,6 +237,9 @@ class CurveDrawingTool(QgsMapTool):
             if not parent_id:
                 # paths with parents should not be modified
                 self.flight_manager.modify_path(path)
+                self.path_editor.set_path(  # type: ignore
+                    path
+                )
 
                 # if path has a child, modify the child as well
                 relation = self.path_relations[layer_id]
@@ -254,15 +257,15 @@ class CurveDrawingTool(QgsMapTool):
                 relation = self.path_relations[parent_id]
                 related_path = self.flight_manager.path(parent_id) - relation
                 self.flight_manager.modify_path(related_path)
+                self.path_editor.set_path(  # type: ignore
+                    related_path,
+                    relation,
+                    get_layer_name_from_id(canvas, parent_id)
+                )
 
         else:
             self.flight_manager.add_path(path)
         self.__render_path()
-        self.path_editor.set_path(  # type: ignore
-            self.flight_manager.path(layer_id),
-            self.path_relations[parent_id],
-            get_layer_name_from_id(canvas, parent_id)
-        )
 
         self.event_editor.show()
         self.timeline.show()
