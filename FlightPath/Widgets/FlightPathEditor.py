@@ -111,7 +111,7 @@ class RelationWidget(QWidget):
             FlightRelation(
                 "",
                 {
-                    # FlightRelation.Type.BY_SPEED: self.veloctiy_input.velocity(),
+                    FlightRelation.Type.BY_SPEED: self.veloctiy_input.velocity(),
                     FlightRelation.Type.BY_ROTATION: R,
                     FlightRelation.Type.BY_DISTANCE: self.distance_input.get_distance(),
                     FlightRelation.Type.BY_DELTA_HEIGHT: self.delta_height_input.get_distance(),
