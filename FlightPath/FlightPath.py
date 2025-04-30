@@ -322,6 +322,9 @@ class FlightPath():
                 and np.allclose(self.R, value.R)
                 and self.ptype == value.ptype)
 
+    def __ne__(self, value: object) -> bool:
+        return not self.__eq__(value)
+
     @classmethod
     def from_dict(cls, json_data: dict) -> 'FlightPath':
         """
