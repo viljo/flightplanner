@@ -367,17 +367,19 @@ class FlightPath():
         """
         Subtracts another FlightPath from this one.
         Args:
-            other (`FlightPath` | `FlightRelation`): The FlightPath to subtract.
+            other (`FlightPath` | `FlightRelation` | `None`): The FlightPath to subtract.
         Returns:
             FlightPath: A new FlightPath representing the difference between the two FlightPaths.
         Raises:
-            TypeError: If the other object is not a FlightPath or a FlightRelation.
+            TypeError: If the other object is not a `FlightPath`, a `FlightRelation`, or `None`.
         Note:
             The subtraction operation using two `FlightPaths` is performed in-place, meaning that the original FlightPath is modified.
             Modifies position, velocity, and R of self.
             Using `FlightRelation` will return a new FlightPath, without any events.
-            This should only be used to modify a FlightPath later, using `FlightPathManager.modify_path()`.
+            Subtracting a `FlightPath` with `None` return self.
         """
+        if other is None:
+            return self
         if isinstance(other, FlightRelation):
             initial_position = self.initial_position + self.R @ other.translation_vector()
             initial_velocity = other.velocity() + Velocity(
