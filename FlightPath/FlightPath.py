@@ -95,6 +95,7 @@ class FlightPath():
 
         previous_event_last_position = self.initial_position
         previous_event_rotation = self.R
+        previous_event_velocity = self.initial_velocity
 
         # The negative flight events are rendered from (0,0,0) with no inital rotataion so that the rotation
         # can be applied after moving the endpoint of the curve to (0,0,0). The initail point is then added to
@@ -103,6 +104,7 @@ class FlightPath():
             # Render all the events at (0,0) with no initial rotation
             event.set_initial_position(np.zeros((3, 1)))
             event.R = np.eye(3)
+            event.velocity = previous_event_velocity
             x, R = event.render_function()
             # Update R
             R = np.transpose(R)@previous_event_rotation
@@ -117,6 +119,7 @@ class FlightPath():
             # Update initial position and rotation of the event
             event.set_initial_position(x[:, 0].reshape((3, 1)))
             event.R = R
+            previous_event_velocity = event.end_velocity()
             # Add to list
             position_and_rotations.insert(0, (x, previous_event_rotation))
             # Update variables for next loop
@@ -126,17 +129,20 @@ class FlightPath():
         # Update variables for
         previous_event_last_position = self.initial_position
         previous_event_rotation = self.R
+        previous_event_velocity = self.initial_velocity
         # For the positive events, the rotation can be applied and kept track of during rendering
         for event in self.positive_flight_events:
             # Set initial conditions and render
             event.set_initial_position(previous_event_last_position)
             event.R = previous_event_rotation
+            event.velocity = previous_event_velocity
             x, R = event.render_function()
             # Update variables
             previous_event_rotation = R
             previous_event_last_position = x[:, -1].reshape((3, 1))
             # Add to list
             position_and_rotations.append((x, R))
+            previous_event_velocity = event.end_velocity()
 
         return position_and_rotations
 
