@@ -108,3 +108,6 @@ class FlightRelation:
             return self.id == other
         raise TypeError(
             f"Cannot compare {type(other)} to FlightRelation")
+
+    def __ne__(self, value: object) -> bool:
+        return not self.__eq__(value)
