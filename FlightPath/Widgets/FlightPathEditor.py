@@ -111,7 +111,7 @@ class RelationWidget(QWidget):
             FlightRelation(
                 "",
                 {
-                    # FlightRelation.Type.BY_SPEED: self.veloctiy_input.velocity(),
+                    FlightRelation.Type.BY_SPEED: self.veloctiy_input.velocity(),
                     FlightRelation.Type.BY_ROTATION: R,
                     FlightRelation.Type.BY_DISTANCE: self.distance_input.get_distance(),
                     FlightRelation.Type.BY_DELTA_HEIGHT: self.delta_height_input.get_distance(),
@@ -138,7 +138,6 @@ class RelationWidget(QWidget):
         Set the inputs of the widget.
         """
         if relation is None:
-            self.clear()
             return
         self.veloctiy_input.set_input(relation.velocity())
         course_difference = relation.course_difference()
@@ -201,8 +200,8 @@ class FlightPathEditor(QgsDockWidget):
 
         self.related_layer_input = QComboBox()
         self.related_layer_input.addItem("None")
-        self.related_layer_input.currentTextChanged.connect(
-            self.__onCurrentTextChanged)
+        self.related_layer_input.currentIndexChanged.connect(
+            self.__onCurrentIndexChanged)
         layout.addRow("Related Layer", self.related_layer_input)
 
         self.related_widget = RelationWidget()
@@ -240,7 +239,6 @@ class FlightPathEditor(QgsDockWidget):
         Args:
             path (FlightPath): The flight path to edit.
         """
-        self.current_path = path
         rotation: float = Rotation.rotation_to_degrees(path.R)
         if rotation < 0:
             rotation += 360
@@ -282,19 +280,18 @@ class FlightPathEditor(QgsDockWidget):
             self.event_input_failed.emit(Qgis.MessageLevel.Warning, str(e))
             return
 
-        if self.current_path != new_path:
+        if self.relation is not None:
+            self.relation.id = self.related_layer_input.currentText()
+            self.relatedPathChanged.emit(self.relation)
+
+        if self.current_path != new_path - self.relation:
             self.path_changed.emit(
                 new_path
             )
             self.current_path = new_path
         self.panel_buttons.set_update_text()
 
-        if self.relation is not None:
-            self.relation.id = self.related_layer_input.currentText()
-            self.relatedPathChanged.emit(
-                self.relation)
-            self.relation = None
-
+        self.relation = None
         self.track_type.setEnabled(False)
 
     def __cancel_path(self):
@@ -310,7 +307,6 @@ class FlightPathEditor(QgsDockWidget):
         self.track_type.setEnabled(clear_track_type)
         self.track_type.setCurrentIndex(0)
 
-    def __onCurrentTextChanged(self, text: str):
+    def __onCurrentIndexChanged(self, index: int):
         """Update the related layer input when the current text changes."""
-        self.related_widget.setVisible(text != "None")
-        self.related_widget.clear()
+        self.related_widget.setVisible(index > 0)

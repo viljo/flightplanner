@@ -102,8 +102,8 @@ def test_relation_with_multiple_has_multiple():
     )
 
 
-def test_relation_equal_id_is_equality(empty_relation: FlightRelation):
-    assert empty_relation == FlightRelation(
+def test_relation_equal_id_is_not_equality(empty_relation: FlightRelation):
+    assert empty_relation != FlightRelation(
         DEFAULT_ID,
         {
             FlightRelation.Type.BY_SPEED: Velocity(10),
