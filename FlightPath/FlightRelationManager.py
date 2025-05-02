@@ -60,6 +60,15 @@ class FlightRelationManager:
                 return p
         return None
 
+    def get_children(self, relation: str) -> list[FlightRelation]:
+        """Get the children of the `relation`.
+        Returns:
+            list[str]: The children of the `relation`.
+        """
+        if relation not in self:
+            return []
+        return self.path_relations[relation]
+
     def get_relation(self, relation: str) -> FlightRelation | None:
         """Get the parent that contain `relation`.
 
