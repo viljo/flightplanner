@@ -9,7 +9,7 @@ class FlightRelationManager:
     NO_RELATION = "None"
 
     def __init__(self):
-        self.path_relations: dict[str, FlightRelation] = {}
+        self.path_relations: dict[str, list[FlightRelation]] = {}
 
     def add_relation(self, parent_name: str, new_relation: FlightRelation):
         """Add a relation.
@@ -28,7 +28,14 @@ class FlightRelationManager:
         if new_relation.id == self.NO_RELATION:
             self.remove_relation(parent_name)
             return
-        self.path_relations[parent_name] = new_relation
+        if parent_name not in self.path_relations:
+            self.path_relations[parent_name] = [new_relation]
+        elif new_relation in self.path_relations[parent_name]:
+            # overwrite the relation
+            self.path_relations[parent_name][self.path_relations[parent_name].index(
+                new_relation)] = new_relation
+        else:
+            self.path_relations[parent_name].append(new_relation)
 
     def has_relation(self, relation: str) -> bool:
         """Check if the `relation` is parent to another layer
@@ -55,9 +62,10 @@ class FlightRelationManager:
         Returns:
             Optional[str]: The parent that contain `relation`.
         """
-        for p, r, in self.path_relations.items():
-            if r.id == relation:
-                return p
+        for p, relations, in self.path_relations.items():
+            for r in relations:
+                if r.id == relation:
+                    return p
         return None
 
     def get_children(self, relation: str) -> list[FlightRelation]:
