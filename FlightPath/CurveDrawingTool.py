@@ -242,19 +242,19 @@ class CurveDrawingTool(QgsMapTool):
                 self.flight_manager.modify_path(path)
 
                 # if path has a child, modify the child as well
-                relation = self.path_relations[layer_id]
-                if relation is not None:
+                for relation in self.path_relations.get_children(layer_id):
                     related_path = path - relation
                     related_layer = get_layer_from_id(canvas, relation.id)
                     if related_layer is not None:
-                        self.flight_manager.set_current_id(related_layer.id())
+                        self.flight_manager.set_current_id(
+                            related_layer.id())
                         self.flight_manager.modify_path(related_path)
                         self.render(related_layer)
                         # reset the current layer to the original layer
                         self.flight_manager.set_current_id(layer_id)
             else:
                 # current path is a child of another path
-                relation = self.path_relations[parent_id]
+                relation = self.path_relations[layer_id]
                 related_path = self.flight_manager.path(parent_id) - relation
                 self.flight_manager.modify_path(related_path)
 
@@ -263,7 +263,7 @@ class CurveDrawingTool(QgsMapTool):
         self.__render_path()
         self.path_editor.set_path(  # type: ignore
             self.flight_manager.path(layer_id),
-            self.path_relations[parent_id],
+            self.path_relations[layer_id],
             get_layer_name_from_id(canvas, parent_id)
         )
 
