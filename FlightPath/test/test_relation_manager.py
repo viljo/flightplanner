@@ -39,24 +39,25 @@ def test_set_relation_to_empty_id_does_nothing(default_relation: FlightRelation)
 
 def test_set_relation_relation_to_a_layer_id_sets_relation(default_manager: FlightRelationManager, default_relation: FlightRelation):
     default_manager.add_relation(SOME_ID, default_relation)
-    assert default_manager.get_relation(SOME_ID) == default_relation
+    assert default_manager.get_relation(
+        default_relation.id) == default_relation
 
 
 def test_set_valid_relation_to_none_clears_relation(default_manager: FlightRelationManager, default_relation: FlightRelation, none_relation: FlightRelation):
     default_manager.add_relation(SOME_ID, default_relation)
     default_manager.add_relation(SOME_ID, none_relation)
-    assert default_manager.get_relation(SOME_ID) == None
+    assert default_manager.get_relation(default_relation.id) == None
 
 
 def test_remove_relation_removes_relation(default_manager: FlightRelationManager, default_relation: FlightRelation):
     default_manager.add_relation(SOME_ID, default_relation)
     default_manager.remove_relation(SOME_ID)
-    assert default_manager.get_relation(SOME_ID) == None
+    assert default_manager.get_relation(default_relation.id) == None
 
 
 def test_manager_is_indexable(default_manager: FlightRelationManager, default_relation: FlightRelation):
     default_manager.add_relation(SOME_ID, default_relation)
-    assert default_manager[SOME_ID] == default_relation
+    assert default_manager[default_relation.id] == default_relation
     assert default_manager[FlightRelationManager.NO_RELATION] == None
 
 
@@ -71,7 +72,7 @@ def test_manager_get_parent_id_returns_none_if_no_parent(default_manager: Flight
 def test_manager_get_parent_id_returns_parent_id(default_manager: FlightRelationManager, default_relation: FlightRelation):
     default_manager.add_relation(SOME_ID, default_relation)
     assert default_manager.get_parent(
-        "id") == SOME_ID
+        default_relation.id) == SOME_ID
 
 
 def test_manager_has_relation_returns_true_if_relation_exists(default_manager: FlightRelationManager, default_relation: FlightRelation):
@@ -88,3 +89,18 @@ def test_manager_add_relation_to_none_parent_does_nothing(default_manager: Fligh
     default_manager.add_relation(
         FlightRelationManager.NO_RELATION, default_relation)
     assert default_manager.get_relation(SOME_ID) == None
+
+
+def test_manager_add_multiple_relations_to_same_layer_behaves_like_set(default_manager: FlightRelationManager, default_relation: FlightRelation):
+    default_manager.add_relation(SOME_ID, default_relation)
+    new_relation = FlightRelation(
+        "other_id",
+        {
+            FlightRelation.Type.BY_SPEED: Velocity(-50)
+        }
+    )
+    default_manager.add_relation(SOME_ID, default_relation)
+    default_manager.add_relation(SOME_ID, new_relation)
+    assert default_manager.get_relation(
+        default_relation.id) == default_relation
+    assert default_manager.get_relation(new_relation.id) == new_relation
