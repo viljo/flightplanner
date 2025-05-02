@@ -188,7 +188,11 @@ class CurveDrawingTool(QgsMapTool):
         )
         self.event_editor.refresh()
         self.__highlight_event_on_map(None)
-        self.__modify_path(self.flight_manager.path())
+        self.path_editor.set_path(
+            self.flight_manager.path(layer_id),
+            self.path_relations.get_relation(layer_id),
+            get_layer_name_from_id(self.canvas(), layer_id)
+        )
 
     def __write_log_message__(self, messageLevel: Qgis.MessageLevel, error_message: str) -> None:
         """
@@ -249,7 +253,6 @@ class CurveDrawingTool(QgsMapTool):
                         self.flight_manager.set_current_id(
                             related_layer.id())
                         self.flight_manager.modify_path(related_path)
-                        self.render(related_layer)
                         # reset the current layer to the original layer
                         self.flight_manager.set_current_id(layer_id)
             else:

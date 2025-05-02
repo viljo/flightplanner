@@ -52,7 +52,7 @@ class RelationWidget(QWidget):
         self.layout.setSpacing(0)
         self.setLayout(self.layout)
 
-        self.veloctiy_input = VelocityInput()
+        self.veloctiy_input = VelocityInput(0)
         self.layout.addRow("Velocity", self.veloctiy_input)
 
         self.course_difference_input = QLineEdit()
@@ -153,6 +153,13 @@ class RelationWidget(QWidget):
         self.aspect_angle_input.setText(f"{relation.aspect_angle():.2f}")
         self.delta_height_input.set_distance(relation.delta_height())
 
+        print(f"{relation.aspect_angle()=}, \
+              {relation.velocity()=}, \
+              {relation.distance()=}, \
+              {relation.course_difference()=}, \
+              {relation.delta_height()=}, \
+              {relation.inclination()=}")
+
 
 class FlightPathEditor(QgsDockWidget):
     """A widget for adding the first flight path to the flight manager."""
@@ -235,7 +242,7 @@ class FlightPathEditor(QgsDockWidget):
         """
         self.position_input.set_position(point)
 
-    def set_path(self, path: FlightPath, related_path: FlightRelation | None = None, related_layer_name: str | None = None):
+    def set_path(self, path: FlightPath, relation: FlightRelation | None = None, related_layer_name: str | None = None):
         """Set the flight path to edit.
         Args:
             path (FlightPath): The flight path to edit.
@@ -246,22 +253,21 @@ class FlightPathEditor(QgsDockWidget):
             rotation += 360
 
         self.velocity_input.set_input(path.initial_velocity)
-        self.velocity_input.setEnabled(related_path is None)
+        self.velocity_input.setEnabled(relation is None)
 
         self.heading.setText(f"{rotation-90:.2f}")
-        self.heading.setEnabled(related_path is None)
+        self.heading.setEnabled(relation is None)
 
         self.set_point(Position.from_ndarray(
             path.initial_position).to_qgis_point())
-        self.related_widget.set_relation(related_path)
-        self.position_input.set_enabled(related_path is None)
-        self.related_widget.setVisible(related_path is not None)
-        if related_path is not None and related_layer_name is not None:
+        self.position_input.set_enabled(relation is None)
+        if relation is not None and related_layer_name is not None:
             index = self.related_layer_input.findText(related_layer_name)
             if index != -1:
                 self.related_layer_input.setCurrentIndex(index)
-        else:
-            self.track_type.setCurrentText(path.ptype)
+        self.track_type.setCurrentText(path.ptype)
+        self.related_widget.set_relation(relation)
+        self.related_widget.setVisible(relation is not None)
 
     def __add_path(self):
         """Add the flight path to the flight manager."""

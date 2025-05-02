@@ -30,11 +30,11 @@ class FlightRelationManager:
             return
         if parent_name not in self.path_relations:
             self.path_relations[parent_name] = [new_relation]
-        elif new_relation in self.path_relations[parent_name]:
-            # overwrite the relation
-            self.path_relations[parent_name][self.path_relations[parent_name].index(
-                new_relation)] = new_relation
         else:
+            for i, relation in enumerate(self.path_relations[parent_name]):
+                if relation.id == new_relation.id:
+                    self.path_relations[parent_name][i] = new_relation
+                    return
             self.path_relations[parent_name].append(new_relation)
 
     def has_relation(self, relation: str) -> bool:
