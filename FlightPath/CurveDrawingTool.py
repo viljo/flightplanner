@@ -81,8 +81,19 @@ class CurveDrawingTool(QgsMapTool):
 
         self.path_editor.relatedPathChanged.connect(self.__onRelationChanged)
 
-        # self.flight_manager.flight_path_changed.connect(
-        #     self.__render_path)
+        self.flight_manager.flight_path_changed.connect(
+            self.__onFlightPathChanged)
+
+    def __onFlightPathChanged(self, path: FlightPath):
+        canvas = self.canvas()
+        assert canvas, "Canvas must be initialized."
+        assert self.flight_manager, "Flight manager must be initialized."
+        layer_id = self.flight_manager.path_id(path)
+        assert layer_id, "No layer ID found for path."
+        layer = get_layer_from_id(canvas, layer_id)
+        assert layer, "No layer found for layer ID."
+        self.render(layer)
+
     def __onRelationChanged(self, relation: FlightRelation):
         """
         Handle the event when the relation between two paths is changed.
@@ -236,27 +247,35 @@ class CurveDrawingTool(QgsMapTool):
         if layer_id in self.flight_manager:
             if not parent_id:
                 # paths with parents should not be modified
-                self.flight_manager.modify_path(path)
+                if path != self.flight_manager.path(layer_id):
+                    self.flight_manager.modify_path(path)
+
                 self.path_editor.set_path(  # type: ignore
                     path
                 )
 
-                # if path has a child, modify the child as well
+                # if path has any children, modify them as well
                 for relation in self.path_relations.get_children(layer_id):
                     related_path = path - relation
                     related_layer = get_layer_from_id(canvas, relation.id)
-                    if related_layer is not None:
+
+                    if related_layer is None:
+                        continue
+                    if related_path != self.flight_manager.path(relation.id):
                         self.flight_manager.set_current_id(
-                            related_layer.id())
+                            relation.id)
                         self.flight_manager.modify_path(related_path)
-                        self.render(related_layer)
+                        # self.render(related_layer)
                         # reset the current layer to the original layer
                         self.flight_manager.set_current_id(layer_id)
             else:
                 # current path is a child of another path
                 relation = self.path_relations[layer_id]
+                assert relation is not None, f"No relation found for layer id: {layer_id}"
                 related_path = self.flight_manager.path(parent_id) - relation
-                self.flight_manager.modify_path(related_path)
+                if related_path != self.flight_manager.path(relation.id):
+                    self.flight_manager.modify_path(related_path)
+
                 self.path_editor.set_path(  # type: ignore
                     related_path,
                     relation,
@@ -265,7 +284,14 @@ class CurveDrawingTool(QgsMapTool):
 
         else:
             self.flight_manager.add_path(path)
-        self.__render_path()
+            self.__render_path()
+
+        self.timeline.render(
+            current_layer.name(),
+            self.flight_manager.paths(
+                layer_id
+            )
+        )
 
         self.event_editor.show()
         self.timeline.show()

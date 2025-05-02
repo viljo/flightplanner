@@ -386,7 +386,8 @@ class FlightPath():
 
             path = FlightPath(
                 initial_position,
-                initial_velocity
+                initial_velocity,
+                path_type=self.ptype,
             )
             path.R = self.R @ other.rotation()
             return path

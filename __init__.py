@@ -63,7 +63,7 @@ if __name__ == '__main__':
 
             # Create a QgsMapCanvas widget
             self.canvas = QgsMapCanvas()
-            self.canvas.setCanvasColor(QColor('white'))
+            self.canvas.setCanvasColor(QColor('lightgrey'))
             self.canvas.setRenderFlag(True)
             self.canvas.enableAntiAliasing(True)
             self.canvas.setParallelRenderingEnabled(True)
@@ -158,7 +158,6 @@ if __name__ == '__main__':
                 )
                 assert layer, "Failed to create layer!"
                 layer.setExtent(QgsRectangle(-180, -90, 180, 90))
-                self.add_layer(layer)
 
         def add_layers(self, layers):
             """Adds layers to the menu."""
@@ -172,7 +171,7 @@ if __name__ == '__main__':
             canvas = self.iface.mapCanvas()
             assert canvas, "Failed to get canvas!"
             self.layerMenu.addAction(
-                layer.name(), lambda: canvas.setCurrentLayer(layer))
+                layer.name(), lambda layer=layer: canvas.setCurrentLayer(layer))
             canvas.setLayers([layer] + canvas.layers())
 
     class MainWindow(QMainWindow):
@@ -214,19 +213,15 @@ if __name__ == '__main__':
             self.tools = self.menubar.addMenu("Tools")
 
     # Initialize QGIS resources
-    QgsApplication.setPrefixPath("/path/to/qgis/installation", True)
-    qgs = QgsApplication([], False)
-    qgs.initQgis()
-
-    # Create the PyQt application
-    app = QApplication(sys.argv)
+    app = QgsApplication([], True)
+    app.initQgis()
 
     window = MainWindow()
-    window.setWindowTitle("QGIS Map Canvas Example")
+    window.setWindowTitle("Flight Planner")
     window.show()
 
     # Run the application loop
     app.exec_()
 
     # Exit QGIS when application closes
-    qgs.exitQgis()
+    app.exitQgis()
