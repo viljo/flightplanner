@@ -77,7 +77,11 @@ class FlightRelationManager:
         Returns:
             Optional[FlightRelation]: The parent that contain `relation`.
         """
-        return self.path_relations[relation] if relation in self else None
+        for p, relations in self.path_relations.items():
+            for r in relations:
+                if r.id == relation:
+                    return r
+        return None
 
     def remove_relation(self, relation: str):
         """Remove the relation from the current layer.
