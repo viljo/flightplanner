@@ -105,9 +105,6 @@ class FlightPathHandler(QObject):
 
         self.currentId = layer_id
 
-        # if layer_id in self:
-        #     self.flight_path_changed.emit(self[layer_id])
-
         return True
 
     def get_layer_id(self, path: FlightPath) -> str | None:
