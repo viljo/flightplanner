@@ -100,7 +100,11 @@ class CurveDrawingTool(QgsMapTool):
             return
         relation.id = canvas.currentLayer().id()  # type: ignore
         self.path_relations.add_relation(id, new_relation=relation)
-        self.__modify_path(self.flight_manager.path())
+        self.path_editor.set_path(  # type: ignore
+            self.flight_manager[id],
+            relation,
+            id
+        )
 
     def __lazy_load_objects(self, point: QgsPoint | None = None):
         """Connect signals to event handlers."""
