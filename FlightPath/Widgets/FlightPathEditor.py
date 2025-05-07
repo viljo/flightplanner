@@ -225,7 +225,6 @@ class FlightPathEditor(QgsDockWidget):
         self.related_layer_input.clear()
         self.related_layer_input.addItems(
             [name.layer_name for name in layerIDs])
-        self.related_layer_input.setEnabled(len(layerIDs) > 1)
 
     def set_point(self, point: QgsPoint):
         """Set the starting point of the flight path.
@@ -240,7 +239,6 @@ class FlightPathEditor(QgsDockWidget):
         Args:
             path (FlightPath): The flight path to edit.
         """
-        self.current_path = path
         rotation: float = Rotation.rotation_to_degrees(path.R)
         if rotation < 0:
             rotation += 360
@@ -281,18 +279,18 @@ class FlightPathEditor(QgsDockWidget):
             self.event_input_failed.emit(Qgis.MessageLevel.Warning, str(e))
             return
 
-        if self.current_path != new_path:
+        if self.relation and new_path - self.relation != self.current_path:
+            self.relation.id = self.related_layer_input.currentText()
+            self.relatedPathChanged.emit(
+                self.relation)
+            self.relation = None
+
+        if not self.current_path or self.current_path != new_path:
             self.path_changed.emit(
                 new_path
             )
             self.current_path = new_path
         self.panel_buttons.set_update_text()
-
-        if self.relation is not None:
-            self.relation.id = self.related_layer_input.currentText()
-            self.relatedPathChanged.emit(
-                self.relation)
-            self.relation = None
 
         self.track_type.setEnabled(False)
 
