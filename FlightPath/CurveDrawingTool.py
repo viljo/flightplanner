@@ -215,8 +215,12 @@ class CurveDrawingTool(QgsMapTool):
         """
         canvas = self.iface.mapCanvas()
         assert canvas, "Canvas must be initialized."
-        path_layer = canvas.currentLayer() if path is None else get_layer_from_id(
-            self.flight_manager.get_layer_id(path))  # type: ignore
+        if path is None:
+            path = self.flight_manager.path()    # type: ignore
+
+        layer_id = self.flight_manager.get_layer_id(path)  # type: ignore
+
+        path_layer = get_layer_from_id(self.canvas(), layer_id)
 
         assert path_layer, "Current layer must be initialized."
         assert self.timeline is not None
