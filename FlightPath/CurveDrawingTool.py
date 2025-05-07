@@ -242,6 +242,35 @@ class CurveDrawingTool(QgsMapTool):
         Args:
             path (FlightPath): A modified or a new FlightPath to add.
         """
+
+        def modify_child(path: FlightPath, relation: FlightRelation):
+            """
+            Modify a child path.
+
+            Args:
+                path (FlightPath): The `FlightPath` to modify.
+                relation (FlightRelation): The relation used to modify the `path`.
+            Note:
+                Will modify the `path` in the `flight_manager`.
+            """
+            related_path = path - relation
+            if related_path == self.flight_manager.path(relation.id):
+                return
+
+            related_layer = get_layer_from_id(canvas, relation.id)
+            if not related_layer:
+                return
+
+            self.flight_manager.set_current_id(  # type: ignore
+                related_layer.id()
+            )
+            self.flight_manager.modify_path(related_path)    # type: ignore
+            # reset the current layer to the original layer
+            self.flight_manager.set_current_id(layer_id)  # type: ignore
+
+        def is_path_changed(path: FlightPath, layer_id: str) -> bool:
+            return path != self.flight_manager.path(layer_id)  # type: ignore
+
         canvas = self.iface.mapCanvas()
         assert canvas, "Canvas must be initialized."
         current_layer = canvas.currentLayer()
@@ -254,22 +283,12 @@ class CurveDrawingTool(QgsMapTool):
         parent_id = self.path_relations.get_parent(layer_id)
         if layer_id in self.flight_manager:
             if not parent_id:
-                # paths with parents should not be modified
-                if self.flight_manager.path(layer_id) != path:
+                if is_path_changed(path, layer_id):
                     self.flight_manager.modify_path(path)
 
-                # if path has a child, modify the child as well
-                for relation in self.path_relations.get_children(layer_id):
-                    related_path = path - relation
-                    if related_path == self.flight_manager.path(relation.id):
-                        continue
-                    related_layer = get_layer_from_id(canvas, relation.id)
-                    if related_layer is not None:
-                        self.flight_manager.set_current_id(
-                            related_layer.id())
-                        self.flight_manager.modify_path(related_path)
-                        # reset the current layer to the original layer
-                        self.flight_manager.set_current_id(layer_id)
+                    # if path has children, modify them as well
+                    for relation in self.path_relations.get_children(layer_id):
+                        modify_child(path, relation)
             else:
                 # current path is a child of another path
                 relation = self.path_relations[layer_id]
