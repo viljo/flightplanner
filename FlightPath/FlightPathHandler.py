@@ -48,8 +48,9 @@ class FlightPathHandler(QObject):
         current.initial_position = path.initial_position
         current.R = path.R
         current.initial_velocity = path.initial_velocity
+        current.ptype = path.ptype
 
-        self.flight_path_changed.emit(path)
+        self.flight_path_changed.emit(current)
 
     def remove_event(self, event: FlightEvent | None):
         """Remove `event` from the current path."""
