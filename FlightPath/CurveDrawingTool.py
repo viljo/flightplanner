@@ -81,8 +81,9 @@ class CurveDrawingTool(QgsMapTool):
 
         self.path_editor.relatedPathChanged.connect(self.__onRelationChanged)
 
-        # self.flight_manager.flight_path_changed.connect(
-        #     self.__render_path)
+        self.flight_manager.flight_path_changed.connect(
+            self.__render_path)
+
     def __onRelationChanged(self, relation: FlightRelation):
         """
         Handle the event when the relation between two paths is changed.
@@ -202,23 +203,26 @@ class CurveDrawingTool(QgsMapTool):
         assert message_bar, "Message bar must be initialized."
         message_bar.pushMessage(error_message, level=messageLevel)
 
-    def __render_path(self):
+    def __render_path(self, path: FlightPath | None = None):
         """
         Render a flight path on the map canvas.
+        Args:
+            Optional[path] (FlightPath): The flight path to render. 
         """
         canvas = self.iface.mapCanvas()
         assert canvas, "Canvas must be initialized."
-        currentLayer = canvas.currentLayer()
-        assert currentLayer, "Current layer must be initialized."
+        path_layer = canvas.currentLayer() if path is None else get_layer_from_id(
+            self.flight_manager.get_layer_id(path))  # type: ignore
 
+        assert path_layer, "Current layer must be initialized."
         assert self.timeline is not None
         assert self.event_editor is not None
         assert self.flight_manager, "Flight manager must be initialized."
-        self.render(currentLayer)
+        self.render(path_layer)
         self.timeline.render(
-            currentLayer.name(),
+            path_layer.name(),
             self.flight_manager.paths(
-                currentLayer.id()
+                path_layer.id()
             )
         )
 
@@ -243,11 +247,14 @@ class CurveDrawingTool(QgsMapTool):
         if layer_id in self.flight_manager:
             if not parent_id:
                 # paths with parents should not be modified
-                self.flight_manager.modify_path(path)
+                if self.flight_manager.path(layer_id) != path:
+                    self.flight_manager.modify_path(path)
 
                 # if path has a child, modify the child as well
                 for relation in self.path_relations.get_children(layer_id):
                     related_path = path - relation
+                    if related_path == self.flight_manager.path(relation.id):
+                        continue
                     related_layer = get_layer_from_id(canvas, relation.id)
                     if related_layer is not None:
                         self.flight_manager.set_current_id(
@@ -263,7 +270,7 @@ class CurveDrawingTool(QgsMapTool):
 
         else:
             self.flight_manager.add_path(path)
-        self.__render_path()
+            self.__render_path()
         self.path_editor.set_path(  # type: ignore
             self.flight_manager.path(layer_id),
             self.path_relations[layer_id],
