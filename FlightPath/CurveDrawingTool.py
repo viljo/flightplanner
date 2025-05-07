@@ -93,6 +93,7 @@ class CurveDrawingTool(QgsMapTool):
         canvas = self.canvas()
         assert canvas, "Canvas must be initialized."
         assert self.flight_manager, "Flight manager must be initialized."
+        layer_name = relation.id
         id = get_layer_id_from_name(canvas, relation.id)
         if id is None:
             return
@@ -103,7 +104,7 @@ class CurveDrawingTool(QgsMapTool):
         self.path_editor.set_path(  # type: ignore
             self.flight_manager[id],
             relation,
-            id
+            layer_name
         )
 
     def __lazy_load_objects(self, point: QgsPoint | None = None):
@@ -196,7 +197,10 @@ class CurveDrawingTool(QgsMapTool):
         self.path_editor.set_path(
             self.flight_manager.path(layer_id),
             self.path_relations.get_relation(layer_id),
-            get_layer_name_from_id(self.canvas(), layer_id)
+            get_layer_name_from_id(
+                self.canvas(),
+                self.path_relations.get_parent(layer_id)
+            )
         )
 
     def __write_log_message__(self, messageLevel: Qgis.MessageLevel, error_message: str) -> None:
