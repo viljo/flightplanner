@@ -153,13 +153,6 @@ class RelationWidget(QWidget):
         self.aspect_angle_input.setText(f"{relation.aspect_angle():.2f}")
         self.delta_height_input.set_distance(relation.delta_height())
 
-        print(f"{relation.aspect_angle()=}, \
-              {relation.velocity()=}, \
-              {relation.distance()=}, \
-              {relation.course_difference()=}, \
-              {relation.delta_height()=}, \
-              {relation.inclination()=}")
-
 
 class FlightPathEditor(QgsDockWidget):
     """A widget for adding the first flight path to the flight manager."""
