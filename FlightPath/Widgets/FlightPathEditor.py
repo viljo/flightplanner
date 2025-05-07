@@ -201,8 +201,8 @@ class FlightPathEditor(QgsDockWidget):
 
         self.related_layer_input = QComboBox()
         self.related_layer_input.addItem("None")
-        self.related_layer_input.currentTextChanged.connect(
-            self.__onCurrentTextChanged)
+        self.related_layer_input.currentIndexChanged.connect(
+            self.__onCurrentIndexChanged)
         layout.addRow("Related Layer", self.related_layer_input)
 
         self.related_widget = RelationWidget()
@@ -309,7 +309,7 @@ class FlightPathEditor(QgsDockWidget):
         self.track_type.setEnabled(clear_track_type)
         self.track_type.setCurrentIndex(0)
 
-    def __onCurrentTextChanged(self, text: str):
+    def __onCurrentIndexChanged(self, index: int):
         """Update the related layer input when the current text changes."""
-        self.related_widget.setVisible(text != "None")
+        self.related_widget.setVisible(index != 0)
         self.related_widget.clear()
