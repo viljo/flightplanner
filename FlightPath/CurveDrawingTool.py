@@ -303,6 +303,7 @@ class CurveDrawingTool(QgsMapTool):
         else:
             self.flight_manager.add_path(path)
             self.__render_path()
+
         self.path_editor.set_path(  # type: ignore
             self.flight_manager.path(layer_id),
             self.path_relations[layer_id],
