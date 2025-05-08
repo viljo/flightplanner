@@ -9,7 +9,7 @@ class FlightRelationManager:
     NO_RELATION = "None"
 
     def __init__(self):
-        self.path_relations: dict[str, FlightRelation] = {}
+        self.path_relations: dict[str, list[FlightRelation]] = {}
 
     def add_relation(self, parent_name: str, new_relation: FlightRelation):
         """Add a relation.
@@ -28,7 +28,14 @@ class FlightRelationManager:
         if new_relation.id == self.NO_RELATION:
             self.remove_relation(parent_name)
             return
-        self.path_relations[parent_name] = new_relation
+        if parent_name not in self.path_relations:
+            self.path_relations[parent_name] = [new_relation]
+        else:
+            for i, relation in enumerate(self.path_relations[parent_name]):
+                if relation.id == new_relation.id:
+                    self.path_relations[parent_name][i] = new_relation
+                    return
+            self.path_relations[parent_name].append(new_relation)
 
     def has_relation(self, relation: str) -> bool:
         """Check if the `relation` is parent to another layer
@@ -55,10 +62,20 @@ class FlightRelationManager:
         Returns:
             Optional[str]: The parent that contain `relation`.
         """
-        for p, r, in self.path_relations.items():
-            if r.id == relation:
-                return p
+        for p, relations, in self.path_relations.items():
+            for r in relations:
+                if r.id == relation:
+                    return p
         return None
+
+    def get_children(self, relation: str) -> list[FlightRelation]:
+        """Get the children of the `relation`.
+        Returns:
+            list[str]: The children of the `relation`.
+        """
+        if relation not in self:
+            return []
+        return self.path_relations[relation]
 
     def get_relation(self, relation: str) -> FlightRelation | None:
         """Get the parent that contain `relation`.
@@ -68,7 +85,11 @@ class FlightRelationManager:
         Returns:
             Optional[FlightRelation]: The parent that contain `relation`.
         """
-        return self.path_relations[relation] if relation in self else None
+        for p, relations in self.path_relations.items():
+            for r in relations:
+                if r.id == relation:
+                    return r
+        return None
 
     def remove_relation(self, relation: str):
         """Remove the relation from the current layer.

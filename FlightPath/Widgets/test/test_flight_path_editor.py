@@ -50,14 +50,14 @@ def test_path_changed_is_only_emitted_when_a_new_path_is_saved(default_flight_pa
     path_changed_spy = QSignalSpy(default_flight_path_editor.path_changed)
     default_flight_path_editor.related_widget.panel_buttons.apply_button.click()
     default_flight_path_editor.panel_buttons.save_button.click()
-    assert len(path_changed_spy) == 0
+    assert len(path_changed_spy) == 1
 
     default_flight_path_editor.set_point(QgsPoint(200, 0))
     default_flight_path_editor.related_widget.panel_buttons.apply_button.click()
     default_flight_path_editor.panel_buttons.save_button.click()
-    assert len(path_changed_spy) == 1
+    assert len(path_changed_spy) == 2
 
-    emitted_path: FlightPath = path_changed_spy[0][0]
+    emitted_path: FlightPath = path_changed_spy[1][0]
     assert np.allclose(emitted_path.R, default_flight_path.R)
     assert np.allclose(
         emitted_path.initial_position,

@@ -13,6 +13,7 @@ class DistanceInput(QHBoxLayout):
         super().__init__(parent)
         self.distance_input = QLineEdit()
         self.distance_input.setValidator(validator)
+        self.distance_input.setText("0")
 
         self.unit_input = QComboBox()
         self.unit_input.addItems([str(u) for u in Distance.Unit])
