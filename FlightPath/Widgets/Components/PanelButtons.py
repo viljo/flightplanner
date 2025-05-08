@@ -14,6 +14,7 @@ class PanelButtons(QWidget):
     removed = pyqtSignal()
     cancelled = pyqtSignal()
     applied = pyqtSignal()  # New signal for Apply button
+    reset = pyqtSignal()  # New signal for Reset button
 
     class Buttons(Flag):
         """A flag field used to add specific buttons to the panel."""
@@ -21,7 +22,8 @@ class PanelButtons(QWidget):
         CANCEL = auto()
         REMOVE = auto()
         APPLY = auto()  # New flag for Apply button
-        ALL = ACCEPT | CANCEL | REMOVE | APPLY  # Updated ALL flag
+        RESET = auto()  # New flag for Apply button
+        ALL = ACCEPT | CANCEL | REMOVE | APPLY | RESET  # Updated ALL flag
 
     def __init__(self, flags: Buttons = Buttons.ACCEPT | Buttons.CANCEL):
         """Initialize PanelButtons.
@@ -39,19 +41,24 @@ class PanelButtons(QWidget):
         self.remove_button = QPushButton("Remove", self)
         self.cancel_button = QPushButton("Cancel", self)
         self.apply_button = QPushButton("Apply", self)  # New Apply button
+        self.reset_button = QPushButton("Reset", self)  # New Apply button
         self.button_group.addButton(self.save_button)
         self.button_group.addButton(self.remove_button)
-        self.button_group.addButton(self.cancel_button)
         # Add Apply button to group
         self.button_group.addButton(self.apply_button)
+        # Add Reset button to group
+        self.button_group.addButton(self.reset_button)
         self.button_group.setId(self.save_button, self.Buttons.ACCEPT.value)
         self.button_group.setId(self.remove_button, self.Buttons.REMOVE.value)
         self.button_group.setId(self.cancel_button, self.Buttons.CANCEL.value)
         # Set ID for Apply button
         self.button_group.setId(self.apply_button, self.Buttons.APPLY.value)
+        # Set ID for Reset button
+        self.button_group.setId(self.reset_button, self.Buttons.RESET.value)
 
         layout.addWidget(self.save_button)
         layout.addWidget(self.apply_button)  # Add Apply button to layout
+        layout.addWidget(self.reset_button)  # Add Reset button to layout
         layout.addWidget(self.remove_button)
         layout.addWidget(self.cancel_button)
 
@@ -68,6 +75,8 @@ class PanelButtons(QWidget):
         self.cancel_button.clicked.connect(self.__cancel__)
         # Connect Apply button to signal
         self.apply_button.clicked.connect(self.applied)
+        # Connect Reset button to signal
+        self.reset_button.clicked.connect(self.reset)
 
     def clear(self):
         """Reset buttons to thier original state."""

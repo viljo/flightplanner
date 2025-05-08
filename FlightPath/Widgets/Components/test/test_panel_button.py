@@ -61,10 +61,36 @@ def test_apply_signal_emitted_when_apply_button_clicked(qapp):
     assert len(spy) == 1
 
 
-def test_apply_button_visibility_can_be_toggled(qapp):
-    buttons = PanelButtons(PanelButtons.Buttons.APPLY)
-    assert buttons.button_is_visible(PanelButtons.Buttons.APPLY)
-    buttons.set_buttons_visible(PanelButtons.Buttons.APPLY, False)
-    assert not buttons.button_is_visible(PanelButtons.Buttons.APPLY)
-    buttons.set_buttons_visible(PanelButtons.Buttons.APPLY, True)
-    assert buttons.button_is_visible(PanelButtons.Buttons.APPLY)
+def test_reset_button_visibility_can_be_toggled(qapp):
+    buttons = PanelButtons(PanelButtons.Buttons.RESET)
+    assert buttons.button_is_visible(PanelButtons.Buttons.RESET)
+    buttons.set_buttons_visible(PanelButtons.Buttons.RESET, False)
+    assert not buttons.button_is_visible(PanelButtons.Buttons.RESET)
+    buttons.set_buttons_visible(PanelButtons.Buttons.RESET, True)
+    assert buttons.button_is_visible(PanelButtons.Buttons.RESET)
+
+
+def test_reset_button_should_not_be_visible_by_default(qapp):
+    buttons = PanelButtons()
+    assert not buttons.button_is_visible(PanelButtons.Buttons.RESET)
+
+
+def teset_reset_button_visible_when_specified(qapp):
+    buttons = PanelButtons(PanelButtons.Buttons.RESET)
+    assert buttons.button_is_visible(PanelButtons.Buttons.RESET)
+
+
+def teset_reset_signal_emitted_when_apply_button_clicked(qapp):
+    buttons = PanelButtons(PanelButtons.Buttons.RESET)
+    spy = QSignalSpy(buttons.applied)
+    buttons.apply_button.click()
+    assert len(spy) == 1
+
+
+def teset_reset_button_visibility_can_be_toggled(qapp):
+    buttons = PanelButtons(PanelButtons.Buttons.RESET)
+    assert buttons.button_is_visible(PanelButtons.Buttons.RESET)
+    buttons.set_buttons_visible(PanelButtons.Buttons.RESET, False)
+    assert not buttons.button_is_visible(PanelButtons.Buttons.RESET)
+    buttons.set_buttons_visible(PanelButtons.Buttons.RESET, True)
+    assert buttons.button_is_visible(PanelButtons.Buttons.RESET)
