@@ -239,9 +239,9 @@ class CurveDrawingTool(QgsMapTool):
             path (FlightPath): A modified or a new FlightPath to add.
         """
 
-        def modify_child(path: FlightPath, relation: FlightRelation):
+        def modify_child(parent_path: FlightPath, relation: FlightRelation):
             """
-            Modify a child path.
+            Modify a path using  a relation.
 
             Args:
                 path (FlightPath): The `FlightPath` to modify.
@@ -249,20 +249,39 @@ class CurveDrawingTool(QgsMapTool):
             Note:
                 Will modify the `path` in the `flight_manager`.
             """
-            related_path = path - relation
-            if related_path == self.flight_manager.path(relation.id):
+            child_path = parent_path - relation
+            child_id = relation.id
+            if child_path == self.flight_manager.path(child_id):
                 return
 
-            related_layer = get_layer_from_id(canvas, relation.id)
+            related_layer = get_layer_from_id(canvas, child_id)
             if not related_layer:
                 return
 
             self.flight_manager.set_current_id(  # type: ignore
                 related_layer.id()
             )
-            self.flight_manager.modify_path(related_path)    # type: ignore
+            self.flight_manager.modify_path(child_path)    # type: ignore
+            modify_descendants(child_id, child_path)
+
             # reset the current layer to the original layer
             self.flight_manager.set_current_id(layer_id)  # type: ignore
+
+        def modify_descendants(parent_id: str, parent_path: FlightPath):
+            """
+            Recursively modify all descendants of a path.
+
+            Args:
+                parent_id (str): The ID of the parent layer.
+                parent_path (FlightPath): The parent path that was modified.
+            """
+            # Get all direct children of this parent
+            children = self.path_relations.get_children(parent_id)
+
+            # Process each child
+            for relation in children:
+                # Calculate the modified child path based on the relation
+                modify_child(parent_path, relation)
 
         def is_path_changed(path: FlightPath, layer_id: str) -> bool:
             return path != self.flight_manager.path(layer_id)  # type: ignore
@@ -283,8 +302,7 @@ class CurveDrawingTool(QgsMapTool):
                     self.flight_manager.modify_path(path)
 
                     # if path has children, modify them as well
-                    for relation in self.path_relations.get_children(layer_id):
-                        modify_child(path, relation)
+                    modify_descendants(layer_id, path)
 
             else:
                 # current path is a child of another path
