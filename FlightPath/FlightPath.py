@@ -95,6 +95,7 @@ class FlightPath():
 
         previous_event_last_position = self.initial_position
         previous_event_rotation = self.R
+        previous_event_velocity = self.initial_velocity
 
         # The negative flight events are rendered from (0,0,0) with no inital rotataion so that the rotation
         # can be applied after moving the endpoint of the curve to (0,0,0). The initail point is then added to
@@ -103,6 +104,7 @@ class FlightPath():
             # Render all the events at (0,0) with no initial rotation
             event.set_initial_position(np.zeros((3, 1)))
             event.R = np.eye(3)
+            event.velocity = previous_event_velocity
             x, R = event.render_function()
             # Update R
             R = np.transpose(R)@previous_event_rotation
@@ -117,6 +119,7 @@ class FlightPath():
             # Update initial position and rotation of the event
             event.set_initial_position(x[:, 0].reshape((3, 1)))
             event.R = R
+            previous_event_velocity = event.end_velocity()
             # Add to list
             position_and_rotations.insert(0, (x, previous_event_rotation))
             # Update variables for next loop
@@ -126,17 +129,20 @@ class FlightPath():
         # Update variables for
         previous_event_last_position = self.initial_position
         previous_event_rotation = self.R
+        previous_event_velocity = self.initial_velocity
         # For the positive events, the rotation can be applied and kept track of during rendering
         for event in self.positive_flight_events:
             # Set initial conditions and render
             event.set_initial_position(previous_event_last_position)
             event.R = previous_event_rotation
+            event.velocity = previous_event_velocity
             x, R = event.render_function()
             # Update variables
             previous_event_rotation = R
             previous_event_last_position = x[:, -1].reshape((3, 1))
             # Add to list
             position_and_rotations.append((x, R))
+            previous_event_velocity = event.end_velocity()
 
         return position_and_rotations
 
@@ -316,6 +322,9 @@ class FlightPath():
                 and np.allclose(self.R, value.R)
                 and self.ptype == value.ptype)
 
+    def __ne__(self, value: object) -> bool:
+        return not self.__eq__(value)
+
     @classmethod
     def from_dict(cls, json_data: dict) -> 'FlightPath':
         """
@@ -358,16 +367,16 @@ class FlightPath():
         """
         Subtracts another FlightPath from this one.
         Args:
-            other (`FlightPath` | `FlightRelation`): The FlightPath to subtract.
+            other (`FlightPath` | `FlightRelation` | `None`): The FlightPath to subtract.
         Returns:
             FlightPath: A new FlightPath representing the difference between the two FlightPaths.
         Raises:
-            TypeError: If the other object is not a FlightPath or a FlightRelation.
+            TypeError: If the other object is not a `FlightPath`, a `FlightRelation`, or `None`.
         Note:
             The subtraction operation using two `FlightPaths` is performed in-place, meaning that the original FlightPath is modified.
             Modifies position, velocity, and R of self.
             Using `FlightRelation` will return a new FlightPath, without any events.
-            This should only be used to modify a FlightPath later, using `FlightPathManager.modify_path()`.
+            Subtracting a `FlightPath` with `None` return self.
         """
         if other is None:
             return self

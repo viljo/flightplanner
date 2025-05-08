@@ -110,7 +110,7 @@ class RelationWidget(QWidget):
             FlightRelation(
                 "",
                 {
-                    # FlightRelation.Type.BY_SPEED: self.veloctiy_input.velocity(),
+                    FlightRelation.Type.BY_SPEED: self.veloctiy_input.velocity(),
                     FlightRelation.Type.BY_ROTATION: R,
                     FlightRelation.Type.BY_DISTANCE: self.distance_input.get_distance(),
                     FlightRelation.Type.BY_DELTA_HEIGHT: self.delta_height_input.get_distance(),
@@ -308,5 +308,5 @@ class FlightPathEditor(QgsDockWidget):
 
     def __onCurrentIndexChanged(self, index: int):
         """Update the related layer input when the current text changes."""
-        self.related_widget.setVisible(index != 0)
+        self.related_widget.setVisible(index > 0)
         self.related_widget.clear()
