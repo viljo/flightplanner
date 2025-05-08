@@ -1,5 +1,6 @@
 from dataclasses import dataclass, field
 from enum import Flag, auto
+import math
 
 import numpy as np
 from Units import Rotation, Velocity
@@ -102,6 +103,8 @@ class FlightRelation:
 
     def __eq__(self, other: object) -> bool:
         """Check if the relation is equal to another object."""
+        if other is None:
+            return False
         if isinstance(other, FlightRelation):
             return (
                 self.id == other.id and
@@ -120,3 +123,6 @@ class FlightRelation:
             return self.id == other
         raise TypeError(
             f"Cannot compare {type(other)} to FlightRelation")
+
+    def __ne__(self, value: object) -> bool:
+        return not self.__eq__(value)

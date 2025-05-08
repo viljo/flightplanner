@@ -97,8 +97,6 @@ class CurveDrawingTool(QgsMapTool):
         id = get_layer_id_from_name(canvas, relation.id)
         if id is None:
             return
-        if id not in self.flight_manager:
-            return
         relation.id = canvas.currentLayer().id()  # type: ignore
         self.path_relations.add_relation(id, new_relation=relation)
         self.path_editor.set_path(  # type: ignore
