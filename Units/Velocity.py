@@ -4,6 +4,53 @@ from typing import Callable
 import numpy as np
 
 
+def speed_of_sound_at_altitude(altitude_m: float) -> float:
+    """
+    Estimate the speed of sound at a given altitude in meters.
+    This is a rough approximation based on the International Standard Atmosphere.
+
+    Args:
+        altitude_m (float): Altitude in meters.
+
+    Returns:
+        float: Speed of sound in meters per second.
+    """
+    # Constants
+    sea_level_speed_of_sound = 343  # m/s at sea level
+    sea_level_temperature = 288.15  # Kelvin
+    temperature_lapse_rate = -0.0065  # Kelvin/meter (up to 11 km)
+    tropopause_altitude = 11000  # meters
+
+    # Calculate temperature at altitude
+    if altitude_m <= tropopause_altitude:
+        temperature_at_altitude = sea_level_temperature + \
+            temperature_lapse_rate * altitude_m
+    else:
+        # Above the tropopause, the temperature is assumed constant for simplicity
+        temperature_at_altitude = sea_level_temperature + \
+            temperature_lapse_rate * tropopause_altitude
+
+    # Calculate speed of sound
+    speed_of_sound = sea_level_speed_of_sound * \
+        (temperature_at_altitude / sea_level_temperature) ** 0.5
+    return speed_of_sound
+
+
+def velocity_to_mach_with_altitude(velocity_m_s: float, altitude_m: float) -> float:
+    """
+    Convert velocity from meters per second to Mach number, considering altitude.
+
+    Args:
+        velocity_m_s (float): Velocity in meters per second.
+        altitude_m (float): Altitude in meters.
+
+    Returns:
+        float: Mach number.
+    """
+    speed_of_sound = speed_of_sound_at_altitude(altitude_m)
+    return velocity_m_s / speed_of_sound
+
+
 class Velocity():
     """Wraps common velocity units and provides conversion methods."""
 
@@ -11,7 +58,7 @@ class Velocity():
         """Unit of velocity."""
         MS = 0
         FS = 1
-        KMH = 2
+        KPH = 2
         KNOTS = 3
         MPH = 4
         MACH = 5
@@ -19,19 +66,19 @@ class Velocity():
         def __str__(self):
             match (self):
                 case self.MS: return "m/s"
-                case self.FS: return "f/s"
-                case self.KMH: return "kmh"
+                case self.FS: return "ft/s"
+                case self.KPH: return "kph"
                 case self.KNOTS: return "kn"
                 case self.MPH: return "mph"
                 case self.MACH: return "mach"
 
     MS_TO_FS = 0.3048
-    MS_TO_KMH = 0.277778
+    MS_TO_KPH = 0.277778
     MS_TO_KNOTS = 0.514444
     MS_TO_MPH = 0.44704
     MS_TO_MACH = 343.0
 
-    def __init__(self, velocity: float, unit: Unit = Unit.MS):
+    def __init__(self, velocity: float, unit: Unit = Unit.MS, altitude: float = 0):
         """
         Initializes a `Velocity` object with the given velocity.
         Args:
@@ -41,6 +88,7 @@ class Velocity():
 
         self.unit = unit
         self.value = velocity
+        self.altitude = altitude
 
     def as_meters_per_second(self) -> float:
         """
@@ -50,14 +98,15 @@ class Velocity():
             return self.value
         if self.unit == Velocity.Unit.FS:
             return self.value * self.MS_TO_FS
-        if self.unit == Velocity.Unit.KMH:
-            return self.value * self.MS_TO_KMH
+        if self.unit == Velocity.Unit.KPH:
+            return self.value * self.MS_TO_KPH
         if self.unit == Velocity.Unit.KNOTS:
             return self.value * self.MS_TO_KNOTS
         if self.unit == Velocity.Unit.MPH:
             return self.value * self.MS_TO_MPH
         if self.unit == Velocity.Unit.MACH:
-            return self.value * self.MS_TO_MACH
+            return self.value * speed_of_sound_at_altitude(self.altitude)
+
         return self.value
 
     def as_feet_per_second(self) -> float:
@@ -70,7 +119,7 @@ class Velocity():
         """
         Return the velocity in kilometers per hour.
         """
-        return self.as_meters_per_second() / self.MS_TO_KMH
+        return self.as_meters_per_second() / self.MS_TO_KPH
 
     def as_knots(self) -> float:
         """
@@ -86,15 +135,24 @@ class Velocity():
 
     def as_mach(self) -> float:
         """
-        Return the velocity in Mach.
+        Return the velocity in Mach at the given altitude.
+
+        Args:
+            Optional[altitude] (float): The altitude in meters.
         """
-        return self.as_meters_per_second() / self.MS_TO_MACH
+        return velocity_to_mach_with_altitude(self.as_meters_per_second(), self.altitude)
 
     def as_vector(self) -> np.ndarray:
         """
         Return the velocity as a 3D vector in meters per second.
         """
-        return np.array([[self.as_meters_per_second()], [0], [0]])
+        return np.array(
+            [
+                [self.as_meters_per_second()],
+                [0.0],
+                [0.0]
+            ]
+        )
 
     def is_zero(self) -> bool:
         """
@@ -145,12 +203,12 @@ class Velocity():
 
 
 def __type_to_value__(self: Velocity, unit: Velocity.Unit):
-    """Return the conversion method mapped to `Type`"""
+    """Return the value using `Unit` as lookup table."""
     if unit == Velocity.Unit.MS:
         return self.as_meters_per_second()
     if unit == Velocity.Unit.FS:
         return self.as_feet_per_second()
-    if unit == Velocity.Unit.KMH:
+    if unit == Velocity.Unit.KPH:
         return self.as_kilometers_per_hour()
     if unit == Velocity.Unit.KNOTS:
         return self.as_knots()
@@ -171,7 +229,7 @@ def __arithmetic_operation__(left: Velocity, right: object, operation: Callable[
     """
     if isinstance(right, Velocity):
         ret = operation(left.value, __type_to_value__(right, left.unit))
-        return Velocity(ret, left.unit)
+        return Velocity(ret, left.unit, operation(left.altitude, left.altitude))
     if isinstance(right, (int, float)):
-        return Velocity(operation(left.value, right), left.unit)
+        return Velocity(operation(left.value, right), left.unit, left.altitude)
     return NotImplemented
