@@ -160,13 +160,6 @@ class FlightPathHandler(QObject):
             layer_id = self.currentId
         return self.flight_paths[layer_id]
 
-    def path_id(self, path: FlightPath) -> str | None:
-        """Get the layer_id of the given `path`."""
-        for k, v in self.flight_paths.items():
-            if path in v:
-                return k
-        return None
-
     def to_json(self) -> str:
         """Serialize FlightPathHandler to JSON string"""
         return json.dumps(self.to_dict())
