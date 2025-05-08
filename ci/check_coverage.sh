@@ -18,8 +18,8 @@ fi
 
 # Get current coverage from XML file
 if [ ! -f ${COVERAGE_FILE} ]; then
-    echo "❌ Could not find $COVERAGE_FILE"
-    exit 1
+    echo "⚠️ Could not find $COVERAGE_FILE. Running tests again with coverage"
+    pytest FlightPath OpenInventor Units --cov --cov-config=.coveragerc --cov-report=xml:${COVERAGE_FILE}
 fi
 COVERAGE_NEW=$(xmllint --xpath "string(//coverage/@line-rate)" ${COVERAGE_FILE})
 COVERAGE_NEW_PERCENT=$(echo "$COVERAGE_NEW * 100" | bc -l | xargs printf "%.0f")

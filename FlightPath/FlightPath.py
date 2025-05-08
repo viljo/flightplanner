@@ -369,12 +369,12 @@ class FlightPath():
             Using `FlightRelation` will return a new FlightPath, without any events.
             This should only be used to modify a FlightPath later, using `FlightPathManager.modify_path()`.
         """
+        if other is None:
+            return self
+
         if isinstance(other, FlightRelation):
             initial_position = self.initial_position + self.R @ other.translation_vector()
-            initial_velocity = other.velocity() + Velocity(
-                self.initial_velocity.value,
-                self.initial_velocity.unit
-            )
+            initial_velocity = self.initial_velocity + other.velocity()
 
             path = FlightPath(
                 initial_position,

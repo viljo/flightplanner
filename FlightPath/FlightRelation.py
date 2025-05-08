@@ -103,7 +103,19 @@ class FlightRelation:
     def __eq__(self, other: object) -> bool:
         """Check if the relation is equal to another object."""
         if isinstance(other, FlightRelation):
-            return self.id == other.id
+            return (
+                self.id == other.id and
+                self.velocity() == other.velocity() and
+                np.allclose(
+                    self.rotation(),
+                    other.rotation()
+                ) and
+                self.time() == other.time() and
+                np.allclose(
+                    self.translation_vector(),
+                    other.translation_vector()
+                )
+            )
         if isinstance(other, str):
             return self.id == other
         raise TypeError(
