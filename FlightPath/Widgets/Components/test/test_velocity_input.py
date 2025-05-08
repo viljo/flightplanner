@@ -9,11 +9,11 @@ def default_velocity_input(qapp):
 
 
 def test_the_correct_type_is_selected(default_velocity_input):
-    default_velocity_input.set_input(Velocity(100, Velocity.Unit.KMH))
+    default_velocity_input.set_input(Velocity(100, Velocity.Unit.KPH))
 
     v: Velocity = default_velocity_input.velocity()
     assert v.value == 100
-    assert v.unit == Velocity.Unit.KMH
+    assert v.unit == Velocity.Unit.KPH
 
 
 def test_set_input_selects_correct_type(default_velocity_input):
