@@ -74,7 +74,6 @@ class RelationWidget(QWidget):
         self.layout.addRow("Distance", self.distance_input)
 
         self.delta_height_input = DistanceInput(QIntValidator(-10000, 10000))
-        self.delta_height_input.set_enabled(False)
         self.layout.addRow("Delta Height", self.delta_height_input)
 
         self.time_input = QLineEdit()
