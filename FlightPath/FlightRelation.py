@@ -106,14 +106,18 @@ class FlightRelation:
         if other is None:
             return False
         if isinstance(other, FlightRelation):
-            return self.id == other.id and (
-                np.allclose(self.rotation(), other.rotation()) and
-                math.isclose(self.course_difference(), other.course_difference()) and
-                self.distance() == other.distance() and
-                self.delta_height() == other.delta_height() and
+            return (
+                self.id == other.id and
+                self.velocity() == other.velocity() and
+                np.allclose(
+                    self.rotation(),
+                    other.rotation()
+                ) and
                 self.time() == other.time() and
-                math.isclose(self.aspect_angle(), other.aspect_angle()) and
-                self.velocity() == other.velocity()
+                np.allclose(
+                    self.translation_vector(),
+                    other.translation_vector()
+                )
             )
         if isinstance(other, str):
             return self.id == other

@@ -82,17 +82,7 @@ class CurveDrawingTool(QgsMapTool):
         self.path_editor.relatedPathChanged.connect(self.__onRelationChanged)
 
         self.flight_manager.flight_path_changed.connect(
-            self.__onFlightPathChanged)
-
-    def __onFlightPathChanged(self, path: FlightPath):
-        canvas = self.canvas()
-        assert canvas, "Canvas must be initialized."
-        assert self.flight_manager, "Flight manager must be initialized."
-        layer_id = self.flight_manager.path_id(path)
-        assert layer_id, "No layer ID found for path."
-        layer = get_layer_from_id(canvas, layer_id)
-        assert layer, "No layer found for layer ID."
-        self.render(layer)
+            self.__render_path)
 
     def __onRelationChanged(self, relation: FlightRelation):
         """
@@ -199,7 +189,10 @@ class CurveDrawingTool(QgsMapTool):
         self.path_editor.set_path(
             self.flight_manager.path(layer_id),
             self.path_relations.get_relation(layer_id),
-            get_layer_name_from_id(self.canvas(), layer_id)
+            get_layer_name_from_id(
+                self.canvas(),
+                self.path_relations.get_parent(layer_id)
+            )
         )
 
     def __write_log_message__(self, messageLevel: Qgis.MessageLevel, error_message: str) -> None:
@@ -210,23 +203,30 @@ class CurveDrawingTool(QgsMapTool):
         assert message_bar, "Message bar must be initialized."
         message_bar.pushMessage(error_message, level=messageLevel)
 
-    def __render_path(self):
+    def __render_path(self, path: FlightPath | None = None):
         """
         Render a flight path on the map canvas.
+        Args:
+            Optional[path] (FlightPath): The flight path to render.
         """
         canvas = self.iface.mapCanvas()
         assert canvas, "Canvas must be initialized."
-        currentLayer = canvas.currentLayer()
-        assert currentLayer, "Current layer must be initialized."
+        if path is None:
+            path = self.flight_manager.path()    # type: ignore
 
+        layer_id = self.flight_manager.get_layer_id(path)  # type: ignore
+
+        path_layer = get_layer_from_id(self.canvas(), layer_id)
+
+        assert path_layer, "Current layer must be initialized."
         assert self.timeline is not None
         assert self.event_editor is not None
         assert self.flight_manager, "Flight manager must be initialized."
-        self.render(currentLayer)
+        self.render(path_layer)
         self.timeline.render(
-            currentLayer.name(),
+            path_layer.name(),
             self.flight_manager.paths(
-                currentLayer.id()
+                path_layer.id()
             )
         )
 
@@ -238,6 +238,35 @@ class CurveDrawingTool(QgsMapTool):
         Args:
             path (FlightPath): A modified or a new FlightPath to add.
         """
+
+        def modify_child(path: FlightPath, relation: FlightRelation):
+            """
+            Modify a child path.
+
+            Args:
+                path (FlightPath): The `FlightPath` to modify.
+                relation (FlightRelation): The relation used to modify the `path`.
+            Note:
+                Will modify the `path` in the `flight_manager`.
+            """
+            related_path = path - relation
+            if related_path == self.flight_manager.path(relation.id):
+                return
+
+            related_layer = get_layer_from_id(canvas, relation.id)
+            if not related_layer:
+                return
+
+            self.flight_manager.set_current_id(  # type: ignore
+                related_layer.id()
+            )
+            self.flight_manager.modify_path(related_path)    # type: ignore
+            # reset the current layer to the original layer
+            self.flight_manager.set_current_id(layer_id)  # type: ignore
+
+        def is_path_changed(path: FlightPath, layer_id: str) -> bool:
+            return path != self.flight_manager.path(layer_id)  # type: ignore
+
         canvas = self.iface.mapCanvas()
         assert canvas, "Canvas must be initialized."
         current_layer = canvas.currentLayer()
@@ -250,40 +279,19 @@ class CurveDrawingTool(QgsMapTool):
         parent_id = self.path_relations.get_parent(layer_id)
         if layer_id in self.flight_manager:
             if not parent_id:
-                # paths with parents should not be modified
-                if path != self.flight_manager.path(layer_id):
+                if is_path_changed(path, layer_id):
                     self.flight_manager.modify_path(path)
 
-                self.path_editor.set_path(  # type: ignore
-                    path
-                )
+                    # if path has children, modify them as well
+                    for relation in self.path_relations.get_children(layer_id):
+                        modify_child(path, relation)
 
-                # if path has any children, modify them as well
-                for relation in self.path_relations.get_children(layer_id):
-                    related_path = path - relation
-                    related_layer = get_layer_from_id(canvas, relation.id)
-
-                    if related_layer is None:
-                        continue
-                    if related_path != self.flight_manager.path(relation.id):
-                        self.flight_manager.set_current_id(
-                            relation.id)
-                        self.flight_manager.modify_path(related_path)
-                        # reset the current layer to the original layer
-                        self.flight_manager.set_current_id(layer_id)
             else:
                 # current path is a child of another path
                 relation = self.path_relations[layer_id]
-                assert relation is not None, f"No relation found for layer id: {layer_id}"
                 related_path = self.flight_manager.path(parent_id) - relation
-                if related_path != self.flight_manager.path(relation.id):
-                    self.flight_manager.modify_path(related_path)
-
-                self.path_editor.set_path(  # type: ignore
-                    related_path,
-                    relation,
-                    get_layer_name_from_id(canvas, parent_id)
-                )
+                related_path.ptype = path.ptype
+                self.flight_manager.modify_path(related_path)
 
         else:
             self.flight_manager.add_path(path)
@@ -294,6 +302,11 @@ class CurveDrawingTool(QgsMapTool):
             self.flight_manager.paths(
                 layer_id
             )
+        )
+        self.path_editor.set_path(  # type: ignore
+            self.flight_manager.path(layer_id),
+            self.path_relations[layer_id],
+            get_layer_name_from_id(canvas, parent_id)
         )
 
         self.event_editor.show()
@@ -308,13 +321,17 @@ class CurveDrawingTool(QgsMapTool):
 
     def __add_new_event(self, flight_event: FlightEvent) -> None:
         """
-        Add a new FlightEvent to the chart, 
+        Add a new FlightEvent to the chart,
         setting the velocity of the event to the velocity of the first FlightPath.
 
         Args:
             flight_event (FlightEvent): The new FlightEvent to add.
         Asserts:
-            self.pathIsInitialized(id): The first FlightPath must be created before adding events.
+            - The canvas must be initialized.
+            - The current layer must be initialized.
+            - The timeline must be initialized.
+            - The flight manager must be initialized.
+            - The current ID must be in the first path created.
         """
         # Example logic to add a new event to the first FlightPath (customize as needed)
         canvas = self.iface.mapCanvas()

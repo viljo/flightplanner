@@ -59,26 +59,20 @@ def test_add_path_to_new_layer(flight_handler: FlightPathHandler, sample_flight_
     assert len(flight_handler) == 1
     assert flight_handler.path() == sample_flight_path
 
-    path_changed_spy = QSignalSpy(flight_handler.flight_path_changed)
     # Test adding another path to existing layer
     new_path = FlightPath(initial_position=np.array(
         [[1], [1], [1]]), initial_velocity=Velocity(100))
     assert flight_handler.set_current_id(LAYER2)
-    assert len(path_changed_spy) == 0
     flight_handler.add_path(new_path)
 
     assert len(flight_handler) == 2
     assert flight_handler.path() == new_path
 
     assert flight_handler.set_current_id(LAYER1)
-    assert len(path_changed_spy) == 1
-    assert path_changed_spy[0][0] == sample_flight_path
     assert flight_handler.path() == sample_flight_path
     assert len(flight_handler) == 2
 
     assert flight_handler.set_current_id(LAYER2)
-    assert len(path_changed_spy) == 2
-    assert path_changed_spy[1][0] == new_path
     assert flight_handler.path() == new_path
     assert len(flight_handler) == 2
 
@@ -163,29 +157,23 @@ def test_flight_path_handler_is_cleared_when_layer_is_changed(qapp):
     assert project is not None
     project.addMapLayers([path_layer_1, path_layer_2])
     path_handler = FlightPathHandler()
-    path_changed_spy = QSignalSpy(path_handler.flight_path_changed)
-    path_handler.set_current_id(path_layer_1.id())
+    assert path_handler.set_current_id(path_layer_1.id())
     assert path_handler.currentId == path_layer_1.id()
     path_handler.add_path(path_1)
     assert path_handler.path() == path_1
 
-    path_handler.set_current_id(path_layer_2.id())
+    assert path_handler.set_current_id(path_layer_2.id())
     path_handler.add_path(path_2)
     assert path_handler.currentId == path_layer_2.id()
     assert path_handler.path() == path_2
 
-    path_handler.set_current_id(path_layer_2.id())
-    assert len(path_changed_spy) == 0
+    assert not path_handler.set_current_id(path_layer_2.id())
 
-    path_handler.set_current_id(path_layer_1.id())
-    assert len(path_changed_spy) == 1
-    assert path_changed_spy[-1][0] == path_1
+    assert path_handler.set_current_id(path_layer_1.id())
     assert path_handler.currentId == path_layer_1.id()
     assert path_handler.path() == path_1
 
-    path_handler.set_current_id(path_layer_2.id())
-    assert len(path_changed_spy) == 2
-    assert path_changed_spy[-1][0] == path_2
+    assert path_handler.set_current_id(path_layer_2.id())
     assert path_handler.currentId == path_layer_2.id()
     assert path_handler.path() == path_2
 

@@ -127,3 +127,48 @@ def test_relation_equal_to_other_id_retuns_false(empty_relation: FlightRelation)
 
 def test_relation_equal_to_id_as_str_retuns_true(empty_relation: FlightRelation):
     assert empty_relation == DEFAULT_ID
+
+
+def test_relation_modify_delta_height_modifies_translation_vector():
+    DISTANCE = 100.0
+    DELTA_HEIGHT = 20.0
+
+    relation = FlightRelation(
+        DEFAULT_ID,
+        {
+            FlightRelation.Type.BY_DISTANCE: Distance(DISTANCE, Distance.Unit.METERS),
+            FlightRelation.Type.BY_ASPECT_ANGLE: 90,
+
+        }
+    )
+
+    aa = np.radians(relation.aspect_angle())
+
+    assert np.allclose(
+        relation.translation_vector(),
+        np.array(
+            [
+                [DISTANCE * np.cos(aa)],
+                [DISTANCE * np.sin(aa)],
+                [0.0]
+            ]
+        ),
+        rtol=10e-3
+    )
+
+    relation.value[FlightRelation.Type.BY_DELTA_HEIGHT] = Distance(
+        DELTA_HEIGHT, Distance.Unit.METERS)
+
+    distance_2d = np.sqrt(DISTANCE**2 - DELTA_HEIGHT**2)
+
+    assert np.allclose(
+        relation.translation_vector(),
+        np.array(
+            [
+                [distance_2d*np.cos(aa)],
+                [distance_2d*np.sin(aa)],
+                [DELTA_HEIGHT],
+            ]
+        ),
+        rtol=10e-3
+    )
