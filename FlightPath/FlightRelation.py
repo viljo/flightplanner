@@ -6,7 +6,8 @@ import numpy as np
 from Units import Rotation, Velocity
 from Units.Distance import Distance
 from qgis.core import QgsPoint
-
+from FlightPath.curve_calculations import rotationMatrix
+from FlightPath.Widgets.Components.CourseDifferenceInput import AngleType, CourseDifference
 
 @dataclass
 class FlightRelation:
@@ -17,26 +18,24 @@ class FlightRelation:
         BY_DISTANCE = auto()
         BY_TIME = auto()
         BY_SPEED = auto()
-        BY_ROTATION = auto()
-        BY_ASPECT_ANGLE = auto()
         BY_SIDE_ANGLE = auto()
         BY_DELTA_HEIGHT = auto()
         BY_COURSE_DIFFERENCE = auto()
 
     id: str
-    value: dict[Type, QgsPoint | float | int | np.ndarray |
-                Velocity | Distance] = field(default_factory=dict)
+    value: dict[Type, QgsPoint | float | int |
+                Velocity | Distance | CourseDifference] = field(default_factory=dict)
 
     def translation_vector(self) -> np.ndarray:
         """Get the delta position vector based on 3D distance, delta height, and side angle."""
         distance_3d = self.distance().as_meters()
         delta_h = self.delta_height().as_meters()
-        aa = np.radians(self.aspect_angle())
+        sa = np.radians(self.side_angle())
         distance_2d = np.sqrt(distance_3d**2 - delta_h**2)
         return np.array(
             [
-                [distance_2d*np.cos(aa)],
-                [distance_2d*np.sin(aa)],
+                [distance_2d*np.cos(sa)],
+                [distance_2d*np.sin(sa)],
                 [delta_h],
             ]
         )
@@ -51,14 +50,32 @@ class FlightRelation:
         return self.__value(self.Type.BY_SPEED, Velocity(0))
 
     def rotation(self) -> np.ndarray:
-        """Get the rotation of the relation."""
-        return self.__value(self.Type.BY_ROTATION, np.eye(3))
+        """Get the rotation of the relation.
+        
+           I.e the rotation matrix
+        """
+        course_difference: CourseDifference | None = self.__value(self.Type.BY_COURSE_DIFFERENCE, None)
+
+        if course_difference is None:
+            # No course difference, return identity matrix
+            return np.eye(3)
+
+        if course_difference.angle_type == AngleType.ASPECT_ANGLE:
+            # aa = course_difference.angle
+            # if aa < 0:
+            #     aa += 360
+            # sa = self.side_angle()
+            # sa = abs(sa)
+            # ca = 360 - (aa+sa)
+            R = rotationMatrix(np.radians(course_difference.angle))
+        elif course_difference.angle_type == AngleType.COURSE_DIFFERENCE:
+            R = rotationMatrix(np.radians(course_difference.angle))
+        
+        return R
+
 
     def inclination(self) -> float:
         """Get the inclination of the relation."""
-        if self.Type.BY_ROTATION in self.value:
-            ret = 0
-            return ret
         return 0
 
     def heading(self) -> float:
@@ -77,25 +94,13 @@ class FlightRelation:
         """Get the time of the relation."""
         return self.__value(self.Type.BY_TIME, 0)
 
-    def aspect_angle(self) -> float:
-        """Get the aspect angle of the relation."""
-        return self.__value(self.Type.BY_ASPECT_ANGLE, 0.0)
-
     def side_angle(self) -> float:
         """Get the side angle of the relation."""
-        return self.heading()
-
-    def is_side_angle(self) -> bool:
-        """Get the side angle of the relation."""
-        return self.__value(self.Type.BY_SIDE_ANGLE, False)
-
-    def is_course_difference(self) -> bool:
-        """Get the course difference of the relation."""
-        return self.__value(self.Type.BY_COURSE_DIFFERENCE, False)
+        return self.__value(self.Type.BY_SIDE_ANGLE, 0.0)
 
     def course_difference(self) -> float:
         """Get the course difference of the relation."""
-        return self.heading()
+        return self.__value(self.Type.BY_COURSE_DIFFERENCE, None)
 
     def __str__(self) -> str:
         """Get the string representation of the relation."""
