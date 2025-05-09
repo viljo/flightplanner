@@ -7,7 +7,6 @@ and editing the FlightPath properties.
 from dataclasses import dataclass
 import numpy as np
 from FlightPath.Widgets.Components.DistanceInput import DistanceInput
-from FlightPath.curve_calculations import rotationMatrix
 from FlightPath.TrackSymbolizer import TrackType
 from Units.Position import Position
 from Units import Rotation
@@ -28,6 +27,7 @@ from FlightPath import FlightPath
 from FlightPath.Widgets.Components.PanelButtons import PanelButtons
 from FlightPath.Widgets.Components.VelocityInput import VelocityInput
 from FlightPath.Widgets.Components.PositionInput import PositionInput
+from FlightPath.Widgets.Components.CourseDifferenceInput import CourseDifferenceInput
 from FlightPath.FlightRelation import FlightRelation
 
 
@@ -49,26 +49,24 @@ class RelationWidget(QWidget):
         super().__init__(parent)
         self.layout = QFormLayout()
         self.layout.setContentsMargins(0, 0, 0, 0)
-        self.layout.setSpacing(0)
+        self.layout.setSpacing(5)
         self.setLayout(self.layout)
 
         self.veloctiy_input = VelocityInput(0)
         self.layout.addRow("Velocity", self.veloctiy_input)
 
-        self.course_difference_input = QLineEdit()
-        self.course_difference_input.setValidator(QIntValidator(0, 360))
-        self.layout.addRow(
-            "Course Difference [deg]", self.course_difference_input)
+        self.course_difference_input = CourseDifferenceInput()
+        self.layout.addRow(self.course_difference_input)
 
         self.inclination_input = QLineEdit()
         self.inclination_input.setValidator(QIntValidator(-180, 180))
         self.inclination_input.setEnabled(False)
         self.layout.addRow("Inclination [deg]", self.inclination_input)
 
-        self.aspect_angle_input = QLineEdit()
-        self.aspect_angle_input.setValidator(QIntValidator(-180, 180))
-        self.layout.addRow("Aspect Angle [deg]", self.aspect_angle_input)
-        self.aspect_angle_input.setText("90")
+        self.side_angle_input = QLineEdit()
+        self.side_angle_input.setValidator(QIntValidator(-180, 180))
+        self.layout.addRow("Side Angle [deg]", self.side_angle_input)
+        self.side_angle_input.setText("90")
 
         self.distance_input = DistanceInput(QDoubleValidator())
         self.layout.addRow("Distance", self.distance_input)
@@ -99,26 +97,16 @@ class RelationWidget(QWidget):
             else:
                 return float(lineEdit.text().replace(",", "."))
 
-        inclination = widget_to_float(self.inclination_input)
-        course = widget_to_float(self.course_difference_input)
-
-        R = rotationMatrix(
-            np.radians(course),
-            np.radians(inclination),
-        )
         self.applied.emit(
             FlightRelation(
                 "",
                 {
                     FlightRelation.Type.BY_SPEED: self.veloctiy_input.velocity(),
-                    FlightRelation.Type.BY_ROTATION: R,
                     FlightRelation.Type.BY_DISTANCE: self.distance_input.get_distance(),
                     FlightRelation.Type.BY_DELTA_HEIGHT: self.delta_height_input.get_distance(),
-                    # FlightRelation.Type.BY_TIME: widget_to_int(self.time_input),
-                    FlightRelation.Type.BY_ASPECT_ANGLE: widget_to_float(
-                        self.aspect_angle_input),
-                    FlightRelation.Type.BY_SIDE_ANGLE: False,
-                    FlightRelation.Type.BY_COURSE_DIFFERENCE: True,
+                    FlightRelation.Type.BY_SIDE_ANGLE: widget_to_float(
+                        self.side_angle_input),
+                    FlightRelation.Type.BY_COURSE_DIFFERENCE: self.course_difference_input.get_course_difference()
                 }
             )
         )
@@ -126,11 +114,11 @@ class RelationWidget(QWidget):
     def clear(self):
         """Clear the widget."""
         self.veloctiy_input.clear()
-        self.course_difference_input.setText("0")
+        self.course_difference_input.clear()
         self.inclination_input.setText("0")
         self.distance_input.clear()
         self.time_input.setText("0")
-        self.aspect_angle_input.setText("90")
+        self.side_angle_input.setText("90")
 
     def set_relation(self, relation: FlightRelation | None):
         """
@@ -140,16 +128,12 @@ class RelationWidget(QWidget):
             self.clear()
             return
         self.veloctiy_input.set_input(relation.velocity())
-        course_difference = relation.course_difference()
-        if course_difference < 0:
-            course_difference += 360
-        self.course_difference_input.setText(
-            f"{course_difference:.2f}")
+        self.course_difference_input.set_input(relation.course_difference(), relation.side_angle())
         self.inclination_input.setText(
             f"{np.degrees(relation.inclination()):.2f}")
         self.distance_input.set_distance(relation.distance())
         self.time_input.setText(f"{relation.time()}")
-        self.aspect_angle_input.setText(f"{relation.aspect_angle():.2f}")
+        self.side_angle_input.setText(f"{relation.side_angle():.2f}")
         self.delta_height_input.set_distance(relation.delta_height())
 
 
@@ -250,7 +234,11 @@ class FlightPathEditor(QgsDockWidget):
 
         self.set_point(Position.from_ndarray(
             path.initial_position).to_qgis_point())
+        self.related_widget.set_relation(relation)
+        # Disable heading field for a related path
+        self.heading.setEnabled(relation is None)
         self.position_input.set_enabled(relation is None)
+        self.related_widget.setVisible(relation is not None)
         if relation is not None and related_layer_name is not None:
             index = self.related_layer_input.findText(related_layer_name)
             if index != -1:
@@ -308,5 +296,13 @@ class FlightPathEditor(QgsDockWidget):
 
     def __onCurrentIndexChanged(self, index: int):
         """Update the related layer input when the current text changes."""
-        self.related_widget.setVisible(index > 0)
+        is_related: bool = index != 0
+        self.related_widget.setVisible(is_related)
+        self.velocity_input.setEnabled(is_related)
+        self.position_input.set_enabled(is_related)
+        self.heading.setEnabled(is_related)
         self.related_widget.clear()
+
+
+
+

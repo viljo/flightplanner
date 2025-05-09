@@ -991,7 +991,7 @@ def test_subtract_relation_from_path_returns_path():
         "id",
         {
             FlightRelation.Type.BY_DISTANCE: DISTANCE,
-            FlightRelation.Type.BY_ASPECT_ANGLE: math.radians(90)
+            FlightRelation.Type.BY_SIDE_ANGLE: math.radians(90)
         }
     )
     FP_delta = FP - relation

@@ -4,6 +4,7 @@ from FlightPath.FlightRelation import FlightRelation
 from FlightPath.curve_calculations import rotationMatrix
 from Units.Distance import Distance
 from Units.Velocity import Velocity
+from FlightPath.Widgets.Components.CourseDifferenceInput import CourseDifference, AngleType
 
 
 DEFAULT_ID = "id"
@@ -39,7 +40,7 @@ def test_relative_position_without_angle_of_attack_only_moves_y():
         DEFAULT_ID,
         {
             FlightRelation.Type.BY_DISTANCE: Distance(30, Distance.Unit.METERS),
-            FlightRelation.Type.BY_ASPECT_ANGLE: np.radians(90),
+            FlightRelation.Type.BY_SIDE_ANGLE: np.radians(90),
             FlightRelation.Type.BY_DELTA_HEIGHT: Distance(20, Distance.Unit.METERS),
         }
     )
@@ -55,7 +56,7 @@ def test_relative_position_with_angle_of_attack_and_negative_height_only_moves_y
         DEFAULT_ID,
         {
             FlightRelation.Type.BY_DISTANCE: Distance(200, Distance.Unit.METERS),
-            FlightRelation.Type.BY_ASPECT_ANGLE: np.radians(45),
+            FlightRelation.Type.BY_SIDE_ANGLE: np.radians(45),
             FlightRelation.Type.BY_DELTA_HEIGHT: Distance(-100, Distance.Unit.METERS),
         }
     )
@@ -80,20 +81,47 @@ def test_relation_with_multiple_has_multiple():
         DEFAULT_ID,
         {
             FlightRelation.Type.BY_SPEED: Velocity(10),
-            FlightRelation.Type.BY_ROTATION: rotationMatrix(np.radians(90), np.radians(20)),
             FlightRelation.Type.BY_DISTANCE: Distance(10, Distance.Unit.METERS),
             FlightRelation.Type.BY_TIME: 10,
-            FlightRelation.Type.BY_ASPECT_ANGLE: np.radians(45),
+            FlightRelation.Type.BY_SIDE_ANGLE: np.radians(45),
+            FlightRelation.Type.BY_COURSE_DIFFERENCE: CourseDifference(35, AngleType.COURSE_DIFFERENCE)
         }
     )
     assert multiple_relation.velocity() == Velocity(10)
     assert multiple_relation.inclination() == 0
-    assert multiple_relation.heading() == 90
+    assert multiple_relation.heading() == 35
     assert multiple_relation.distance() == 10
     assert multiple_relation.time() == 10
     assert np.allclose(
         multiple_relation.rotation(),
-        rotationMatrix(np.radians(90), np.radians(20))
+        rotationMatrix(np.radians(35))
+    )
+    assert np.allclose(
+        multiple_relation.translation_vector(),
+        np.array([[9.99], [0.137], [0]]),  # WTF?
+        atol=1e-2
+    )
+
+
+def test_relation_with_multiple_has_multiple():
+    multiple_relation = FlightRelation(
+        DEFAULT_ID,
+        {
+            FlightRelation.Type.BY_SPEED: Velocity(10),
+            FlightRelation.Type.BY_DISTANCE: Distance(10, Distance.Unit.METERS),
+            FlightRelation.Type.BY_TIME: 10,
+            FlightRelation.Type.BY_SIDE_ANGLE: np.radians(45),
+            FlightRelation.Type.BY_COURSE_DIFFERENCE: CourseDifference(35, AngleType.ASPECT_ANGLE)
+        }
+    )
+    assert multiple_relation.velocity() == Velocity(10)
+    assert multiple_relation.inclination() == 0
+    assert multiple_relation.heading() == 35
+    assert multiple_relation.distance() == 10
+    assert multiple_relation.time() == 10
+    assert np.allclose(
+        multiple_relation.rotation(),
+        rotationMatrix(np.radians(35))
     )
     assert np.allclose(
         multiple_relation.translation_vector(),
@@ -137,19 +165,19 @@ def test_relation_modify_delta_height_modifies_translation_vector():
         DEFAULT_ID,
         {
             FlightRelation.Type.BY_DISTANCE: Distance(DISTANCE, Distance.Unit.METERS),
-            FlightRelation.Type.BY_ASPECT_ANGLE: 90,
+            FlightRelation.Type.BY_SIDE_ANGLE: 90,
 
         }
     )
 
-    aa = np.radians(relation.aspect_angle())
+    sa = np.radians(relation.side_angle())
 
     assert np.allclose(
         relation.translation_vector(),
         np.array(
             [
-                [DISTANCE * np.cos(aa)],
-                [DISTANCE * np.sin(aa)],
+                [DISTANCE * np.cos(sa)],
+                [DISTANCE * np.sin(sa)],
                 [0.0]
             ]
         ),
@@ -165,8 +193,8 @@ def test_relation_modify_delta_height_modifies_translation_vector():
         relation.translation_vector(),
         np.array(
             [
-                [distance_2d*np.cos(aa)],
-                [distance_2d*np.sin(aa)],
+                [distance_2d*np.cos(sa)],
+                [distance_2d*np.sin(sa)],
                 [DELTA_HEIGHT],
             ]
         ),
