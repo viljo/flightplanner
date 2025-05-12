@@ -44,11 +44,11 @@ class FlightByDuration(FlightEventInput):
 
         self.delta_velocity = VelocityInput(0)
 
-        form_layout.addRow("Start Time:", self.start_time_input)
-        form_layout.addRow("End Time:", self.end_time_input)
-        form_layout.addRow("Planar direction:", self.planar_direction)
-        form_layout.addRow("Elevation direction:", self.elevation_direction)
-        form_layout.addRow("Velocity change:", self.delta_velocity)
+        form_layout.addRow("Start Time", self.start_time_input)
+        form_layout.addRow("End Time", self.end_time_input)
+        form_layout.addRow("Planar direction", self.planar_direction)
+        form_layout.addRow("Elevation direction", self.elevation_direction)
+        form_layout.addRow("Velocity change", self.delta_velocity)
 
         form_layout.addRow("Addon", self.addon_option)
 
