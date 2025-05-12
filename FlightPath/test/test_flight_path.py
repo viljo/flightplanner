@@ -3,6 +3,8 @@
 import math
 import numpy as np
 import pytest
+from FlightPath.FlightRelation import FlightRelation
+from Units.Distance import Distance
 from Units.Velocity import Velocity
 from FlightPath.curve_calculations import rotationMatrix
 from FlightPath import FlightPath, FlightEvent
@@ -921,8 +923,8 @@ def test_flight_path_to_dict():
     }
 
     assert fp_dict["initial_velocity"] == {
-        "velocity":   150,
-        "vtype": Velocity.Type.MS
+        "value":   150,
+        "unit": Velocity.Unit.MS
     }
 
     assert fp_dict['positive_flight_events'] == [
@@ -930,8 +932,8 @@ def test_flight_path_to_dict():
             'start_time': 0,
             'end_time': 10,
             'velocity': {
-                'velocity': 150,
-                'vtype': 0
+                'value': 150,
+                'unit': 0
             },
             'direction': 1,
             'addon': {
@@ -944,8 +946,8 @@ def test_flight_path_to_dict():
             'delta_elevation': 0,
             'delta_velocity':
             {
-                'velocity': 0,
-                'vtype': 0
+                'value': 0,
+                'unit': 0
             },
             'isActive': True,
             'R': [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
@@ -979,3 +981,21 @@ def test_flight_path_add_same_event_twice_does_not_change_flight_path():
     FP.add_event(FE1)
     FP.add_event(FE1)
     assert len(FP) == 1
+
+
+def test_subtract_relation_from_path_returns_path():
+    FP = FlightPath(initial_position=np.array(
+        [[3.78], [-432.0], [400.2]]), initial_velocity=Velocity(150))
+    DISTANCE = Distance(100)
+    relation = FlightRelation(
+        "id",
+        {
+            FlightRelation.Type.BY_DISTANCE: DISTANCE,
+            FlightRelation.Type.BY_SIDE_ANGLE: math.radians(90)
+        }
+    )
+    FP_delta = FP - relation
+    assert np.allclose(
+        FP_delta.initial_position,
+        FP.initial_position + FP.R @ relation.translation_vector()
+    )

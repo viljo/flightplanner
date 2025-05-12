@@ -491,7 +491,7 @@ class FlightEvent:
             # TODO: Add time as input for delay and correlate to distance trhough velocity
             line = QgsGeometry(self.as_linestring())
             if self.direction == self.Direction.LEFT or self.direction == self.Direction.RIGHT:
-                offset = 0
+                offset = 0.0
                 for i in range(self.addon.count):
 
                     original_initial_position = self.initial_position

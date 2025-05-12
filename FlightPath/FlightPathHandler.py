@@ -48,8 +48,9 @@ class FlightPathHandler(QObject):
         current.initial_position = path.initial_position
         current.R = path.R
         current.initial_velocity = path.initial_velocity
+        current.ptype = path.ptype
 
-        self.flight_path_changed.emit(path)
+        self.flight_path_changed.emit(current)
 
     def remove_event(self, event: FlightEvent | None):
         """Remove `event` from the current path."""
@@ -104,10 +105,18 @@ class FlightPathHandler(QObject):
 
         self.currentId = layer_id
 
-        if layer_id in self:
-            self.flight_path_changed.emit(self[layer_id])
-
         return True
+
+    def get_layer_id(self, path: FlightPath) -> str | None:
+        """Get the layer id of the given `path`."""
+        for layer_id, paths in self.flight_paths.items():
+            if path in paths:
+                return layer_id
+        return None
+
+    def get_layers(self) -> list[str]:
+        """Return a list of layer ids."""
+        return list(self.flight_paths.keys())
 
     def __getitem__(self, layer_id) -> FlightPath:
         """Return a FlightPath based on `layer_id`."""
