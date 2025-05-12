@@ -125,7 +125,6 @@ class RelationWidget(QWidget):
         Set the inputs of the widget.
         """
         if relation is None:
-            self.clear()
             return
         self.veloctiy_input.set_input(relation.velocity())
         self.course_difference_input.set_input(relation.course_difference(), relation.side_angle())
