@@ -2,6 +2,7 @@
 # pylint: disable=missing-module-docstring
 import numpy as np
 import Units
+from Units.Distance import Distance
 from qgis.core import QgsPoint
 from FlightPath.FlightEvent import FlightEvent
 from FlightPath.curve_calculations import rotationMatrix
@@ -33,7 +34,7 @@ def test_straight_climb():
     end_time = 100
     velocity = 100  # m/s
     initial_position = np.array([[0], [0], [0]])
-    target_elevation = 10000  # meters
+    target_elevation = Distance(10000, Distance.Unit.METERS)  # meters
 
     fe = FlightEvent(start_time,
                      end_time,
@@ -47,7 +48,7 @@ def test_straight_climb():
 
     # Check start and end elevations
     assert x[2, 0] == 0
-    assert np.isclose(x[2, -1], target_elevation)
+    assert np.isclose(x[2, -1], target_elevation.as_meters())
 
     # Check constant climb rate
     climb_rates = np.diff(x[2, :]) / fe.dt
@@ -67,7 +68,8 @@ def test_straight_descent():
                      end_time,
                      Velocity(velocity),
                      FlightEvent.Direction.DOWN,
-                     delta_elevation=target_elevation - initial_position[2, 0]
+                     delta_elevation=Distance(
+                         target_elevation - initial_position[2, 0], Distance.Unit.METERS)
                      )
     fe.set_initial_position(initial_position)
 
@@ -198,7 +200,7 @@ def test_event_line_with_elevation_change_is_shorter_on_the_x_y_plane():
     end_time = 10
     velocity = Velocity(50)
     initial_position = np.array([[0], [0], [0]])
-    target_elevation = 100  # meters
+    target_elevation = Distance(100, Distance.Unit.METERS)
     delta_elevation = target_elevation - initial_position[2, 0]
     event = FlightEvent(start_time, end_time, velocity)
     event.set_initial_position(initial_position)
@@ -217,7 +219,7 @@ def test_event_line_with_elevation_change_is_shorter_on_the_x_y_plane():
     x2, _ = event2.render_function()
     # Check start and end elevations
     assert x2[2, 0] == 0
-    assert x2[2, -1] == target_elevation
+    assert x2[2, -1] == target_elevation.as_meters()
 
     # Check that the event with elevation change is shorter on the x-y plane
     assert np.linalg.norm(x[:2, -1] - x2[:2, -1]
@@ -270,7 +272,10 @@ def test_flight_path_to_dict():
             'unit': Units.Velocity.Unit.MS,
         },
         'R':  [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
-        'delta_elevation': 0,
+        'delta_elevation': {
+            'value': 0,
+            'unit': Distance.Unit.FEET,
+        },
         'direction': FlightEvent.Direction.NONE,
         'addon': {'option': FlightEvent.AddOn.Option.NONE, 'value': 1, 'count': 1},
         'theta': 0,
@@ -293,7 +298,10 @@ def test_flight_path_from_dict():
             'unit': Units.Velocity.Unit.MS,
         },
         'R': [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
-        'delta_elevation': 0,
+        'delta_elevation': {
+            'value': 100,
+            'unit': Distance.Unit.METERS,
+        },
         'direction': FlightEvent.Direction.NONE,
         'addon': {'option': FlightEvent.AddOn.Option.NONE, 'value': 1, 'count': 1},
         'theta': 0,
@@ -309,7 +317,7 @@ def test_flight_path_from_dict():
     assert event.addon.count == 1
     assert event.velocity == Velocity(50)
     assert event.direction == FlightEvent.Direction.NONE
-    assert event.delta_elevation == 0
+    assert event.delta_elevation == Distance(100, Distance.Unit.METERS)
     assert event.theta == 0
     assert event.isActive == True
     assert event.etype == FlightEvent.Type.BY_DURATION

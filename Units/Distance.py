@@ -95,3 +95,20 @@ class Distance:
                 return Distance(self.value + value.as_meters(), self.unit)
             case self.Unit.MILES:
                 return Distance(self.value + value.as_miles(), self.unit)
+
+    @classmethod
+    def from_dict(cls, data: dict) -> 'Distance':
+        """
+        Create a distance from a dictionary.
+        """
+        assert all(key in data for key in ["value", "unit"])
+        return cls(data["value"], cls.Unit(data["unit"]))
+
+    def to_dict(self) -> dict:
+        """
+        Convert the distance to a dictionary.
+        """
+        return {
+            "value": self.value,
+            "unit": self.unit
+        }
