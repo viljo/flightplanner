@@ -33,6 +33,7 @@ Functions:
 """
 from enum import IntEnum
 import numpy as np
+from Units.Distance import Distance
 from qgis.core import QgsGeometry, QgsLineString, QgsPoint, QgsPointXY, QgsWkbTypes
 from qgis.utils import Qgis
 from Units.Velocity import Velocity
@@ -223,7 +224,8 @@ class FlightEvent:
 
         v = self.velocity.as_meters_per_second()
 
-        angle = np.arcsin(self.delta_elevation / ((self.duration()) * v))
+        angle = np.arcsin(self.delta_elevation.as_meters() /
+                          ((self.duration()) * v))
         step = [
             np.cos(angle) * v * self.dt,
             0,
@@ -252,7 +254,7 @@ class FlightEvent:
                  direction: Direction = Direction.NONE,
                  addon: AddOn = AddOn(AddOn.Option.NONE),
                  theta: float = 0.0, etype: Type = Type.BY_DURATION,
-                 delta_elevation: int = 0,
+                 delta_elevation: Distance = Distance(0),
                  delta_velocity: Velocity = Velocity(0),
                  isActive: bool = True,
                  R: np.ndarray | None = None,
@@ -627,7 +629,7 @@ class FlightEvent:
             'addon': self.addon.to_dict(),
             'theta': self.theta,
             'etype': int(self.etype),
-            'delta_elevation': self.delta_elevation,
+            'delta_elevation': self.delta_elevation.to_dict(),
             'delta_velocity': self.delta_velocity.to_dict(),
             'isActive': self.isActive,
             "R": self.R.tolist(),
@@ -653,8 +655,8 @@ class FlightEvent:
                 json_data['addon']) if 'addon' in json_data else FlightEvent.AddOn(FlightEvent.AddOn.Option.NONE),
             theta=float(json_data['theta']) if 'theta' in json_data else 0,
             etype=json_data['etype'] if 'etype' in json_data else FlightEvent.Type.BY_DURATION,
-            delta_elevation=int(
-                json_data['delta_elevation']) if 'delta_elevation' in json_data else 0,
+            delta_elevation=Distance.from_dict(
+                json_data['delta_elevation']) if 'delta_elevation' in json_data else Distance(0),
             delta_velocity=Velocity.from_dict(
                 json_data['delta_velocity']) if 'delta_velocity' in json_data else Velocity(0),
             isActive=json_data['isActive'] if 'isActive' in json_data else True,

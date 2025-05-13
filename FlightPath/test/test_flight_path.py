@@ -943,7 +943,10 @@ def test_flight_path_to_dict():
             },
             'theta': math.radians(0.3),
             'etype': 0,
-            'delta_elevation': 0,
+            'delta_elevation': {
+                'value': 0,
+                'unit': Distance.Unit.FEET
+            },
             'delta_velocity':
             {
                 'value': 0,

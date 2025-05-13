@@ -34,52 +34,28 @@ def sample_flight_event():
 def test_init(flight_handler: FlightPathHandler):
     assert isinstance(flight_handler, QObject)
     assert flight_handler.flight_paths == {}
-    assert not flight_handler.currentId
-
-
-def test_set_current_id_returns_false_if_id_is_empty(flight_handler: FlightPathHandler):
-    assert not flight_handler.set_current_id("")
-
-
-def test_set_current_id_returns_false_if_id_is_not_changed(flight_handler: FlightPathHandler):
-    assert flight_handler.set_current_id(LAYER1)
-    assert not flight_handler.set_current_id(LAYER1)
 
 
 def test_add_event_to_layer_without_path_does_nothing(flight_handler: FlightPathHandler, sample_flight_event: FlightEvent):
-    assert flight_handler.set_current_id(LAYER1)
-    flight_handler.add_event(sample_flight_event)
+    flight_handler.add_event(LAYER1, sample_flight_event)
     assert LAYER1 not in flight_handler
 
 
 def test_add_path_to_new_layer(flight_handler: FlightPathHandler, sample_flight_path: FlightPathHandler):
     # Test adding path to new layer
-    assert flight_handler.set_current_id(LAYER1)
-    flight_handler.add_path(sample_flight_path)
-    assert len(flight_handler) == 1
-    assert flight_handler.path() == sample_flight_path
+    flight_handler.add_path(LAYER1, sample_flight_path)
+    assert flight_handler.path(LAYER1) == sample_flight_path
 
     # Test adding another path to existing layer
     new_path = FlightPath(initial_position=np.array(
         [[1], [1], [1]]), initial_velocity=Velocity(100))
-    assert flight_handler.set_current_id(LAYER2)
-    flight_handler.add_path(new_path)
+    flight_handler.add_path(LAYER2, new_path)
 
-    assert len(flight_handler) == 2
-    assert flight_handler.path() == new_path
-
-    assert flight_handler.set_current_id(LAYER1)
-    assert flight_handler.path() == sample_flight_path
-    assert len(flight_handler) == 2
-
-    assert flight_handler.set_current_id(LAYER2)
-    assert flight_handler.path() == new_path
-    assert len(flight_handler) == 2
+    assert flight_handler.path(LAYER1) == sample_flight_path
 
 
 def test_flight_path_changed_is_emitted_on_modify_path(flight_handler: FlightPathHandler, sample_flight_path: FlightPath):
-    flight_handler.set_current_id(LAYER1)
-    flight_handler.add_path(sample_flight_path)
+    flight_handler.add_path(LAYER1, sample_flight_path)
 
     spy = QSignalSpy(flight_handler.flight_path_changed)
     modified_path = FlightPath(initial_position=np.array([[5], [5], [5]]),
@@ -87,53 +63,51 @@ def test_flight_path_changed_is_emitted_on_modify_path(flight_handler: FlightPat
                                heading=np.radians(20)
                                )
 
-    flight_handler.modify_path(modified_path)
+    flight_handler.modify_path(LAYER1, modified_path)
 
     assert len(spy) == 1
     # first signal's first argument is the modified path
     assert spy[0][0] == modified_path
 
-    assert flight_handler.path().initial_velocity == modified_path.initial_velocity
-    assert np.allclose(flight_handler.path().initial_position,
+    assert flight_handler.path(
+        LAYER1).initial_velocity == modified_path.initial_velocity
+    assert np.allclose(flight_handler.path(LAYER1).initial_position,
                        modified_path.initial_position)
-    assert np.allclose(flight_handler.path().R, modified_path.R)
+    assert np.allclose(flight_handler.path(LAYER1).R, modified_path.R)
 
 
 def test_path_changed_is_not_emitted_on_add_event(flight_handler: FlightPathHandler, sample_flight_path: FlightPath, sample_flight_event: FlightEvent):
-    flight_handler.currentId = LAYER1
-    flight_handler.add_path(sample_flight_path)
+    flight_handler.add_path(LAYER1, sample_flight_path)
 
     spy = QSignalSpy(flight_handler.flight_event_saved)
-    flight_handler.add_event(sample_flight_event)
+    flight_handler.add_event(LAYER1, sample_flight_event)
 
     assert len(spy) == 0
 
 
 def test_path_changed_is_not_emitted_on_event_remove(flight_handler: FlightPathHandler, sample_flight_path: FlightPath, sample_flight_event: FlightEvent):
-    flight_handler.currentId = LAYER1
-    flight_handler.add_path(sample_flight_path)
+    flight_handler.add_path(LAYER1, sample_flight_path)
 
     assert LAYER1 in flight_handler
 
     spy = QSignalSpy(flight_handler.flight_event_saved)
 
     # Add event to path first
-    current_path = flight_handler.path()
+    current_path = flight_handler.path(LAYER1)
     assert current_path is not None
     current_path.add_event(sample_flight_event)
 
     assert flight_handler[LAYER1] == sample_flight_path == current_path
     # Test removal
-    flight_handler.remove_event(sample_flight_event)
+    flight_handler.remove_event(LAYER1, sample_flight_event)
     assert sample_flight_event not in current_path
     assert len(spy) == 0
 
 
 def test_add_multiple_paths_to_same_layer_is_valid(flight_handler: FlightPathHandler, sample_flight_path: FlightPath):
-    flight_handler.set_current_id(LAYER1)
-    flight_handler.add_path(sample_flight_path)
-    flight_handler.add_path(sample_flight_path)
-    assert len(flight_handler.paths()) == 2
+    flight_handler.add_path(LAYER1, sample_flight_path)
+    flight_handler.add_path(LAYER1, sample_flight_path)
+    assert len(flight_handler.paths(LAYER1)) == 2
 
 
 def test_index_operator_returns_path_for_non_existing_id_throws_key_error(flight_handler: FlightPathHandler):
@@ -157,25 +131,13 @@ def test_flight_path_handler_is_cleared_when_layer_is_changed(qapp):
     assert project is not None
     project.addMapLayers([path_layer_1, path_layer_2])
     path_handler = FlightPathHandler()
-    assert path_handler.set_current_id(path_layer_1.id())
-    assert path_handler.currentId == path_layer_1.id()
-    path_handler.add_path(path_1)
-    assert path_handler.path() == path_1
+    path_handler.add_path(path_layer_1.id(), path_1)
+    assert path_handler.path(path_layer_1.id()) == path_1
 
-    assert path_handler.set_current_id(path_layer_2.id())
-    path_handler.add_path(path_2)
-    assert path_handler.currentId == path_layer_2.id()
-    assert path_handler.path() == path_2
+    path_handler.add_path(path_layer_2.id(), path_2)
+    assert path_handler.path(path_layer_2.id()) == path_2
 
-    assert not path_handler.set_current_id(path_layer_2.id())
-
-    assert path_handler.set_current_id(path_layer_1.id())
-    assert path_handler.currentId == path_layer_1.id()
-    assert path_handler.path() == path_1
-
-    assert path_handler.set_current_id(path_layer_2.id())
-    assert path_handler.currentId == path_layer_2.id()
-    assert path_handler.path() == path_2
+    assert path_handler.path(path_layer_1.id()) == path_1
 
 
 def test_flight_path_handler_to_dict():
@@ -189,11 +151,9 @@ def test_flight_path_handler_to_dict():
     path.add_event(event)
 
     path_handler = FlightPathHandler()
-    path_handler.set_current_id(path_layer.id())
-    path_handler.add_path(path)
+    path_handler.add_path(path_layer.id(), path)
 
     dict_data = path_handler.to_dict()
-    assert dict_data["current_id"] == path_layer.id()
     dict_path = dict_data["flight_paths"][path_layer.id()][0]
     assert dict_path["initial_velocity"]["value"] == 200
     assert len(dict_path["positive_flight_events"]) == 1
@@ -206,7 +166,6 @@ def test_flight_path_handler_from_dict():
     project.addMapLayer(path_layer)
 
     test_dict = {
-        "current_id": path_layer.id(),
         "flight_paths": {
             path_layer.id(): [
                 {
@@ -244,9 +203,8 @@ def test_flight_path_handler_from_dict():
     }
     # test_dict = json.dumps(test_json)
     path_handler = FlightPathHandler.from_dict(test_dict)
-    handler_path = path_handler.path()
+    handler_path = path_handler.path(path_layer.id())
 
-    assert path_handler.currentId == path_layer.id()
     assert handler_path.initial_velocity == 175
     assert handler_path.initial_velocity == Velocity(175, Velocity.Unit.MS)
     assert len(handler_path) == 4
@@ -259,14 +217,13 @@ def test_flight_path_handler_from_dict():
     assert handler_path[3].end_time == 25
 
 
-def test_flight_path_handler_from_dict_no_currentid_raises_type_error():
+def test_flight_path_handler_from_dict_no_flight_paths_raises_type_error():
     path_layer = QgsVectorLayer("Point?crs=epsg:4326", "test_layer", "memory")
     project = QgsProject.instance()
     assert project is not None
     project.addMapLayer(path_layer)
     test_dict = {
-        # no current_id
-        "flight_paths": {
+        "flight_path": {
         }
     }
     with pytest.raises(TypeError):
@@ -283,14 +240,12 @@ def test_flight_path_handler_round_trip_dict():
     original_path.add_event(FlightEvent(0, 20))
 
     path_handler = FlightPathHandler()
-    path_handler.set_current_id(path_layer.id())
-    path_handler.add_path(original_path)
+    path_handler.add_path(path_layer.id(), original_path)
 
     dict_data = path_handler.to_dict()
     new_handler = FlightPathHandler.from_dict(dict_data)
-    new_handler_path = new_handler.path()
+    new_handler_path = new_handler.path(path_layer.id())
 
-    assert new_handler.currentId == path_handler.currentId
     assert new_handler_path.initial_velocity == original_path.initial_velocity
     assert len(new_handler_path) == len(original_path)
     assert np.array_equal(
@@ -313,14 +268,12 @@ def test_flight_path_handler_round_trip_serialization():
     original_path.add_event(FlightEvent(0, 20))
 
     path_handler = FlightPathHandler()
-    path_handler.set_current_id(path_layer.id())
-    path_handler.add_path(original_path)
+    path_handler.add_path(path_layer.id(), original_path)
 
     json_data = path_handler.to_json()
     new_handler = FlightPathHandler.from_json(json_data)
-    new_handler_path = new_handler.path()
+    new_handler_path = new_handler.path(path_layer.id())
 
-    assert new_handler.currentId == path_handler.currentId
     assert new_handler_path.initial_velocity == original_path.initial_velocity
     assert len(new_handler_path) == len(original_path)
     assert np.array_equal(
@@ -333,21 +286,23 @@ def test_flight_path_handler_round_trip_serialization():
     )
 
 
-def test_flight_path_handler_modiy_events(flight_handler, sample_flight_path, sample_flight_event):
-    flight_handler.set_current_id("test_layer")
-    flight_handler.add_path(sample_flight_path)
-    flight_handler.add_event(sample_flight_event)
+def test_flight_path_handler_modiy_events(flight_handler: FlightPathHandler, sample_flight_path: FlightPath, sample_flight_event: FlightEvent):
+    flight_handler.add_path("test_layer", sample_flight_path)
+    flight_handler.add_event("test_layer", sample_flight_event)
     modified_event = FlightEvent(0, 150)
-    flight_handler.modify_event(sample_flight_event, modified_event)
-    current_path = flight_handler.path()
+    flight_handler.modify_event(
+        "test_layer",
+        sample_flight_event,
+        modified_event
+    )
+    current_path = flight_handler.path("test_layer")
     assert len(current_path) == 1
     assert current_path[0].start_time == modified_event.start_time
     assert current_path[0].end_time == modified_event.end_time
 
 
-def test_flight_path_handler_remove_event_none_does_nothing(flight_handler, sample_flight_path, sample_flight_event):
-    flight_handler.set_current_id("test_layer")
-    flight_handler.add_path(sample_flight_path)
-    flight_handler.add_event(sample_flight_event)
-    flight_handler.remove_event(None)
-    assert len(flight_handler.path())
+def test_flight_path_handler_remove_event_none_does_nothing(flight_handler: FlightPathHandler, sample_flight_path: FlightPath, sample_flight_event: FlightEvent):
+    flight_handler.add_path("test_layer", sample_flight_path)
+    flight_handler.add_event("test_layer", sample_flight_event)
+    flight_handler.remove_event("test_layer", None)
+    assert len(flight_handler.path("test_layer")) == 1

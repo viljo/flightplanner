@@ -338,14 +338,14 @@ class FlightPath():
         """
         if other is None:
             return self
-
         if isinstance(other, FlightRelation):
             initial_position = self.initial_position + self.R @ other.translation_vector()
             initial_velocity = self.initial_velocity + other.velocity()
 
             path = FlightPath(
                 initial_position,
-                initial_velocity
+                initial_velocity,
+                path_type=self.ptype,
             )
             path.R = self.R @ other.rotation()
             return path
