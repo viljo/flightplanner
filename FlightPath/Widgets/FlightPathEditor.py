@@ -127,7 +127,8 @@ class RelationWidget(QWidget):
         if relation is None:
             return
         self.veloctiy_input.set_input(relation.velocity())
-        self.course_difference_input.set_input(relation.course_difference(), relation.side_angle())
+        self.course_difference_input.set_input(
+            relation.course_difference(), relation.side_angle())
         self.inclination_input.setText(
             f"{np.degrees(relation.inclination()):.2f}")
         self.distance_input.set_distance(relation.distance())
@@ -225,14 +226,14 @@ class FlightPathEditor(QgsDockWidget):
         if rotation < 0:
             rotation += 360
 
-        self.velocity_input.set_input(path.initial_velocity)
+        self.velocity_input.set_input(path.initial_params.velocity)
         self.velocity_input.setEnabled(relation is None)
 
         self.heading.setText(f"{rotation-90:.2f}")
         self.heading.setEnabled(relation is None)
 
         self.set_point(Position.from_ndarray(
-            path.initial_position).to_qgis_point())
+            path.initial_params.position).to_qgis_point())
         self.related_widget.set_relation(relation)
         # Disable heading field for a related path
         self.heading.setEnabled(relation is None)
@@ -301,7 +302,3 @@ class FlightPathEditor(QgsDockWidget):
         self.position_input.set_enabled(is_related)
         self.heading.setEnabled(is_related)
         self.related_widget.clear()
-
-
-
-

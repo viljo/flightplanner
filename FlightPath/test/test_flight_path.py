@@ -345,13 +345,17 @@ def test_flight_path_banked_events_right_in_negative_and_right_in_positive_domai
     FP.add_event(FE1)
     FP.add_event(FE2)
 
-    render = FP.render()
+    position_data = FP.render()
 
-    x1, _ = render[0]
-    x2, _ = render[1]
+    pos_fe1 = position_data.get_event(FE1, FE1.start_time)
+    pos_fe2 = position_data.get_event(FE2, FE1.start_time)
+    x1 = pos_fe1[-1].position
+    x2 = pos_fe2[0].position
 
-    assert np.allclose(x1[:, -1], FP.initial_position, rtol=1e-10, atol=1e-10)
-    assert np.allclose(x2[:, 0], FP.initial_position, rtol=1e-10, atol=1e-10)
+    assert np.allclose(
+        x1, FP.initial_params.position, rtol=1e-10, atol=1e-10)
+    assert np.allclose(
+        x2, FP.initial_params.position, rtol=1e-10, atol=1e-10)
 
 
 def test_flight_path_banked_events_left_in_positive_and_negative_domain_has_correct_rotation():
@@ -453,10 +457,10 @@ def test_flight_path_straight_event_in_negative_and_banked_left_in_positive_doma
     FP.add_event(FE1)
     FP.add_event(FE2)
 
-    render = FP.render()
+    position_data = FP.render()
 
-    _, R1 = render[0]
-    _, R2 = render[1]
+    R1 = position_data.positions[0].rotation
+    R2 = position_data.positions[1].rotation
 
     assert np.allclose(R1, FP.R, rtol=1e-10, atol=1e-10)
     assert not np.allclose(R2, FP.R, rtol=1e-10, atol=1e-10)
@@ -604,12 +608,12 @@ def test_flight_path_render_mixed_event_types_gives_correct_rotations_in_positiv
     FP.add_event(FE1)
     FP.add_event(FE2)
     FP.add_event(FE3)
-    render = FP.render()
+    position_data = FP.render()
 
-    _, R0 = render[0]
-    _, R1 = render[1]
-    _, R2 = render[2]
-    _, R3 = render[3]
+    R0 = position_data.positions[0].rotation
+    R1 = position_data.positions[FE0.N+1].rotation
+    R2 = position_data.positions[FE0.N + FE1.N].rotation
+    R3 = position_data.positions[FE0.N + FE1.N + FE2.N].rotation
 
     # Returned R changed from paths R with left turn
     assert not np.allclose(FP.R, R0, rtol=1e-10, atol=1e-10)
@@ -915,16 +919,17 @@ def test_flight_path_to_dict():
     FP.add_event(FE1)
 
     fp_dict = FP.to_dict()
-    assert fp_dict["initial_position"] == {
-        "x": 3.78,
-        "y": -432.0,
-        "z": 400.2,
-        "crs": "EPSG:4326"
+    assert fp_dict['initial_params']['position'] == {
+        'x': 3.78,
+        'y': -432.0,
+        'z': 400.2,
+        'crs': 'EPSG:4326'
     }
 
-    assert fp_dict["initial_velocity"] == {
-        "value":   150,
-        "unit": Velocity.Unit.MS
+    assert fp_dict['initial_params']['velocity'] == {
+        'value':   150,
+        'unit': Velocity.Unit.MS,
+        'altitude': 400.2
     }
 
     assert fp_dict['positive_flight_events'] == [
@@ -933,7 +938,7 @@ def test_flight_path_to_dict():
             'end_time': 10,
             'velocity': {
                 'value': 150,
-                'unit': 0
+                'unit': Velocity.Unit.MS
             },
             'direction': 1,
             'addon': {
@@ -950,7 +955,7 @@ def test_flight_path_to_dict():
             'delta_velocity':
             {
                 'value': 0,
-                'unit': 0
+                'unit': Distance.Unit.METERS
             },
             'isActive': True,
             'R': [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],

@@ -63,7 +63,7 @@ if __name__ == '__main__':
 
             # Create a QgsMapCanvas widget
             self.canvas = QgsMapCanvas()
-            self.canvas.setCanvasColor(QColor('lightgrey'))
+            self.canvas.setCanvasColor(QColor('lightgray'))
             self.canvas.setRenderFlag(True)
             self.canvas.enableAntiAliasing(True)
             self.canvas.setParallelRenderingEnabled(True)

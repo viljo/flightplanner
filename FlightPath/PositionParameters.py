@@ -1,13 +1,12 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 import numpy as np
 from Units.Acceleration import Acceleration
-from Units.Position import Position
 from Units.Velocity import Velocity
 
 
-@dataclass(frozen=True)
+@dataclass()
 class PositionParameters():
-    position: Position
+    position: np.ndarray
     rotation: np.ndarray
     acceleration: Acceleration
     velocity: Velocity
@@ -22,4 +21,17 @@ class PositionParameters():
             3, 3), f"Rotation matrix has shape {rotation.shape}, but 3x3 is required"
 
         assert velocity != 0, "Velocity must not be zero"
-        return cls(Position.from_ndarray(pos), rotation, Acceleration(0),  Velocity(velocity))
+        return cls(pos, rotation, Acceleration(0),  Velocity(velocity))
+
+    @classmethod
+    def from_dict(cls, data: dict):
+        assert ["position", "rotation", "velocity"] == list(
+            data.keys()), "Data must contain position, rotation, and velocity"
+        return cls(np.array(data["position"]), np.array(data["rotation"]), Acceleration(0), Velocity(data["velocity"]))
+
+    def to_dict(self):
+        return {
+            "position": self.position.tolist(),
+            "rotation": self.rotation.tolist(),
+            "velocity": self.velocity.to_dict(),
+        }

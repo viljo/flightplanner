@@ -103,3 +103,15 @@ class Position:
             y=float(array[1][0]),
             z=float(array[2][0])
         )
+
+    def __eq__(self, other: object) -> bool:
+        """
+        Checks if two Position objects are equal.
+        Args:
+            other (Position): The other Position object to compare to.
+        Returns:
+            bool: True if the two Position objects are equal, False otherwise.
+        """
+        if not isinstance(other, Position):
+            return False
+        return self.x == other.x and self.y == other.y and self.z == other.z

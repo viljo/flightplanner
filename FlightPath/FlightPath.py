@@ -7,9 +7,8 @@ from FlightPath.PositionData import PositionData
 from FlightPath.TrackSymbolizer import TrackSymbolizer, TrackType
 from FlightPath.TrackSymbolizer import TrackType
 from FlightPath.PositionParameters import PositionParameters
-from qgis.core import QgsLineString
+from qgis.core import QgsLineString, QgsPoint
 from Units.Velocity import Velocity
-from Units import Position
 from FlightPath.FlightEvent import FlightEvent
 from .curve_calculations import rotationMatrix
 from FlightPath.FlightRelation import FlightRelation
@@ -53,12 +52,11 @@ class FlightPath():
 
         assert initial_position.shape == (
             3, 1), "Initial position must be a 3D vector."
-        self.initial_position = initial_position
-        self.initial_velocity = initial_velocity
 
         if heading is None:
             heading = 0
         self.R = rotationMatrix(heading + np.radians(90), inclination)
+        initial_velocity.altitude = initial_position[2, 0]
         self.initial_params = PositionParameters.from_numpy(
             initial_position,
             self.R,
@@ -68,6 +66,9 @@ class FlightPath():
         self.positive_flight_events: list[FlightEvent] = []
         self.negative_flight_events: list[FlightEvent] = []
         self.ptype = path_type
+        self.pdata = PositionData([])
+        self.accelerations: list[np.ndarray] = []
+        self.should_render: bool = False
 
     def events(self) -> list[FlightEvent]:
         """
@@ -94,23 +95,66 @@ class FlightPath():
         updating the position and rotation for each event.
 
         Returns:
-        PositionData: A PositionData object containing the positions, rotations, accelerations, etc
+            PositionData: A `PositionData`
        """
-        return PositionData.from_FlightEvents(
-            self.initial_position,
-            self.R,
-            self.initial_velocity,
-            self.negative_flight_events,
-            self.positive_flight_events
-        )
+        if self.should_render:
+            self.pdata = PositionData.from_FlightEvents(
+                self.initial_params,
+                self.negative_flight_events,
+                self.positive_flight_events,
+                self.accelerations
+            )
+            self.should_render = False
+        return self.pdata
 
     def as_linestring(self) -> QgsLineString:
         """Render the flight path as a QgsLineString."""
         linestring = QgsLineString()
-        x = self.render()
-        for p in x.positions:
-            linestring.addVertex(p.position.to_qgis_point())
+        self.render()
+        for p in self.pdata.positions:
+            linestring.addVertex(
+                QgsPoint(p.position[0, 0], p.position[1, 0], p.position[2, 0]))
         return linestring
+
+    def contains_event(self, event: FlightEvent) -> bool:
+        """
+        Check if the FlightPath contains the given FlightEvent.
+        """
+        return any(e == event for e in self.events())
+
+    def get_event_params(self, event: FlightEvent) -> list[PositionParameters]:
+        """
+        Return the `PositionParameters` of the FlightEvent.
+
+        Args:
+            event: The FlightEvent to get the `PositionParameters` of.
+        Returns:
+            list[PositionParameters]: The `PositionParameters` of the `FlightEvent`.
+        Raises:
+            ValueError: If the `FlightEvent` is not in the `FlightPath`.
+        """
+        if event in self.positive_flight_events:
+            return self.pdata.get_event(event)
+        elif event in self.negative_flight_events:
+            return self.pdata.get_event(event, self.negative_flight_events[0].start_time)
+        else:
+            raise ValueError(f"Event {event} not found in FlightPath")
+
+    def get_event_points(self, event: FlightEvent) -> list[QgsPoint]:
+        """
+        Return the `QgsPoint`s of the FlightEvent.
+
+        Args:
+            event: The FlightEvent to get the `QgsPoint`s of.
+        Returns:
+            list[QgsPoint]: The points of the rendered FlightEvent.
+        Raises:
+            ValueError: If the FlightEvent is not in the FlightPath.
+        """
+        events = self.events()
+        if event not in events:
+            raise ValueError(f"Event {event} not found in FlightPath")
+        return [QgsPoint(p.position[0, 0], p.position[1, 0], p.position[2, 0]) for p in self.pdata.get_event(event, events[0].start_time)]
 
     def modify_event(self, current_event: FlightEvent, new_event: FlightEvent):
         """
@@ -153,6 +197,7 @@ class FlightPath():
 
         update_times(self.positive_flight_events, event, -event.duration())
         update_times(self.negative_flight_events, event, event.duration())
+        self.should_render = True
         return True
 
     def add_event(self, new_event: FlightEvent):
@@ -171,7 +216,7 @@ class FlightPath():
         """
 
         assert not new_event.overlaps_t0(), "New event start_time must not overlap t=0"
-        new_event.velocity = self.initial_velocity
+        new_event.velocity = self.initial_params.velocity
 
         if new_event.isInPositiveTimeDomain():
             # First event to be added to list
@@ -242,6 +287,8 @@ class FlightPath():
                     self.negative_flight_events[i].end_time -= new_event.duration()
                     self.negative_flight_events[i].velocity = self.negative_flight_events[i-1].end_velocity()
 
+        self.should_render = True
+
     def to_dict(self) -> dict:
         """
         Converts the FlightPath to a JSON dictionary.
@@ -249,11 +296,10 @@ class FlightPath():
             dict: A dictionary containing the JSON data for the FlightPath.
         """
         return {
-            "initial_position": Position.from_ndarray(self.initial_position).to_dict(),
-            "initial_velocity": self.initial_velocity.to_dict(),
-            "R": self.R.tolist(),
+            "initial_params": self.initial_params.to_dict(),
             "positive_flight_events": [event.to_dict() for event in self.positive_flight_events],
-            "negative_flight_events": [event.to_dict() for event in self.negative_flight_events]
+            "negative_flight_events": [event.to_dict() for event in self.negative_flight_events],
+            "should_render": True
         }
 
     def __iter__(self):
@@ -275,8 +321,8 @@ class FlightPath():
     def __eq__(self, value: object) -> bool:
         if not isinstance(value, FlightPath):
             return False
-        return (np.allclose(self.initial_position, value.initial_position)
-                and self.initial_velocity == value.initial_velocity
+        return (self.initial_params.position == value.initial_params.position
+                and self.initial_params.velocity == value.initial_params.velocity
                 and np.allclose(self.R, value.R)
                 and self.ptype == value.ptype)
 
@@ -290,17 +336,15 @@ class FlightPath():
         Args:
             json_data (dict): A dictionary containing the JSON data to load.
         """
-        assert all(key in json_data for key in ["initial_position", "initial_velocity", "R", "positive_flight_events", "negative_flight_events"]), (
-            "Missing key in json_data")
-        initial_position = Position.from_dict(
-            json_data["initial_position"]).to_ndarray()
-        initial_velocity = Velocity.from_dict(
-            json_data["initial_velocity"])
+        assert ["initial_params", "positive_flight_events", "negative_flight_events"] == list(json_data.keys()), (
+            f"Invalid json_data: {json_data}")
 
-        R = np.array(json_data["R"])
+        initial_params = PositionParameters.from_dict(
+            json_data["initial_params"])
 
-        fp = FlightPath(initial_position, initial_velocity)
-        fp.R = R
+        fp = FlightPath(initial_params.position.to_ndarray(),
+                        initial_params.velocity)
+        fp.R = initial_params.rotation
 
         if "positive_flight_events" in json_data:
             events = sorted(
@@ -318,6 +362,8 @@ class FlightPath():
                 reverse=True)
             for event in events:
                 fp.add_event(event)
+
+        fp.should_render = True
 
         return fp
 
@@ -339,8 +385,9 @@ class FlightPath():
         if other is None:
             return self
         if isinstance(other, FlightRelation):
-            initial_position = self.initial_position + self.R @ other.translation_vector()
-            initial_velocity = self.initial_velocity + other.velocity()
+            initial_position = self.initial_params.position.to_ndarray() + \
+                self.R @ other.translation_vector()
+            initial_velocity = self.initial_params.velocity + other.velocity()
 
             path = FlightPath(
                 initial_position,
@@ -353,7 +400,7 @@ class FlightPath():
             raise TypeError(
                 "Subtraction can only be performed between two FlightPaths or a FlightPath and a FlightRelation.")
 
-        self.initial_position @= other.initial_position
-        self.initial_velocity += other.initial_velocity
+        self.initial_params.position @= other.initial_params.position.to_ndarray()
+        self.initial_params.velocity += other.initial_params.velocity
         self.R @= other.R
         return self

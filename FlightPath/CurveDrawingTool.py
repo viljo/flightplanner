@@ -442,7 +442,7 @@ class CurveDrawingTool(QgsMapTool):
         if success and data:
             self.flight_manager = FlightPathHandler.from_json(data)
 
-            pos = self.flight_manager.path().initial_position
+            pos = self.flight_manager.path().initial_params.position
             self.__lazy_load_objects(QgsPoint(pos[0, 0], pos[1, 0], pos[2, 0]))
 
             assert self.path_editor, "Path editor must be initialized."
@@ -450,9 +450,9 @@ class CurveDrawingTool(QgsMapTool):
 
             canvas = self.canvas()
             assert canvas, "Canvas must be initialized."
-            canvas.setLayers(project.mapLayers().values())
-            canvas.setCurrentLayer(
-                project.mapLayer(self.flight_manager.currentId))
+            layers = project.mapLayers().values()
+            canvas.setLayers(layers)
+            canvas.setCurrentLayer(layers[0])
 
         else:
             self.__write_log_message__(

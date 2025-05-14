@@ -184,7 +184,8 @@ class Velocity():
     def to_dict(self) -> dict:
         return {
             'value': self.value,
-            'unit': int(self.unit)
+            'unit': self.unit.value,
+            'altitude': self.altitude
         }
 
     @classmethod
@@ -197,9 +198,9 @@ class Velocity():
         Returns:
             Velocity: A Velocity object.
         """
-        if not all(key in dct for key in ('value', 'unit')):
+        if not all(key in dct for key in ('value', 'unit', 'altitude')):
             raise ValueError("Invalid dictionary format")
-        return Velocity(dct['value'], Velocity.Unit(dct['unit']))
+        return Velocity(dct['value'], Velocity.Unit(dct['unit']), altitude=dct['altitude'])
 
 
 def __type_to_value__(self: Velocity, unit: Velocity.Unit):

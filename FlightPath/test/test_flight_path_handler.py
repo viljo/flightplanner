@@ -155,7 +155,7 @@ def test_flight_path_handler_to_dict():
 
     dict_data = path_handler.to_dict()
     dict_path = dict_data["flight_paths"][path_layer.id()][0]
-    assert dict_path["initial_velocity"]["value"] == 200
+    assert dict_path["initial_params"]["velocity"]["value"] == 200
     assert len(dict_path["positive_flight_events"]) == 1
 
 
@@ -169,18 +169,20 @@ def test_flight_path_handler_from_dict():
         "flight_paths": {
             path_layer.id(): [
                 {
-                    "initial_position": {
-                        "x": 0,
-                        "y": 100,
-                        "z": 30,
-                        "crs": "EPSG:4326"
+                    "initial_params": {
+                        "position": {
+                            "x": 0,
+                            "y": 100,
+                            "z": 30,
+                            "crs": "EPSG:4326"
+                        },
+                        "velocity": {"value": 175, "unit": Velocity.Unit.MS},
+                        "R": [
+                            [0, 0, 0],
+                            [0, 0, 0],
+                            [0, 0, 0]
+                        ]
                     },
-                    "initial_velocity": {"value": 175, "unit": Velocity.Unit.MS},
-                    "R": [
-                         [0, 0, 0],
-                         [0, 0, 0],
-                         [0, 0, 0]
-                    ],
                     "negative_flight_events": [
                         {
                             "start_time": -100,

@@ -80,8 +80,8 @@ class Track():
             2 if path else 50
 
         diff_vector = path.R @ np.array([[0], [d], [0]])
-        neg_diff = path.initial_position - diff_vector
-        pos_diff = path.initial_position + diff_vector
+        neg_diff = path.initial_params.position - diff_vector
+        pos_diff = path.initial_params.position + diff_vector
 
         return QgsLineString(
             [

@@ -160,16 +160,18 @@ class FlightEvent:
         """Calculate an event with a straight flight path."""
         x = np.zeros((3, self.N))
         Rs = np.zeros((3, 3, self.N))
-        accelerations = np.zeros([3, self.N])
+        # accelerations = np.array([3, self.N])
         x[:, 0] = self.initial_position.reshape((3, ))
         v = self.velocity.as_vector()
         a = self.acceleration.as_vector()
         # accelerations.fill(a)
+        accelerations = [self.acceleration]*self.N
         velocities = [self.velocity]*self.N
+        Rs = [self.R]*self.N
         step = (self.R@(v*self.dt + (a/2)*self.dt**2)).reshape((3,))
         for i in range(0, self.N-1):
             x[:, i+1] = x[:, i] + step
-            Rs[:, :, i] = self.R
+            # Rs[:, :, i] = self.R
         # Rs.append(self.R)  # Rotation stays the same for straight flight
         return x, Rs, accelerations, velocities
 
@@ -184,16 +186,18 @@ class FlightEvent:
         delta_phi = omega*self.duration()       # Rotation caused by turn
         x = np.zeros((3, self. N))
         x[:, 0] = self.initial_position.reshape((3,))
+        accelerations = [self.acceleration]*self.N
+        velocities = [self.velocity]*self.N
+        Rs = [self.R]*self.N
         for i in range(0, self.N-1):
             deltat = self.dt*(i+1)
             increment = np.array(
                 [[r*np.sin(omega * deltat)], [-r*(1-np.cos(omega * deltat))], [0]])
             increment = self.R@increment
             x[:, i+1] = x[:, 0] + increment.reshape((3, ))
+            Rs[i] = self.R@rotationMatrix(-delta_phi)
 
-        #  Update rotation matix
-        R = self.R@rotationMatrix(-delta_phi)
-        return x, R
+        return x, Rs, accelerations, velocities
 
     def __banking_left_flight(self):
         """Calculate an event with a bank left flight path."""
@@ -206,16 +210,18 @@ class FlightEvent:
         delta_phi = omega*self.duration()       # Rotation caused by turn
         x = np.zeros((3, self. N))
         x[:, 0] = self.initial_position.reshape((3,))
+        accelerations = [self.acceleration]*self.N
+        velocities = [self.velocity]*self.N
+        Rs = [self.R]*self.N
         for i in range(0, self.N-1):
             deltat = self.dt*(i+1)
             increment = np.array(
                 [[r*np.sin(omega * deltat)], [r*(1-np.cos(omega * deltat))], [0]]).reshape((3,))
             increment = self.R@increment
             x[:, i+1] = x[:, 0] + increment
+            Rs[i] = self.R@rotationMatrix(self.dt*(i+1)*delta_phi)
 
-        #  Update rotation matix
-        R = self.R@rotationMatrix(delta_phi)
-        return x, R
+        return x, Rs, accelerations, velocities
 
     def __ascend_flight(self):
         """Calculate an event with a ascend flight path."""
