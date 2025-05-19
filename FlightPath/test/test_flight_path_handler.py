@@ -60,7 +60,7 @@ def test_flight_path_changed_is_emitted_on_modify_path(flight_handler: FlightPat
     spy = QSignalSpy(flight_handler.flight_path_changed)
     modified_path = FlightPath(initial_position=np.array([[5], [5], [5]]),
                                initial_velocity=Velocity(200),
-                               heading=np.radians(20)
+                               course=np.radians(20)
                                )
 
     flight_handler.modify_path(LAYER1, modified_path)

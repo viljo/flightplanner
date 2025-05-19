@@ -11,7 +11,7 @@ class FlightEventEditor(QgsDockWidget):
     A dockable widget that provides an editor for creating and modifying FlightEvent objects.
 
     The FlightEventEditor allows the user to view and edit the properties of a FlightEvent,
-    including its start time, end time, duration, velocity, heading, direction, and banking angle.
+    including its start time, end time, duration, velocity, course, direction, and banking angle.
     The widget provides input fields, radio buttons, and a checkbox for setting these properties,
     as well as buttons for saving the changes or canceling the edit.
 

@@ -23,7 +23,7 @@ class FlightPath():
     def __init__(self,
                  initial_position: np.ndarray,
                  initial_velocity: Velocity,
-                 heading: float | None = None,
+                 course: float | None = None,
                  inclination: float | None = None,
                  path_type: TrackType = TrackType.TARGET
                  ):
@@ -54,9 +54,9 @@ class FlightPath():
         self.initial_position = initial_position
         self.initial_velocity = initial_velocity
 
-        if heading is None:
-            heading = 0
-        self.R = rotationMatrix(heading + np.radians(90), inclination)
+        if course is None:
+            course = 0
+        self.R = rotationMatrix(-course + np.radians(90), inclination)
         self.positive_flight_events: list[FlightEvent] = []
         self.negative_flight_events: list[FlightEvent] = []
         self.ptype = path_type

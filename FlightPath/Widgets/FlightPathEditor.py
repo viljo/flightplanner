@@ -166,10 +166,10 @@ class FlightPathEditor(QgsDockWidget):
 
         layout.addRow("Velocity", self.velocity_input)
 
-        self.heading = QLineEdit()
-        self.heading.setText("0")
-        self.heading.setValidator(QIntValidator(0, 360))
-        layout.addRow("Heading [deg]", self.heading)
+        self.course = QLineEdit()
+        self.course.setText("0")
+        self.course.setValidator(QIntValidator(0, 360))
+        layout.addRow("Course [deg]", self.course)
 
         layout.addRow(self.position_input)
 
@@ -219,23 +219,22 @@ class FlightPathEditor(QgsDockWidget):
     def set_path(self, path: FlightPath, relation: FlightRelation | None = None, related_layer_name: str | None = None):
         """Set the flight path to edit.
         Args:
+        
             path (FlightPath): The flight path to edit.
         """
-        rotation: float = Rotation.rotation_to_degrees(path.R)
-        if rotation < 0:
-            rotation += 360
+        rotation: float = Rotation.rotation_to_azimuth_degrees(path.R)
 
         self.velocity_input.set_input(path.initial_velocity)
         self.velocity_input.setEnabled(relation is None)
 
-        self.heading.setText(f"{rotation-90:.2f}")
-        self.heading.setEnabled(relation is None)
+        self.course.setText(f"{rotation:.2f}")
+        self.course.setEnabled(relation is None)
 
         self.set_point(Position.from_ndarray(
             path.initial_position).to_qgis_point())
         self.related_widget.set_relation(relation)
-        # Disable heading field for a related path
-        self.heading.setEnabled(relation is None)
+        # Disable course field for a related path
+        self.course.setEnabled(relation is None)
         self.position_input.set_enabled(relation is None)
         self.related_widget.setVisible(relation is not None)
         if relation is not None and related_layer_name is not None:
@@ -251,13 +250,13 @@ class FlightPathEditor(QgsDockWidget):
         velocity = self.velocity_input.velocity()
         point = Position.from_qgis_point(
             self.position_input.position()).to_ndarray()
-        heading = np.radians(float(self.heading.text()))
+        course = np.radians(float(self.course.text()))
         new_path = None
         try:
             new_path = FlightPath(
                 initial_position=point,
                 initial_velocity=velocity,
-                heading=heading,
+                course=course,
                 inclination=0,
                 path_type=TrackType(self.track_type.currentText())
             )
@@ -289,7 +288,7 @@ class FlightPathEditor(QgsDockWidget):
         self.panel_buttons.clear()
         self.position_input.clear()
         self.related_layer_input.setCurrentIndex(0)
-        self.heading.setText("0")
+        self.course.setText("0")
         self.track_type.setEnabled(clear_track_type)
         self.track_type.setCurrentIndex(0)
 
@@ -299,7 +298,7 @@ class FlightPathEditor(QgsDockWidget):
         self.related_widget.setVisible(is_related)
         self.velocity_input.setEnabled(is_related)
         self.position_input.set_enabled(is_related)
-        self.heading.setEnabled(is_related)
+        self.course.setEnabled(is_related)
         self.related_widget.clear()
 
 

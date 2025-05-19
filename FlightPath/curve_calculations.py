@@ -66,7 +66,7 @@ def rotationMatrixAroundXaxis(angle: float | None) -> np.ndarray:
 def general3DRotationMatix(yaw_angle: float, pitch_angle: float, roll_angle: float):
     """
     General 3D rotation matix as described by https://en.wikipedia.org/wiki/Rotation_matrix (Tait-Bryan angles)
-    The return rotation matix R is R = Rz(gamma)Ry(beta)Rx(alpha) and should be applied as
+    The return rotation matix R is R = Rz(yaw)Ry(pitch)Rx(roll) and should be applied as
     R@v where v is a [3,1] vector. 
     https://en.wikipedia.org/wiki/Euler_angles#Tait%E2%80%93Bryan_angles
     https://en.wikipedia.org/wiki/Axes_conventions
@@ -78,10 +78,11 @@ def general3DRotationMatix(yaw_angle: float, pitch_angle: float, roll_angle: flo
     Returns:
         np.ndarray: A 3x3 rotation matrix.
     """
-    return (rotationMatrixAroundZaxis(roll_angle)@
+    return (rotationMatrixAroundZaxis(yaw_angle)@
             rotationMatrixAroundYaxis(pitch_angle)@
-            rotationMatrixAroundXaxis(yaw_angle)
+            rotationMatrixAroundXaxis(roll_angle)
             )
+
 
 def rotationMatrix(theta: float | None, phi : float | None = None) -> np.ndarray:
     """
