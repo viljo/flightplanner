@@ -80,7 +80,7 @@ class FlightRelation:
 
     def heading(self) -> float:
         """Get the inclination of the relation."""
-        return Rotation.rotation_to_degrees(self.rotation())
+        return Rotation.rotation_around_z_degrees(self.rotation())
 
     def distance(self) -> Distance:
         """Get the distance in 3D of the relation."""

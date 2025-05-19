@@ -10,23 +10,21 @@ from FlightPath.curve_calculations import rotationMatrix
 from FlightPath import FlightPath, FlightEvent
 
 
-def test_a_flight_path_constructor_input_heading_generates_correct_rotation_matrix():
+def test_a_flight_path_constructor_input_course_generates_correct_rotation_matrix():
     initial_position = np.zeros((3, 1))
     velocity = 150
-    heading = 0.045
+    course = 0.045
 
-    FP = FlightPath(initial_position, Velocity(velocity), heading)
+    FP = FlightPath(initial_position, Velocity(velocity), course)
     assert np.allclose(FP.R, rotationMatrix(
-        heading + np.radians(90)), rtol=1e-10, atol=1e-10)
-    ############################### ^Det här borde vi kolla på^  #################################
+        -course + np.radians(90)), rtol=1e-10, atol=1e-10)
 
-
-def test_flight_path_constructor_heading_is_none_rotation_matrix_is_identity_matrix():
+def test_flight_path_constructor_course_is_none_rotation_matrix_is_identity_matrix():
     initial_position = np.zeros((3, 1))
-    heading = None
+    course = None
 
     FP = FlightPath(initial_position=initial_position,
-                    initial_velocity=Velocity(1), heading=heading)
+                    initial_velocity=Velocity(1), course=course)
     assert not np.allclose(FP.R, np.eye(3), rtol=1e-10, atol=1e-10)
 
 
@@ -248,7 +246,7 @@ def test_flight_path_banked_events_in_positive_and_negative_domain_has_correct_i
 
 def test_flight_path_straight_events_in_positive_and_negative_domain_has_correct_initial_position():
     FP = FlightPath(initial_position=np.zeros((3, 1)),
-                    initial_velocity=Velocity(150), heading=np.radians(30))
+                    initial_velocity=Velocity(150), course=np.radians(30))
 
     FE1 = FlightEvent(start_time=-10, end_time=0,
                       direction=FlightEvent.Direction.NONE, theta=0.3)
@@ -294,7 +292,7 @@ def test_flight_path_banked_events_left_in_negative_and_left_in_positive_domain_
 
 def test_flight_path_banked_events_left_in_negative_and_right_in_positive_domain_has_correct_initial_position():
     FP = FlightPath(initial_position=np.zeros((3, 1)),
-                    initial_velocity=Velocity(150), heading=np.radians(30))
+                    initial_velocity=Velocity(150), course=np.radians(30))
 
     FE1 = FlightEvent(start_time=-10, end_time=0,
                       direction=FlightEvent.Direction.LEFT, theta=0.3)
@@ -314,7 +312,7 @@ def test_flight_path_banked_events_left_in_negative_and_right_in_positive_domain
 
 def test_flight_path_banked_events_right_in_negative_and_left_in_positive_domain_has_correct_initial_position():
     FP = FlightPath(initial_position=np.zeros((3, 1)),
-                    initial_velocity=Velocity(150), heading=np.radians(30))
+                    initial_velocity=Velocity(150), course=np.radians(30))
 
     FE1 = FlightEvent(start_time=-10, end_time=0,
                       direction=FlightEvent.Direction.RIGHT, theta=0.3)
@@ -335,7 +333,7 @@ def test_flight_path_banked_events_right_in_negative_and_left_in_positive_domain
 
 def test_flight_path_banked_events_right_in_negative_and_right_in_positive_domain_has_correct_initial_position():
     FP = FlightPath(initial_position=np.zeros((3, 1)),
-                    initial_velocity=Velocity(150), heading=np.radians(30))
+                    initial_velocity=Velocity(150), course=np.radians(30))
 
     FE1 = FlightEvent(start_time=-10, end_time=0,
                       direction=FlightEvent.Direction.RIGHT, theta=0.3)
@@ -356,7 +354,7 @@ def test_flight_path_banked_events_right_in_negative_and_right_in_positive_domai
 
 def test_flight_path_banked_events_left_in_positive_and_negative_domain_has_correct_rotation():
     FP = FlightPath(initial_position=np.zeros((3, 1)),
-                    initial_velocity=Velocity(150), heading=np.radians(30))
+                    initial_velocity=Velocity(150), course=np.radians(30))
 
     FE1 = FlightEvent(start_time=-10, end_time=0,
                       direction=FlightEvent.Direction.LEFT, theta=0.3)
@@ -377,7 +375,7 @@ def test_flight_path_banked_events_left_in_positive_and_negative_domain_has_corr
 
 def test_flight_path_banked_events_right_in_negative_and_left_in_positive_domain_has_correct_rotation():
     FP = FlightPath(initial_position=np.zeros((3, 1)),
-                    initial_velocity=Velocity(150), heading=np.radians(30))
+                    initial_velocity=Velocity(150), course=np.radians(30))
 
     FE1 = FlightEvent(start_time=-10, end_time=0,
                       direction=FlightEvent.Direction.RIGHT, theta=0.3)
@@ -399,7 +397,7 @@ def test_flight_path_banked_events_right_in_negative_and_left_in_positive_domain
 
 def test_flight_path_banked_events_right_in_negative_and_right_in_positive_domain_has_correct_rotation():
     FP = FlightPath(initial_position=np.zeros((3, 1)),
-                    initial_velocity=Velocity(150), heading=np.radians(30))
+                    initial_velocity=Velocity(150), course=np.radians(30))
 
     FE1 = FlightEvent(start_time=-10, end_time=0,
                       direction=FlightEvent.Direction.RIGHT, theta=0.3)
@@ -421,7 +419,7 @@ def test_flight_path_banked_events_right_in_negative_and_right_in_positive_domai
 
 def test_flight_path_banked_events_left_in_negative_and_left_in_positive_domain_has_correct_rotation():
     FP = FlightPath(initial_position=np.zeros((3, 1)),
-                    initial_velocity=Velocity(150), heading=np.radians(30))
+                    initial_velocity=Velocity(150), course=np.radians(30))
 
     FE1 = FlightEvent(start_time=-10, end_time=0,
                       direction=FlightEvent.Direction.LEFT, theta=0.3)
@@ -443,7 +441,7 @@ def test_flight_path_banked_events_left_in_negative_and_left_in_positive_domain_
 
 def test_flight_path_straight_event_in_negative_and_banked_left_in_positive_domain_has_correct_rotation():
     FP = FlightPath(initial_position=np.zeros((3, 1)),
-                    initial_velocity=Velocity(150), heading=np.radians(30))
+                    initial_velocity=Velocity(150), course=np.radians(30))
 
     FE1 = FlightEvent(start_time=-10, end_time=0,
                       direction=FlightEvent.Direction.NONE, theta=0.3)
@@ -465,7 +463,7 @@ def test_flight_path_straight_event_in_negative_and_banked_left_in_positive_doma
 
 def test_flight_path_straight_event_in_negative_and_banked_right_in_positive_domain_has_correct_rotation():
     FP = FlightPath(initial_position=np.zeros((3, 1)),
-                    initial_velocity=Velocity(150), heading=np.radians(30))
+                    initial_velocity=Velocity(150), course=np.radians(30))
 
     FE1 = FlightEvent(start_time=-10, end_time=0,
                       direction=FlightEvent.Direction.NONE, theta=0.3)
@@ -487,7 +485,7 @@ def test_flight_path_straight_event_in_negative_and_banked_right_in_positive_dom
 
 def test_flight_path_banked_event_left_in_negative_and_straight_in_positive_domain_has_correct_rotation():
     FP = FlightPath(initial_position=np.zeros((3, 1)),
-                    initial_velocity=Velocity(150), heading=np.radians(30))
+                    initial_velocity=Velocity(150), course=np.radians(30))
 
     FE1 = FlightEvent(start_time=-10, end_time=0,
                       direction=FlightEvent.Direction.LEFT, theta=0.3)
@@ -509,7 +507,7 @@ def test_flight_path_banked_event_left_in_negative_and_straight_in_positive_doma
 
 def test_flight_path_banked_event_right_in_negative_and_straight_in_positive_domain_has_correct_rotation():
     FP = FlightPath(initial_position=np.zeros((3, 1)),
-                    initial_velocity=Velocity(150), heading=np.radians(30))
+                    initial_velocity=Velocity(150), course=np.radians(30))
 
     FE1 = FlightEvent(start_time=-10, end_time=0,
                       direction=FlightEvent.Direction.RIGHT, theta=0.2)
@@ -531,7 +529,7 @@ def test_flight_path_banked_event_right_in_negative_and_straight_in_positive_dom
 
 def test_flight_path_mixed_event_types_sets_correct_rotation_in_events_after_render_positive_time():
     FP = FlightPath(initial_position=np.zeros((3, 1)),
-                    initial_velocity=Velocity(150), heading=np.radians(30))
+                    initial_velocity=Velocity(150), course=np.radians(30))
 
     FE0 = FlightEvent(start_time=0, end_time=10,
                       direction=FlightEvent.Direction.LEFT, theta=np.radians(30))
@@ -560,7 +558,7 @@ def test_flight_path_mixed_event_types_sets_correct_rotation_in_events_after_ren
 
 def test_flight_path_mixed_event_types_sets_correct_rotation_in_events_after_render_negative_time():
     FP = FlightPath(initial_position=np.zeros((3, 1)),
-                    initial_velocity=Velocity(150), heading=np.radians(30))
+                    initial_velocity=Velocity(150), course=np.radians(30))
 
     FE0 = FlightEvent(start_time=-10, end_time=0,
                       direction=FlightEvent.Direction.LEFT, theta=0.3)
@@ -589,7 +587,7 @@ def test_flight_path_mixed_event_types_sets_correct_rotation_in_events_after_ren
 
 def test_flight_path_render_mixed_event_types_gives_correct_rotations_in_positive_time():
     FP = FlightPath(initial_position=np.zeros((3, 1)),
-                    initial_velocity=Velocity(150), heading=np.radians(10))
+                    initial_velocity=Velocity(150), course=np.radians(10))
 
     FE0 = FlightEvent(start_time=0, end_time=10,
                       direction=FlightEvent.Direction.LEFT, theta=np.radians(20))
@@ -623,7 +621,7 @@ def test_flight_path_render_mixed_event_types_gives_correct_rotations_in_positiv
 
 def test_flight_path_render_mixed_event_types_gives_correct_rotations_in_negative_time():
     FP = FlightPath(initial_position=np.zeros((3, 1)),
-                    initial_velocity=Velocity(150), heading=np.radians(10))
+                    initial_velocity=Velocity(150), course=np.radians(10))
 
     FE0 = FlightEvent(start_time=-10, end_time=0,
                       direction=FlightEvent.Direction.LEFT, theta=np.radians(20))
