@@ -3,15 +3,13 @@ It provides methods to render, plot, and manipulate the flight path.
 Classes:
     FlightPath: Represents a flight path and provides methods to render and manipulate it."""
 import numpy as np
-from FlightPath.PositionData import PositionData
-from FlightPath.TrackSymbolizer import TrackSymbolizer, TrackType
 from FlightPath.TrackSymbolizer import TrackType
-from FlightPath.PositionParameters import PositionParameters
 from qgis.core import QgsLineString, QgsPoint
 from Units.Velocity import Velocity
 from FlightPath.FlightEvent import FlightEvent
 from .curve_calculations import rotationMatrix
 from FlightPath.FlightRelation import FlightRelation
+from FlightPath.PositionArray import PositionArray
 
 
 class FlightPath():
@@ -66,9 +64,8 @@ class FlightPath():
         self.positive_flight_events: list[FlightEvent] = []
         self.negative_flight_events: list[FlightEvent] = []
         self.ptype = path_type
-        self.pdata = PositionData([])
-        self.accelerations: list[np.ndarray] = []
-        self.should_render: bool = False
+        self.position_data: PositionArray = None
+        self.should_render = True
 
     def events(self) -> list[FlightEvent]:
         """
@@ -89,72 +86,101 @@ class FlightPath():
         """
         return self.as_linestring().length3D()
 
-    def render(self) -> PositionData:
+    def render(self) -> PositionArray:
         """
         Render the flight path by iterating through the flight events and
         updating the position and rotation for each event.
 
         Returns:
-            PositionData: A `PositionData`
+            PositionArray: A list of tuples where each
+                tuple contains with the position (3xN ndarray) and rotation matrix
+                (3x3 ndarray) for a flight event.
        """
-        if self.should_render:
-            self.pdata = PositionData.from_FlightEvents(
-                self.initial_params,
-                self.negative_flight_events,
-                self.positive_flight_events,
-                self.accelerations
-            )
-            self.should_render = False
-        return self.pdata
+        if not self.should_render:
+            return self.position_data
+
+        self.position_data = PositionArray(sum([e.N for e in self.events()]))
+        last_event_offset = sum([e.N for e in self.negative_flight_events])
+        initial_offset = last_event_offset
+
+        previous_event_last_position = self.initial_position
+        previous_event_rotation = self.R
+        previous_event_velocity = self.initial_velocity
+
+        # The negative flight events are rendered from (0,0,0) with no inital rotataion so that the rotation
+        # can be applied after moving the endpoint of the curve to (0,0,0). The initial point is then added to
+        # translate the curve
+
+        # Use self.get_wind_correction() to get the wind correction vector here, somehow?
+        for event in self.negative_flight_events:
+            # Render all the events at (0,0) with no initial rotation
+            event.set_initial_position(np.zeros((3, 1)))
+            event.R = np.eye(3)
+            event.velocity = previous_event_velocity
+            position_data: PositionArray = event.render_function()
+            # Update R
+            last_position_view = position_data[-1]
+            R = np.transpose(last_position_view.r)@previous_event_rotation
+
+            # Update position
+            for i in range(event.N):
+                current = position_data[i]
+                # Subtract last postition from the vector
+                current.p -= last_position_view.p
+                # Apply rotation
+                current.p = R@current.p
+                # Add initial position
+                current.p += previous_event_last_position
+
+            # Update initial position and rotation of the event
+            first_pdata = position_data[0]
+            event.set_initial_position(first_pdata.p)
+            event.R = R
+            previous_event_velocity = event.end_velocity()
+            # Add to list
+            self.position_data[last_event_offset-event.N] = position_data
+            # Update variables for next loop
+            previous_event_last_position = event.initial_position
+            previous_event_rotation = event.R
+            last_event_offset -= event.N
+
+        # Update variables for
+        previous_event_last_position = self.initial_position
+        previous_event_rotation = self.R
+        previous_event_velocity = self.initial_velocity
+        last_event_offset = initial_offset
+        # For the positive events, the rotation can be applied and kept track of during rendering
+        for event in self.positive_flight_events:
+            # Set initial conditions and render
+            event.set_initial_position(previous_event_last_position)
+            event.R = previous_event_rotation
+            event.velocity = previous_event_velocity
+            position_data = event.render_function()
+            last_pdata = position_data[-1]
+            # Update variables
+            previous_event_rotation = last_pdata.r
+            previous_event_last_position = last_pdata.p
+            # Add to list
+            self.position_data[last_event_offset] = position_data
+            previous_event_velocity = event.end_velocity()
+            last_event_offset += event.N
+
+        return self.position_data
 
     def as_linestring(self) -> QgsLineString:
         """Render the flight path as a QgsLineString."""
         linestring = QgsLineString()
-        self.render()
-        for p in self.pdata.positions:
+        v: PositionArray = self.render()
+        for point in v.p:
             linestring.addVertex(
-                QgsPoint(p.position[0, 0], p.position[1, 0], p.position[2, 0]))
+                QgsPoint(point[0, 0], point[1, 0], point[2, 0]))
         return linestring
 
     def contains_event(self, event: FlightEvent) -> bool:
         """
         Check if the FlightPath contains the given FlightEvent.
         """
-        return any(e == event for e in self.events())
-
-    def get_event_params(self, event: FlightEvent) -> list[PositionParameters]:
-        """
-        Return the `PositionParameters` of the FlightEvent.
-
-        Args:
-            event: The FlightEvent to get the `PositionParameters` of.
-        Returns:
-            list[PositionParameters]: The `PositionParameters` of the `FlightEvent`.
-        Raises:
-            ValueError: If the `FlightEvent` is not in the `FlightPath`.
-        """
-        if event in self.positive_flight_events:
-            return self.pdata.get_event(event)
-        elif event in self.negative_flight_events:
-            return self.pdata.get_event(event, self.negative_flight_events[0].start_time)
-        else:
-            raise ValueError(f"Event {event} not found in FlightPath")
-
-    def get_event_points(self, event: FlightEvent) -> list[QgsPoint]:
-        """
-        Return the `QgsPoint`s of the FlightEvent.
-
-        Args:
-            event: The FlightEvent to get the `QgsPoint`s of.
-        Returns:
-            list[QgsPoint]: The points of the rendered FlightEvent.
-        Raises:
-            ValueError: If the FlightEvent is not in the FlightPath.
-        """
-        events = self.events()
-        if event not in events:
-            raise ValueError(f"Event {event} not found in FlightPath")
-        return [QgsPoint(p.position[0, 0], p.position[1, 0], p.position[2, 0]) for p in self.pdata.get_event(event, events[0].start_time)]
+        return event in self.negative_flight_events or event in self.positive_flight_events
 
     def modify_event(self, current_event: FlightEvent, new_event: FlightEvent):
         """
@@ -299,8 +325,32 @@ class FlightPath():
             "initial_params": self.initial_params.to_dict(),
             "positive_flight_events": [event.to_dict() for event in self.positive_flight_events],
             "negative_flight_events": [event.to_dict() for event in self.negative_flight_events],
-            "should_render": True
         }
+
+    def get_event_position_data(self, event: FlightEvent) -> PositionArray | None:
+        """
+        Get the position data for a given FlightEvent.
+        Args:
+            event (FlightEvent): The FlightEvent to get the position data for.
+        Returns:
+            Optional[PositionArray]: The position data for the given FlightEvent.
+        """
+        if not self.position_data:
+            return None
+        if event in self.negative_flight_events:
+            current_index = 0
+            for e in self.negative_flight_events:
+                if e == event:
+                    return PositionArray(self.position_data[current_index:current_index+e.N])
+                current_index += e.N
+        elif event in self.positive_flight_events:
+            # calculate where t0 is in position data
+            current_index = sum([e.N for e in self.negative_flight_events])
+            for e in self.positive_flight_events:
+                if e == event:
+                    return PositionArray(self.position_data[current_index:current_index+e.N])
+                current_index += e.N
+        return None
 
     def __iter__(self):
         """Return an iterator object that can be used to iterate over the flight events in the flight path."""

@@ -33,12 +33,13 @@ Functions:
 """
 from enum import IntEnum
 import numpy as np
+from FlightPath.PositionArray import PositionArray
 from Units.Distance import Distance
 from qgis.core import QgsGeometry, QgsLineString, QgsPoint, QgsPointXY, QgsWkbTypes
 from qgis.utils import Qgis
 from Units.Velocity import Velocity
 from Units.Acceleration import Acceleration
-from .curve_calculations import rotationMatrix
+from .curve_calculations import rotationMatrix, rotationMatrixAroundYaxis
 
 
 class FlightEvent:
@@ -156,24 +157,37 @@ class FlightEvent:
                 int(data["count"])
             )
 
-    def __straight_flight(self):
+    def __straight_flight(self) -> PositionArray:
         """Calculate an event with a straight flight path."""
-        x = np.zeros((3, self.N))
-        Rs = np.zeros((3, 3, self.N))
-        # accelerations = np.array([3, self.N])
-        x[:, 0] = self.initial_position.reshape((3, ))
+        # x = np.zeros((3, self.N))
+        # x[:, 0] = self.initial_position.reshape((3, ))
         v = self.velocity.as_vector()
         a = self.acceleration.as_vector()
-        # accelerations.fill(a)
-        accelerations = [self.acceleration]*self.N
-        velocities = [self.velocity]*self.N
-        Rs = [self.R]*self.N
-        step = (self.R@(v*self.dt + (a/2)*self.dt**2)).reshape((3,))
+        # v = self.velocity.as_vector().reshape((3, 1))
+        _arr = PositionArray(self.N)
+        _arr[0] = (
+            self.start_time,
+            self.initial_position,
+            a,
+            v,
+            self.R
+        )
+
+        last_p = self.initial_position
+        step = (self.R@(v*self.dt + (a/2)*self.dt**2))
         for i in range(0, self.N-1):
-            x[:, i+1] = x[:, i] + step
-            # Rs[:, :, i] = self.R
-        # Rs.append(self.R)  # Rotation stays the same for straight flight
-        return x, Rs, accelerations, velocities
+            p = last_p + step
+            _arr[i+1] = (
+                self.start_time + self.dt*(i+1),
+                p,
+                a,
+                v,
+                self.R  # Rotation stays the same for straight flight
+            )
+
+            last_p = p
+
+        return _arr
 
     def __bank_right_flight(self):
         """Calculate an event with a bank right flight path."""
@@ -183,21 +197,35 @@ class FlightEvent:
                                                      )  # Turning radius caused by turn
         omega = g*np.tan(abs(self.theta)) / \
             self.velocity.as_meters_per_second()   # Angular velocity
-        delta_phi = omega*self.duration()       # Rotation caused by turn
-        x = np.zeros((3, self. N))
-        x[:, 0] = self.initial_position.reshape((3,))
-        accelerations = [self.acceleration]*self.N
-        velocities = [self.velocity]*self.N
-        Rs = [self.R]*self.N
+
+        v = self.velocity.as_vector()
+        a = self.acceleration.as_vector()
+        _arr = PositionArray(self.N)
+        _arr[0] = (
+            self.start_time,
+            self.initial_position,
+            a,
+            v,
+            self.R
+        )
         for i in range(0, self.N-1):
             deltat = self.dt*(i+1)
+            # Calculate rotation for this point based on angular velocity
+            current_phi = omega * deltat
             increment = np.array(
-                [[r*np.sin(omega * deltat)], [-r*(1-np.cos(omega * deltat))], [0]])
+                [[r*np.sin(current_phi)], [-r*(1-np.cos(current_phi))], [0]])
             increment = self.R@increment
-            x[:, i+1] = x[:, 0] + increment.reshape((3, ))
-            Rs[i] = self.R@rotationMatrix(-delta_phi)
+            x = self.initial_position + increment
+            # Negative for right turn
+            _arr[i+1] = (
+                self.start_time + deltat,
+                x,
+                a,
+                v,
+                self.R @ rotationMatrix(-current_phi)
+            )
 
-        return x, Rs, accelerations, velocities
+        return _arr
 
     def __banking_left_flight(self):
         """Calculate an event with a bank left flight path."""
@@ -207,41 +235,119 @@ class FlightEvent:
                                                      )  # Turning radius caused by turn
         omega = g*np.tan(abs(self.theta)) / \
             self.velocity.as_meters_per_second()   # Angular velocity
-        delta_phi = omega*self.duration()       # Rotation caused by turn
-        x = np.zeros((3, self. N))
-        x[:, 0] = self.initial_position.reshape((3,))
-        accelerations = [self.acceleration]*self.N
-        velocities = [self.velocity]*self.N
-        Rs = [self.R]*self.N
+
+        v = self.velocity.as_vector()
+        a = self.acceleration.as_vector()
+        _arr = PositionArray(self.N)
+        _arr[0] = (
+            self.start_time,
+            self.initial_position,
+            a,
+            v,
+            self.R
+        )
+
         for i in range(0, self.N-1):
             deltat = self.dt*(i+1)
+            # Calculate rotation for this point based on angular velocity
+            current_phi = omega * deltat
             increment = np.array(
-                [[r*np.sin(omega * deltat)], [r*(1-np.cos(omega * deltat))], [0]]).reshape((3,))
+                [[r*np.sin(current_phi)], [r*(1-np.cos(current_phi))], [0]])
             increment = self.R@increment
-            x[:, i+1] = x[:, 0] + increment
-            Rs[i] = self.R@rotationMatrix(self.dt*(i+1)*delta_phi)
+            x = self.initial_position + increment
+            # Positive for left turn
+            _arr[i+1] = (
+                self.start_time + deltat,
+                x,
+                a,
+                v,
+                self.R @ rotationMatrix(current_phi)
+            )
 
-        return x, Rs, accelerations, velocities
+        return _arr
 
-    def __ascend_flight(self):
-        """Calculate an event with a ascend flight path."""
-        x = np.zeros((3, self.N))
-        x[:, 0] = self.initial_position.reshape((3,))
+    def __ascend_flight(self) -> PositionArray:
+        """Calculate an event with an S-curve ascent flight path that levels off at the end."""
+        def normalized_elevation(normalized_t: float) -> float:
+            if normalized_t < 0.25:  # Initial transition
+                # Gradual increase in climb rate
+                return 0.5 * (normalized_t / 0.25)**2
+            elif normalized_t > 0.75:  # Final transition
+                # Gradual decrease in climb rate
+                return 1.0 - 0.5 * ((1.0 - normalized_t) / 0.25)**2
+            else:  # Middle section - constant climb rate
+                return 0.5 + (normalized_t - 0.25) / 0.5
+
+        def calculate_pitch_rate(normalized_t: float) -> float:
+            # Calculate pitch angle based on the derivative of the S-curve
+            if normalized_t < 0.25:
+                return (normalized_t / 0.25) / \
+                    0.25  # Increasing pitch rate
+            elif normalized_t > 0.75:
+                return ((1.0 - normalized_t) / 0.25) / \
+                    0.25  # Decreasing pitch rate
+            else:
+                return 1.0  # Constant pitch rate
+
+        x = PositionArray(self.N)
+        v = self.velocity.as_vector()
+        a = self.acceleration.as_vector()
 
         v = self.velocity.as_meters_per_second()
+        total_time = self.duration()
+        x[0] = (
+            self.start_time,
+            self.initial_position,
+            a,
+            v,
+            self.R
+        )
 
-        angle = np.arcsin(self.delta_elevation.as_meters() /
-                          ((self.duration()) * v))
-        step = [
-            np.cos(angle) * v * self.dt,
-            0,
-            np.sin(angle) * v * self.dt]
+        # Direction of elevation change (up or down)
+        sign = 1 if self.direction == self.Direction.UP else -1
 
-        for i in range(0, self.N-1):
-            x[:, i+1] = x[:, i] + self.R@step
+        # Total elevation change
+        total_elevation = self.delta_elevation.as_meters()
 
-        R = self.R
-        return x, R
+        # Parameters for S-curve
+        # We'll use a sigmoid function to create the S-curve
+        # The rate of climb will increase at the beginning and decrease at the end
+
+        max_pitch_angle = np.radians(15)  # Maximum pitch angle in radians
+
+        for i in range(self.N):
+            t = i * self.dt  # Current time
+            normalized_t = t / total_time  # Time from 0 to 1
+
+            # S-curve function (sigmoid) for elevation
+            # This gives a smooth transition at the beginning and end
+            s = normalized_elevation(normalized_t)
+
+            # Calculate horizontal and vertical displacement
+            dx = v * t  # Horizontal distance traveled
+            dz = total_elevation * s  # Vertical distance with S-curve
+
+            # Apply the displacement in the aircraft's coordinate system
+            displacement = np.array([[dx], [0], [dz]])
+            p = x[0].p + (self.R @ displacement)
+
+            pitch_rate = sign*calculate_pitch_rate(normalized_t)
+
+            # Scale pitch rate to a reasonable angle (adjust max_pitch_angle as needed)
+            pitch_angle = max_pitch_angle * pitch_rate
+
+            # Use the existing rotationMatrixAroundYaxis function for pitch rotation
+            # Note: For aircraft, pitch is rotation around Y-axis
+            # The sign is negative because positive pitch (nose up) is negative rotation around Y
+            x[i] = (
+                self.start_time + self.dt * i,
+                p,
+                a,
+                v,
+                self.R @ rotationMatrixAroundYaxis(-pitch_angle)
+            )
+
+        return x
 
     def __descend_flight(self):
         """Calculate an event with a descend flight path."""
@@ -369,7 +475,7 @@ class FlightEvent:
         """Return True if the flight event overlaps with time zero."""
         return self.start_time < 0 and self.end_time > 0
 
-    def render_function(self):
+    def render_function(self) -> PositionArray:
         """
         Renders the flight event using the specified generator function.
 
@@ -386,9 +492,9 @@ class FlightEvent:
             A LineString object representing the flight path of the FlightEvent.
         """
         line = QgsLineString()
-        x, _, _, _ = self.render_function()
-        for point in x.T:
-            line.addVertex(QgsPoint(point[0], point[1], point[2]))
+        x = self.render_function()
+        for point in x.p:
+            line.addVertex(QgsPoint(point[0, 0], point[1, 0], point[2, 0]))
         return line
 
     def load_factor(self) -> np.ndarray:
