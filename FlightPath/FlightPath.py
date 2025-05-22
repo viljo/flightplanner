@@ -4,6 +4,7 @@ Classes:
     FlightPath: Represents a flight path and provides methods to render and manipulate it."""
 import numpy as np
 from FlightPath.TrackSymbolizer import TrackType
+from Units.Position import Position
 from qgis.core import QgsLineString, QgsPoint
 from Units.Velocity import Velocity
 from FlightPath.FlightEvent import FlightEvent
@@ -22,7 +23,7 @@ class FlightPath():
     def __init__(self,
                  initial_position: np.ndarray,
                  initial_velocity: Velocity,
-                 heading: float | None = None,
+                 course: float | None = None,
                  inclination: float | None = None,
                  path_type: TrackType = TrackType.TARGET
                  ):
@@ -51,16 +52,12 @@ class FlightPath():
         assert initial_position.shape == (
             3, 1), "Initial position must be a 3D vector."
 
-        if heading is None:
-            heading = 0
-        self.R = rotationMatrix(heading + np.radians(90), inclination)
+        if course is None:
+            course = 0
+        self.R = rotationMatrix(course + np.radians(90), inclination)
         initial_velocity.altitude = initial_position[2, 0]
-        self.initial_params = PositionParameters.from_numpy(
-            initial_position,
-            self.R,
-            np.zeros((3, 1)),
-            initial_velocity.as_meters_per_second()
-        )
+        self.initial_position = initial_position
+        self.initial_velocity = initial_velocity
         self.positive_flight_events: list[FlightEvent] = []
         self.negative_flight_events: list[FlightEvent] = []
         self.ptype = path_type
@@ -242,7 +239,7 @@ class FlightPath():
         """
 
         assert not new_event.overlaps_t0(), "New event start_time must not overlap t=0"
-        new_event.velocity = self.initial_params.velocity
+        new_event.velocity = self.initial_velocity
 
         if new_event.isInPositiveTimeDomain():
             # First event to be added to list
@@ -322,9 +319,11 @@ class FlightPath():
             dict: A dictionary containing the JSON data for the FlightPath.
         """
         return {
-            "initial_params": self.initial_params.to_dict(),
+            "initial_position": Position.from_ndarray(self.initial_position).to_dict(),
+            "initial_velocity": self.initial_velocity.to_dict(),
+            "R": self.R.tolist(),
             "positive_flight_events": [event.to_dict() for event in self.positive_flight_events],
-            "negative_flight_events": [event.to_dict() for event in self.negative_flight_events],
+            "negative_flight_events": [event.to_dict() for event in self.negative_flight_events]
         }
 
     def get_event_position_data(self, event: FlightEvent) -> PositionArray | None:
@@ -371,8 +370,8 @@ class FlightPath():
     def __eq__(self, value: object) -> bool:
         if not isinstance(value, FlightPath):
             return False
-        return (self.initial_params.position == value.initial_params.position
-                and self.initial_params.velocity == value.initial_params.velocity
+        return (np.allclose(self.initial_position, value.initial_position)
+                and self.initial_velocity == value.initial_velocity
                 and np.allclose(self.R, value.R)
                 and self.ptype == value.ptype)
 
@@ -386,15 +385,17 @@ class FlightPath():
         Args:
             json_data (dict): A dictionary containing the JSON data to load.
         """
-        assert ["initial_params", "positive_flight_events", "negative_flight_events"] == list(json_data.keys()), (
-            f"Invalid json_data: {json_data}")
+        assert all(key in json_data for key in ["initial_position", "initial_velocity", "R", "positive_flight_events", "negative_flight_events"]), (
+            "Missing key in json_data")
+        initial_position = Position.from_dict(
+            json_data["initial_position"]).to_ndarray()
+        initial_velocity = Velocity.from_dict(
+            json_data["initial_velocity"])
 
-        initial_params = PositionParameters.from_dict(
-            json_data["initial_params"])
+        R = np.array(json_data["R"])
 
-        fp = FlightPath(initial_params.position.to_ndarray(),
-                        initial_params.velocity)
-        fp.R = initial_params.rotation
+        fp = FlightPath(initial_position, initial_velocity)
+        fp.R = R
 
         if "positive_flight_events" in json_data:
             events = sorted(
@@ -435,9 +436,8 @@ class FlightPath():
         if other is None:
             return self
         if isinstance(other, FlightRelation):
-            initial_position = self.initial_params.position.to_ndarray() + \
-                self.R @ other.translation_vector()
-            initial_velocity = self.initial_params.velocity + other.velocity()
+            initial_position = self.initial_position + self.R @ other.translation_vector()
+            initial_velocity = self.initial_velocity + other.velocity()
 
             path = FlightPath(
                 initial_position,
@@ -450,7 +450,7 @@ class FlightPath():
             raise TypeError(
                 "Subtraction can only be performed between two FlightPaths or a FlightPath and a FlightRelation.")
 
-        self.initial_params.position @= other.initial_params.position.to_ndarray()
-        self.initial_params.velocity += other.initial_params.velocity
+        self.initial_position @= other.initial_position.to_ndarray()
+        self.initial_velocity += other.initial_velocity
         self.R @= other.R
         return self

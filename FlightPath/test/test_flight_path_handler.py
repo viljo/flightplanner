@@ -60,7 +60,7 @@ def test_flight_path_changed_is_emitted_on_modify_path(flight_handler: FlightPat
     spy = QSignalSpy(flight_handler.flight_path_changed)
     modified_path = FlightPath(initial_position=np.array([[5], [5], [5]]),
                                initial_velocity=Velocity(200),
-                               heading=np.radians(20)
+                               course=np.radians(20)
                                )
 
     flight_handler.modify_path(LAYER1, modified_path)
@@ -155,7 +155,7 @@ def test_flight_path_handler_to_dict():
 
     dict_data = path_handler.to_dict()
     dict_path = dict_data["flight_paths"][path_layer.id()][0]
-    assert dict_path["initial_params"]["velocity"]["value"] == 200
+    assert dict_path["initial_velocity"]["value"] == 200
     assert len(dict_path["positive_flight_events"]) == 1
 
 
@@ -169,20 +169,22 @@ def test_flight_path_handler_from_dict():
         "flight_paths": {
             path_layer.id(): [
                 {
-                    "initial_params": {
-                        "position": {
-                            "x": 0,
-                            "y": 100,
-                            "z": 30,
-                            "crs": "EPSG:4326"
-                        },
-                        "velocity": {"value": 175, "unit": Velocity.Unit.MS},
-                        "R": [
-                            [0, 0, 0],
-                            [0, 0, 0],
-                            [0, 0, 0]
-                        ]
+                    "initial_position": {
+                        "x": 0,
+                        "y": 100,
+                        "z": 30,
+                        "crs": "EPSG:4326"
                     },
+                    "initial_velocity": {
+                        "value": 175,
+                        "unit": Velocity.Unit.MS,
+                        "altitude": 0
+                    },
+                    "R": [
+                         [0, 0, 0],
+                         [0, 0, 0],
+                         [0, 0, 0]
+                    ],
                     "negative_flight_events": [
                         {
                             "start_time": -100,
@@ -203,6 +205,7 @@ def test_flight_path_handler_from_dict():
             ]
         }
     }
+
     # test_dict = json.dumps(test_json)
     path_handler = FlightPathHandler.from_dict(test_dict)
     handler_path = path_handler.path(path_layer.id())

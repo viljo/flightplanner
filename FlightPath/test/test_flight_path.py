@@ -16,7 +16,7 @@ def flight_path_is_contigous(*events: FlightEvent):
         assert False
 
     FP = FlightPath(initial_position=np.zeros((3, 1)),
-                    initial_velocity=Velocity(150), heading=np.radians(30))
+                    initial_velocity=Velocity(150), course=np.radians(30))
 
     for ev in events:
         FP.add_event(ev)
@@ -61,7 +61,7 @@ def flight_path_is_contigous(*events: FlightEvent):
 
 def flight_path_rotation_is_contigous(fe1: FlightEvent, fe2: FlightEvent):
     FP = FlightPath(initial_position=np.zeros((3, 1)),
-                    initial_velocity=Velocity(150), heading=np.radians(30))
+                    initial_velocity=Velocity(150), course=np.radians(30))
 
     FP.add_event(fe1)
     FP.add_event(fe2)
@@ -83,20 +83,19 @@ def flight_path_rotation_is_contigous(fe1: FlightEvent, fe2: FlightEvent):
 def test_a_flight_path_constructor_input_heading_generates_correct_rotation_matrix():
     initial_position = np.zeros((3, 1))
     velocity = 150
-    heading = 0.045
+    course = 0.045
 
-    FP = FlightPath(initial_position, Velocity(velocity), heading)
+    FP = FlightPath(initial_position, Velocity(velocity), course)
     assert np.allclose(FP.R, rotationMatrix(
-        heading + np.radians(90)), rtol=1e-10, atol=1e-10)
-    ############################### ^Det här borde vi kolla på^  #################################
+        -course + np.radians(90)), rtol=1e-10, atol=1e-10)
 
 
 def test_flight_path_constructor_heading_is_none_rotation_matrix_is_identity_matrix():
     initial_position = np.zeros((3, 1))
-    heading = None
+    course = None
 
     FP = FlightPath(initial_position=initial_position,
-                    initial_velocity=Velocity(1), heading=heading)
+                    initial_velocity=Velocity(1), course=course)
     assert not np.allclose(FP.R, np.eye(3), rtol=1e-10, atol=1e-10)
 
 
@@ -394,7 +393,7 @@ def test_flight_path_mixed_event_types_sets_correct_rotation_in_events_after_ren
 
 def test_flight_path_render_mixed_event_types_gives_correct_rotations_in_positive_time():
     FP = FlightPath(initial_position=np.zeros((3, 1)),
-                    initial_velocity=Velocity(150), heading=np.radians(10))
+                    initial_velocity=Velocity(150), course=np.radians(10))
 
     FE0 = FlightEvent(start_time=0, end_time=10,
                       direction=FlightEvent.Direction.LEFT, theta=np.radians(20))
