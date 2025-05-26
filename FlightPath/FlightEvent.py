@@ -267,87 +267,38 @@ class FlightEvent:
         return _arr
 
     def __ascend_flight(self) -> PositionArray:
-        """Calculate an event with an S-curve ascent flight path that levels off at the end."""
-        def normalized_elevation(normalized_t: float) -> float:
-            if normalized_t < 0.25:  # Initial transition
-                # Gradual increase in climb rate
-                return 0.5 * (normalized_t / 0.25)**2
-            elif normalized_t > 0.75:  # Final transition
-                # Gradual decrease in climb rate
-                return 1.0 - 0.5 * ((1.0 - normalized_t) / 0.25)**2
-            else:  # Middle section - constant climb rate
-                return 0.5 + (normalized_t - 0.25) / 0.5
-
-        def calculate_pitch_rate(normalized_t: float) -> float:
-            # Calculate pitch angle based on the derivative of the S-curve
-            if normalized_t < 0.25:
-                return (normalized_t / 0.25) / \
-                    0.25  # Increasing pitch rate
-            elif normalized_t > 0.75:
-                return ((1.0 - normalized_t) / 0.25) / \
-                    0.25  # Decreasing pitch rate
-            else:
-                return 1.0  # Constant pitch rate
-
-        x = PositionArray(self.N)
-        v = self.velocity.as_vector()
+        """Calculate an event with linear ascent flight path."""
+        _arr = PositionArray(self.N)
+        v = self.velocity.as_meters_per_second()
         a = self.acceleration.as_vector()
 
-        v = self.velocity.as_meters_per_second()
-        total_time = self.duration()
-        x[0] = (
+        pitch_angle = np.arcsin(self.delta_elevation.as_meters() /
+                                ((self.duration()) * v))
+
+        _arr[0] = (
             self.start_time,
             self.initial_position,
             a,
-            v,
+            self.velocity.as_vector(),
             self.R
         )
 
-        # Direction of elevation change (up or down)
-        sign = 1 if self.direction == self.Direction.UP else -1
-
-        # Total elevation change
-        total_elevation = self.delta_elevation.as_meters()
-
-        # Parameters for S-curve
-        # We'll use a sigmoid function to create the S-curve
-        # The rate of climb will increase at the beginning and decrease at the end
-
-        max_pitch_angle = np.radians(15)  # Maximum pitch angle in radians
-
-        for i in range(self.N):
-            t = i * self.dt  # Current time
-            normalized_t = t / total_time  # Time from 0 to 1
-
-            # S-curve function (sigmoid) for elevation
-            # This gives a smooth transition at the beginning and end
-            s = normalized_elevation(normalized_t)
-
-            # Calculate horizontal and vertical displacement
-            dx = v * t  # Horizontal distance traveled
-            dz = total_elevation * s  # Vertical distance with S-curve
-
-            # Apply the displacement in the aircraft's coordinate system
-            displacement = np.array([[dx], [0], [dz]])
-            p = x[0].p + (self.R @ displacement)
-
-            pitch_rate = sign*calculate_pitch_rate(normalized_t)
-
-            # Scale pitch rate to a reasonable angle (adjust max_pitch_angle as needed)
-            pitch_angle = max_pitch_angle * pitch_rate
-
-            # Use the existing rotationMatrixAroundYaxis function for pitch rotation
-            # Note: For aircraft, pitch is rotation around Y-axis
-            # The sign is negative because positive pitch (nose up) is negative rotation around Y
-            x[i] = (
-                self.start_time + self.dt * i,
-                p,
+        for i in range(self.N-1):
+            deltat = self.dt * (i+1)
+            step = np.array([
+                [np.cos(pitch_angle) * v * deltat],
+                [0],
+                [np.sin(pitch_angle) * v * deltat]
+            ])
+            _arr[i+1] = (
+                self.start_time + deltat,
+                self.initial_position + self.R@step,
                 a,
-                v,
+                self.velocity.as_vector(),
                 self.R @ rotationMatrixAroundYaxis(-pitch_angle)
             )
 
-        return x
+        return _arr
 
     def __descend_flight(self):
         """Calculate an event with a descend flight path."""
