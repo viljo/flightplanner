@@ -269,7 +269,7 @@ def test_flight_path_handler_round_trip_serialization():
     assert project is not None
     project.addMapLayer(path_layer)
 
-    original_path = FlightPath(np.array([[5], [15], [25]]), Velocity(160))
+    original_path = FlightPath(np.array([[5.], [15.], [25.]]), Velocity(160))
     original_path.add_event(FlightEvent(0, 20))
 
     path_handler = FlightPathHandler()
@@ -281,11 +281,11 @@ def test_flight_path_handler_round_trip_serialization():
 
     assert new_handler_path.initial_velocity == original_path.initial_velocity
     assert len(new_handler_path) == len(original_path)
-    assert np.array_equal(
+    assert np.allclose(
         new_handler_path.initial_position,
         original_path.initial_position
     )
-    assert np.array_equal(
+    assert np.allclose(
         new_handler_path.R,
         original_path.R
     )

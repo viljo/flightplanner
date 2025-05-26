@@ -186,9 +186,16 @@ def test_velocity_as_vector_kmh():
 
 
 def test_from_dict():
-    v = Velocity.from_dict({"value": 100, "unit": Velocity.Unit.MS})
+    v = Velocity.from_dict(
+        {
+            "value": 100,
+            "unit": Velocity.Unit.MS,
+            "altitude": 1000
+        }
+    )
     assert v.value == 100
     assert v.unit == Velocity.Unit.MS
+    assert v.altitude == 1000
 
 
 def test_to_dict():
@@ -196,6 +203,7 @@ def test_to_dict():
     d = v.to_dict()
     assert d["value"] == 100
     assert d["unit"] == Velocity.Unit.MS
+    assert d["altitude"] == 0
 
 
 def test_velocity_ms_as_vector():

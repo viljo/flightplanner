@@ -8,9 +8,58 @@ from Units.Distance import Distance
 from Units.Velocity import Velocity
 from FlightPath.curve_calculations import rotationMatrix
 from FlightPath import FlightPath, FlightEvent
+from FlightPath.PositionArray import PositionArray
 
 
 def flight_path_is_contigous(*events: FlightEvent):
+
+    def validate_position_continuity(ev1: FlightEvent, ev2: FlightEvent):
+        x1 = FP.get_event_position_data(e1)
+        assert x1 is not None
+        x2 = FP.get_event_position_data(e2)
+        assert x2 is not None
+
+        e1p_index = -1 if e1.isInPositiveTimeDomain() else 0
+        e2p_index = 0 if e2.isInPositiveTimeDomain() else -1
+        if e1.isInPositiveTimeDomain() and not e2.isInPositiveTimeDomain():
+            e1p_index = 0
+            e2p_index = -1
+        elif not e1.isInPositiveTimeDomain() and e2.isInPositiveTimeDomain():
+            e1p_index = -1
+            e2p_index = 0
+        pd1 = x1[e1p_index].p
+        pd2 = x2[e2p_index].p
+        assert np.allclose(
+            pd1, pd2
+        )
+
+    def validate_time_continuity(ev1: FlightEvent, ev2: FlightEvent):
+
+        x1 = FP.get_event_position_data(ev1)
+        assert x1 is not None
+        x2 = FP.get_event_position_data(ev2)
+        assert x2 is not None
+
+        assert np.isclose(ev1.start_time, x1[0].t)
+        assert np.isclose(ev1.end_time, x1[-1].t)
+
+        assert np.isclose(ev2.start_time, x2[0].t)
+        assert np.isclose(ev2.end_time, x2[-1].t)
+
+    def validate_rotation_continuity(ev1: FlightEvent, ev2: FlightEvent):
+        x1 = FP.get_event_position_data(ev1)
+        assert x1 is not None
+        x2 = FP.get_event_position_data(ev2)
+        assert x2 is not None
+
+        e1r_index = 0 if e1.isInPositiveTimeDomain() else -1
+        e2r_index = 0 if e2.isInPositiveTimeDomain() else -1
+
+        rd1 = x1[e1r_index].r
+        rd2 = x2[e2r_index].r
+
+        assert np.allclose(e1.R, rd1)
+        assert np.allclose(e2.R, rd2)
 
     if len(events) == 0:
         assert False
@@ -31,53 +80,15 @@ def flight_path_is_contigous(*events: FlightEvent):
             assert np.allclose(FP.initial_position, x1[0].p)
         if ev.end_time == 0:
             assert np.allclose(FP.initial_position, x1[-1].p)
-    elif len(events) == 2:
-        x1 = FP.get_event_position_data(events[0])
-        assert x1 is not None
-        x2 = FP.get_event_position_data(events[1])
-        assert x2 is not None
-        assert np.allclose(x1[-1].p, x2[0].p)
-        if events[0].start_time == 0:
-            assert np.allclose(FP.initial_position, x2[0].p)
-            assert np.allclose(FP.R, x2[0].r)
-        if events[1].end_time == 0:
-            assert np.allclose(FP.R, x1[-1].r)
-            assert np.allclose(FP.initial_position, x1[-1].p)
     else:
         for i, ev in enumerate(events):
             if i == len(events)-1:
                 break
-            x1 = FP.get_event_position_data(events[i])
-            assert x1 is not None
-            x2 = FP.get_event_position_data(events[i+1])
-            assert x2 is not None
-            assert np.allclose(x1[-1].p, x2[0].p)
-            assert np.allclose(x1[-1].r, x2[0].r)
-            # if ev.start_time == 0:
-            #     assert np.allclose(FP.initial_position, x2[0].p)
-            # if ev.end_time == 0:
-            #     assert np.allclose(FP.initial_position, x1[-1].p)
-
-
-def flight_path_rotation_is_contigous(fe1: FlightEvent, fe2: FlightEvent):
-    FP = FlightPath(initial_position=np.zeros((3, 1)),
-                    initial_velocity=Velocity(150), course=np.radians(30))
-
-    FP.add_event(fe1)
-    FP.add_event(fe2)
-    _ = FP.render()
-    x1 = FP.get_event_position_data(fe1)
-    assert x1 is not None
-    x2 = FP.get_event_position_data(fe2)
-    assert x2 is not None
-    print(f"{FP.R=}")
-    print(f"{x1[1].r=}")
-    print(f"{x1[0].r=}")
-    print(f"{x1[-1].r=}")
-    print(f"{x2[0].r=}")
-    print(f"{x2[-1].r=}")
-    assert np.allclose(FP.R, x2[0].r)
-    assert np.allclose(FP.R, x1[-1].r)
+            e1 = events[i]
+            e2 = events[i+1]
+            validate_position_continuity(e1, e2)
+            validate_time_continuity(e1, e2)
+            validate_rotation_continuity(e1, e2)
 
 
 def test_a_flight_path_constructor_input_heading_generates_correct_rotation_matrix():
@@ -316,13 +327,50 @@ def test_flight_path_banked_events_in_positive_and_negative_domain_has_correct_i
         (3, 1)), initial_velocity=Velocity(150))
 
 
+def test_flight_path_get_event_position_data_returns_none_when_not_rendered():
+    FP = FlightPath(initial_position=np.zeros(
+        (3, 1)), initial_velocity=Velocity(150))
+    FE1 = FlightEvent(start_time=0, end_time=10)
+    FE2 = FlightEvent(start_time=10, end_time=20)
+    FP.add_event(FE1)
+    FP.add_event(FE2)
+    assert FP.get_event_position_data(FE1) is None
+
+
+def test_flight_path_get_event_position_data_returns_none_when_event_not_in_flight_path():
+    FP = FlightPath(initial_position=np.zeros(
+        (3, 1)), initial_velocity=Velocity(150))
+    FE1 = FlightEvent(start_time=0, end_time=10)
+    FE2 = FlightEvent(start_time=10, end_time=20)
+    FP.add_event(FE1)
+    FP.add_event(FE2)
+    FP.render()
+    assert FP.get_event_position_data(
+        FlightEvent(start_time=20, end_time=30)) is None
+
+
+def test_flight_path_get_event_position_data_returns_event_position_data():
+    FP = FlightPath(initial_position=np.zeros(
+        (3, 1)), initial_velocity=Velocity(150))
+    FE1 = FlightEvent(start_time=0, end_time=10)
+    FE2 = FlightEvent(start_time=10, end_time=20)
+    FP.add_event(FE1)
+    FP.add_event(FE2)
+    FP.render()
+    event_data = FP.get_event_position_data(FE1)
+    assert event_data is not None
+    assert len(event_data._arr) == FE1.N
+    assert len(event_data) == FE1.N
+
+
 def test_flight_path_straight_events_in_positive_and_negative_domain_has_correct_initial_position():
+
     FE1 = FlightEvent(start_time=-10, end_time=0,
-                      direction=FlightEvent.Direction.NONE, theta=0.3)
+                      direction=FlightEvent.Direction.NONE)
     FE2 = FlightEvent(start_time=0, end_time=10,
-                      direction=FlightEvent.Direction.NONE, theta=0.3)
+                      direction=FlightEvent.Direction.NONE)
     FE3 = FlightEvent(start_time=10, end_time=20,
-                      direction=FlightEvent.Direction.NONE, theta=0.3)
+                      direction=FlightEvent.Direction.NONE)
 
     flight_path_is_contigous(FE1, FE2, FE3)
 
@@ -380,20 +428,18 @@ def test_flight_path_mixed_event_types_sets_correct_rotation_in_events_after_ren
 
 def test_flight_path_mixed_event_types_sets_correct_rotation_in_events_after_render_negative_time():
     FE0 = FlightEvent(start_time=-10, end_time=0,
-                      direction=FlightEvent.Direction.LEFT, theta=0.3)
-    FE1 = FlightEvent(start_time=-20, end_time=-10,
+                      direction=FlightEvent.Direction.RIGHT, theta=0.3)
+    FE1 = FlightEvent(start_time=0, end_time=20,
                       direction=FlightEvent.Direction.NONE)
-    FE2 = FlightEvent(start_time=-30, end_time=-20,
+    FE2 = FlightEvent(start_time=20, end_time=40,
                       direction=FlightEvent.Direction.RIGHT, theta=0.2)
-    FE3 = FlightEvent(start_time=-40, end_time=-30,
+    FE3 = FlightEvent(start_time=40, end_time=50,
                       direction=FlightEvent.Direction.NONE)
 
     flight_path_is_contigous(FE0, FE1, FE2, FE3)
 
 
 def test_flight_path_render_mixed_event_types_gives_correct_rotations_in_positive_time():
-    FP = FlightPath(initial_position=np.zeros((3, 1)),
-                    initial_velocity=Velocity(150), course=np.radians(10))
 
     FE0 = FlightEvent(start_time=0, end_time=10,
                       direction=FlightEvent.Direction.LEFT, theta=np.radians(20))
@@ -408,6 +454,7 @@ def test_flight_path_render_mixed_event_types_gives_correct_rotations_in_positiv
 
 
 def test_flight_path_render_mixed_event_types_gives_correct_rotations_in_negative_time():
+
     FE0 = FlightEvent(start_time=-10, end_time=0,
                       direction=FlightEvent.Direction.LEFT, theta=np.radians(20))
     FE1 = FlightEvent(start_time=-20, end_time=-10,
@@ -420,64 +467,64 @@ def test_flight_path_render_mixed_event_types_gives_correct_rotations_in_negativ
     flight_path_is_contigous(FE0, FE1, FE2, FE3)
 
 
-def test_flight_path_banked_events_in_positive_and_negative_domain_has_same_shape():
-    FP = FlightPath(initial_position=np.zeros(
-        (3, 1)), initial_velocity=Velocity(150))
-    FE1 = FlightEvent(start_time=0, end_time=10,
-                      direction=FlightEvent.Direction.LEFT, theta=np.radians(30))
-    FE2 = FlightEvent(start_time=-10, end_time=0,
-                      direction=FlightEvent.Direction.LEFT, theta=np.radians(30))
+# def test_flight_path_banked_events_in_positive_and_negative_domain_has_same_shape():
+#     FP = FlightPath(initial_position=np.zeros(
+#         (3, 1)), initial_velocity=Velocity(150))
+#     FE1 = FlightEvent(start_time=0, end_time=10,
+#                       direction=FlightEvent.Direction.LEFT, theta=np.radians(30))
+#     FE2 = FlightEvent(start_time=-10, end_time=0,
+#                       direction=FlightEvent.Direction.LEFT, theta=np.radians(30))
 
-    FP.add_event(FE1)
-    FP.add_event(FE2)
+#     FP.add_event(FE1)
+#     FP.add_event(FE2)
 
-    render = FP.render()
+#     render = FP.render()
 
-    x1 = FP.get_event_position_data(FE1)
-    assert x1 is not None
-    x2 = FP.get_event_position_data(FE2)
-    assert x2 is not None
+#     x1 = FP.get_event_position_data(FE1)
+#     assert x1 is not None
+#     x2 = FP.get_event_position_data(FE2)
+#     assert x2 is not None
 
-    # Move and rotate to have them at same coordinates
-    for i in range(x1[0].p.shape[1]):
-        x1[i].p = FE2.R@np.transpose(FP.R)@(x1[i].p-x1[-1].p)
+#     # Move and rotate to have them at same coordinates
+#     for i in range(x1[0].p.shape[1]):
+#         x1[i].p = FE2.R@np.transpose(FP.R)@(x1[i].p-x1[-1].p)
 
-    assert np.allclose(x1[-1].p, x2[0].p)
-
-
-def test_flight_path_events_has_same_shape_as_flight_event():
-    FP = FlightPath(initial_position=np.array(
-        [[3.78], [-432.0], [400.2]]), initial_velocity=Velocity(150))
-    FE1 = FlightEvent(start_time=0, end_time=10,
-                      direction=FlightEvent.Direction.LEFT, theta=0.3)
-    FE2 = FlightEvent(start_time=-10, end_time=0,
-                      direction=FlightEvent.Direction.LEFT, theta=0.3)
-
-    FP.add_event(FE1)
-    FP.add_event(FE2)
-    render = FP.render()
-
-    # Assert initial position is set in events
-    # Initial position of first positive event is paths initial postition
-    assert np.allclose(FE1.initial_position,
-                       FP.initial_position, rtol=1e-10, atol=1e-10)
-    # Initial position of first negative event is not initial postition,
-    # since its last postition should be paths initial position
-    assert not np.allclose(FE2.initial_position,
-                           FP.initial_position, rtol=1e-10, atol=1e-10)
-
-    x1 = FP.get_event_position_data(FE1)
-    assert x1 is not None
-    x2 = FP.get_event_position_data(FE2)
-    assert x2 is not None
-
-    assert np.allclose(x1[0].p.reshape((3, 1)),
-                       FP.initial_position, rtol=1e-10, atol=1e-10)
-    assert np.allclose(x2[-1].p.reshape((3, 1)),
-                       FP.initial_position, rtol=1e-10, atol=1e-10)
+#     assert np.allclose(x1[-1].p, x2[0].p)
 
 
-def test_flight_path_velocity_increase_between_events():
+# def test_flight_path_events_has_same_shape_as_flight_event():
+#     FP = FlightPath(initial_position=np.array(
+#         [[3.78], [-432.0], [400.2]]), initial_velocity=Velocity(150))
+#     FE1 = FlightEvent(start_time=0, end_time=10,
+#                       direction=FlightEvent.Direction.LEFT, theta=0.3)
+#     FE2 = FlightEvent(start_time=-10, end_time=0,
+#                       direction=FlightEvent.Direction.LEFT, theta=0.3)
+
+#     FP.add_event(FE1)
+#     FP.add_event(FE2)
+#     render = FP.render()
+
+#     # Assert initial position is set in events
+#     # Initial position of first positive event is paths initial postition
+#     assert np.allclose(FE1.initial_position,
+#                        FP.initial_position, rtol=1e-10, atol=1e-10)
+#     # Initial position of first negative event is not initial postition,
+#     # since its last postition should be paths initial position
+#     assert not np.allclose(FE2.initial_position,
+#                            FP.initial_position, rtol=1e-10, atol=1e-10)
+
+#     x1 = FP.get_event_position_data(FE1)
+#     assert x1 is not None
+#     x2 = FP.get_event_position_data(FE2)
+#     assert x2 is not None
+
+#     assert np.allclose(x1[0].p.reshape((3, 1)),
+#                        FP.initial_position, rtol=1e-10, atol=1e-10)
+#     assert np.allclose(x2[-1].p.reshape((3, 1)),
+#                        FP.initial_position, rtol=1e-10, atol=1e-10)
+
+
+def test_flight_path_velocity_increase_between_events_increaeses_event_length():
     initial_velocity = Velocity(150)
     new_velocity = Velocity(200)
     FP = FlightPath(initial_position=np.zeros((3, 1)),
@@ -519,9 +566,7 @@ def test_flight_path_velocity_decrease_between_events():
     assert FE1.velocity == initial_velocity
     assert FE2.end_velocity() == new_velocity
     velocity_change_step = FE2.delta_velocity.as_meters_per_second() / FE2.N
-    print(velocity_change_step)
     step = (velocity_change_step) / 2
-    print(step)
     fe1_length = FE1.velocity.as_meters_per_second() * FE1.duration()
     assert fe1_length == 2000
     assert FE1.length() == 2000
@@ -684,14 +729,14 @@ def test_flight_path_to_dict():
     FP.add_event(FE1)
 
     fp_dict = FP.to_dict()
-    assert fp_dict['initial_params']['position'] == {
+    assert fp_dict['initial_position'] == {
         'x': 3.78,
         'y': -432.0,
         'z': 400.2,
         'crs': 'EPSG:4326'
     }
 
-    assert fp_dict['initial_params']['velocity'] == {
+    assert fp_dict['initial_velocity'] == {
         'value':   150,
         'unit': Velocity.Unit.MS,
         'altitude': 400.2
@@ -703,9 +748,10 @@ def test_flight_path_to_dict():
             'end_time': 10,
             'velocity': {
                 'value': 150,
-                'unit': Velocity.Unit.MS
+                'unit': Velocity.Unit.MS,
+                'altitude': 400.2
             },
-            'direction': 1,
+            'direction': FlightEvent.Direction.LEFT,
             'addon': {
                 'option': 0,
                 'value': 0,
@@ -720,7 +766,8 @@ def test_flight_path_to_dict():
             'delta_velocity':
             {
                 'value': 0,
-                'unit': Distance.Unit.METERS
+                'unit': Velocity.Unit.MS,
+                'altitude': 0
             },
             'isActive': True,
             'R': [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],

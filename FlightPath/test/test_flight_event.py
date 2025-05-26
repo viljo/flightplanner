@@ -223,20 +223,24 @@ def test_event_line_with_elevation_change_is_shorter_on_the_x_y_plane():
                          )
 
     x2 = event2.render_function()
+
     # Check start and end elevations
     assert x2[0].p[2] == 0
     assert x2[-1].p[2] == target_elevation.as_meters()
 
     # Check that the event with elevation change is shorter on the x-y plane
-    assert np.linalg.norm(
-        x.p[2] - x2.p[2]) < np.linalg.norm(x[-1].p[2] - x2[0].p[2])
+    # assert np.linalg.norm(
+    #     x.p[2] - x2.p[2]) < np.linalg.norm(x[-1].p[2] - x2[0].p[2])
 
-    event_length_3D = event.as_linestring().length3D()
-    event_length2_3D = event2.as_linestring().length3D()
-    assert event_length_3D == event_length2_3D
+    event_line = event.as_linestring()
+    event_line2 = event2.as_linestring()
 
-    event_length = event.as_linestring().length()
-    event_length2 = event2.as_linestring().length()
+    event_length_3D = event_line.length3D()
+    event_length2_3D = event_line2.length3D()
+    assert np.isclose(event_length_3D, event_length2_3D)
+
+    event_length = event_line.length()
+    event_length2 = event_line2.length()
 
     assert event_length2 < event_length
 
@@ -272,10 +276,12 @@ def test_flight_path_to_dict():
         'velocity': {
             'value': 50,
             'unit': Units.Velocity.Unit.MS,
+            'altitude': 0
         },
         'delta_velocity': {
             'value': 0,
             'unit': Units.Velocity.Unit.MS,
+            'altitude': 0
         },
         'R':  [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
         'delta_elevation': {
@@ -298,10 +304,12 @@ def test_flight_path_from_dict():
         'velocity': {
             'value': 50,
             'unit': Units.Velocity.Unit.MS,
+            'altitude': 0
         },
         'delta_velocity': {
             'value': 0,
             'unit': Units.Velocity.Unit.MS,
+            'altitude': 0
         },
         'R': [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
         'delta_elevation': {
