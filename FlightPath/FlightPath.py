@@ -339,7 +339,7 @@ class FlightPath():
             return None
         if event in self.negative_flight_events:
             current_index = 0
-            for e in self.negative_flight_events:
+            for e in reversed(self.negative_flight_events):
                 if e == event:
                     return PositionArray(self.position_data[current_index:current_index+e.N])
                 current_index += e.N
