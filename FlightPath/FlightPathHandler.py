@@ -154,7 +154,6 @@ class FlightPathHandler(QObject):
         paths = {}
         for k, path in self.flight_paths.items():
             paths[k] = [v.to_dict() for v in path]
-
         return {
             'flight_paths': paths,
         }

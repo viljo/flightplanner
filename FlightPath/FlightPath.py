@@ -54,7 +54,7 @@ class FlightPath():
 
         if course is None:
             course = 0
-        self.R = rotationMatrix(course + np.radians(90), inclination)
+        self.R = rotationMatrix(-course + np.radians(90), inclination)
         initial_velocity.altitude = initial_position[2, 0]
         self.initial_position = initial_position
         self.initial_velocity = initial_velocity
