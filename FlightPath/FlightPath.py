@@ -128,6 +128,7 @@ class FlightPath():
                 current.p = R@current.p
                 # Add initial position
                 current.p += previous_event_last_position
+                current.r = np.transpose(current.r)@previous_event_rotation
 
             # Update initial position and rotation of the event
             first_pdata = position_data[0]
