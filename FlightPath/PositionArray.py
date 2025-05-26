@@ -39,6 +39,16 @@ class PositionView:
     def __ne__(self, value: object) -> bool:
         return not self.__eq__(value)
 
+    def __repr__(self):
+        return f"""
+PositionView(\
+    t = {self.t},
+    p = {self.p},
+    a = {self.a},
+    v = {self.v},
+    r = {self.r}
+)"""
+
 
 class PositionArray:
 
@@ -228,6 +238,30 @@ class PositionArray:
         insert_index = int(lowest_used_index - num_records)
         self.insert(insert_index, position)
 
+    def find_data_by_time(self, timestamp: float) -> PositionView | None:
+        """
+        Find the first row where the specified timestamp has the given value.
+        Args:
+            timestamp  (float): The timestamp to search for.
+
+        Retrun:
+            Optional[PotitionView]: A PositionView object containing the first matching row, or None if no matching rows are found.
+        """
+        return self.find_first(field_name='t', value=timestamp)
+
+    def find_data_by_position(self, position: QgsPoint) -> PositionView | None:
+        """
+        Find rows where the specified field has the given value.
+        Args:
+            timestamp: The timestamp to search for.
+        Retruns:
+            Optional[PositionView]: A PositionView object containing the first matching row, or None if no matching rows are found.
+        """
+        p = np.array([[position.x()], [position.y()], [0]])
+        if position.z() is not None:
+            p[2, 0] = position.z()
+        return self.find_first(field_name='p', value=position)
+
     def find_first(self, field_name: str, value) -> PositionView | None:
         """
         Find rows where the specified field has the given value.
@@ -235,7 +269,8 @@ class PositionArray:
         Args:
             field_name: The name of the field to search (e.g., 't', 'r').
             value: The value to match.
-        :Retruns A list of indices where the field matches the value.
+        Retruns:
+            Optional[PositionView]: A PositionView object containing the first matching row, or None if no matching rows are found.
         """
         if field_name not in self.position_dtype.names:    # type: ignore
             raise ValueError(
