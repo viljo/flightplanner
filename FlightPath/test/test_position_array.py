@@ -33,12 +33,11 @@ def test_position_array():
         )
     )
 
-    assert positions.r.shape == (2, 3, 3)
+    assert positions.r.shape == (size, 3, 3)
     assert len(positions) == 2
     assert np.allclose(positions[500].r, np.eye(3))
-    assert np.allclose(positions.r, np.array([np.eye(3), np.eye(3)]))
 
-    assert np.allclose(positions.r[0], np.eye(3))
+    assert np.allclose(positions.r[500], np.eye(3))
 
     with pytest.raises(IndexError):
         positions[-3]

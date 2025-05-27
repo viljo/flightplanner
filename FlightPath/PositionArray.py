@@ -40,14 +40,7 @@ class PositionView:
         return not self.__eq__(value)
 
     def __repr__(self):
-        return f"""
-PositionView(\
-    t = {self.t},
-    p = {self.p},
-    a = {self.a},
-    v = {self.v},
-    r = {self.r}
-)"""
+        return f"""PositionView(t = {self.t},p = {self.p},a = {self.a},v = {self.v},r = {self.r})"""
 
 
 class PositionArray:
@@ -122,16 +115,12 @@ class PositionArray:
 
         elif isinstance(index, slice):  # Access a slice
             # Get valid indices
-            valid_indices = np.where(self._mask)[0]
-            # Apply the slice to the valid indices
-            start, stop, step = index.indices(len(valid_indices))
-            selected_indices = valid_indices[start:stop:step]
             # Return a view of the selected indices
-            return self._arr[selected_indices]
+            return self._arr[index]
 
         elif isinstance(index, QgsPoint):
             # Access a point - you might want to implement this differently
-            return self._arr[1]
+            return NotImplemented
 
         else:
             raise TypeError(f"Unsupported index type: {type(index)}")
@@ -140,8 +129,7 @@ class PositionArray:
 
         try:
             # Vectorized access: e.g., v.x returns all x values
-            valid_indices = np.where(self._mask)[0]
-            return self._arr[name][valid_indices]
+            return self._arr[name]
         except ValueError:
             raise AttributeError(f"No such attribute: {name}")
 
@@ -272,28 +260,30 @@ class PositionArray:
         Retruns:
             Optional[PositionView]: A PositionView object containing the first matching row, or None if no matching rows are found.
         """
+        if len(self) == 0:
+            return None
+
         if field_name not in self.position_dtype.names:    # type: ignore
             raise ValueError(
                 f"Field {field_name} does not exist in the dtype.")
 
         # Only search in valid elements
         valid_indices = np.where(self._mask)[0]
-        field_data = self._arr[field_name][valid_indices]
+        # field_data = self._arr[field_name][valid_indices]
 
         if np.isscalar(value):
-            # Scalar field: straightforward comparison
-            matching_indices = np.where(field_data == value)[0]
+            # Scalar field: use isclose for floating point comparison
+            for idx in valid_indices:
+                if np.isclose(self._arr[idx][field_name], value):
+                    return PositionView(self._arr[idx])
         else:
             # Multi-dimensional array field
-            matching_indices = np.where(
-                np.any(field_data == value, axis=tuple(range(1, field_data.ndim))))[0]
+            value = np.asarray(value)
+            for idx in valid_indices:
+                if np.allclose(self._arr[idx][field_name], value):
+                    return PositionView(self._arr[idx])
 
-        if len(matching_indices) == 0:
-            raise ValueError(f"No records found with {field_name}={value}")
-
-        # Return the PositionView at the found index
-        actual_index = valid_indices[matching_indices[0]]
-        return PositionView(self._arr[actual_index])
+        return None
 
     def __len__(self):
         return np.sum(self._mask)
