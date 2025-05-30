@@ -103,7 +103,7 @@ class FlightPath():
         for event in self.negative_flight_events:
             # Render all the events at (0,0) with no initial rotation
             event.set_initial_position(np.zeros((3, 1)))
-            event.R = np.eye(3)
+            event.set_initial_rotation(np.eye(3))
             event.velocity = previous_event_velocity
             x, R = event.render_function()
             # Update R
@@ -116,9 +116,12 @@ class FlightPath():
                 # Add initial position
                 x[:, i] = x[:, i] + previous_event_last_position.reshape((3,))
 
+                #Update R in every step
+                event.R[i,:,:] = np.transpose(event.R[i,:,:])@previous_event_rotation
+
             # Update initial position and rotation of the event
             event.set_initial_position(x[:, 0].reshape((3, 1)))
-            event.R = R
+            event.set_initial_rotation(R)
             previous_event_velocity = event.end_velocity()
             # Add to list
             position_and_rotations.insert(0, (x, previous_event_rotation))
@@ -130,11 +133,12 @@ class FlightPath():
         previous_event_last_position = self.initial_position
         previous_event_rotation = self.R
         previous_event_velocity = self.initial_velocity
+        
         # For the positive events, the rotation can be applied and kept track of during rendering
         for event in self.positive_flight_events:
             # Set initial conditions and render
             event.set_initial_position(previous_event_last_position)
-            event.R = previous_event_rotation
+            event.set_initial_rotation(previous_event_rotation)
             event.velocity = previous_event_velocity
             x, R = event.render_function()
             # Update variables

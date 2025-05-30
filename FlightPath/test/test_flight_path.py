@@ -138,7 +138,7 @@ def test_flight_path_left_turn():
     FP = FlightPath(initial_position=np.zeros(
         (3, 1)), initial_velocity=Velocity(150))
     FE = FlightEvent(start_time=0, end_time=10,
-                     direction=FlightEvent.Direction.LEFT, theta=45)
+                     direction=FlightEvent.Direction.LEFT, theta=np.radians(45))
     FP.add_event(FE)
 
     render = FP.render()
@@ -163,7 +163,7 @@ def test_flight_path_turn_rotation():
     FP = FlightPath(initial_position=np.zeros(
         (3, 1)), initial_velocity=Velocity(150))
     FE = FlightEvent(start_time=0, end_time=10,
-                     direction=FlightEvent.Direction.RIGHT, theta=30)
+                     direction=FlightEvent.Direction.RIGHT, theta=np.radians(30))
     FP.add_event(FE)
 
     render = FP.render()
@@ -370,7 +370,7 @@ def test_flight_path_banked_events_left_in_positive_and_negative_domain_has_corr
 
     assert np.allclose(R1, FP.R, rtol=1e-10, atol=1e-10)
     assert not np.allclose(R2, FP.R, rtol=1e-10, atol=1e-10)
-    assert np.allclose(FE2.R, FP.R, rtol=1e-10, atol=1e-10)
+    assert np.allclose(FE2.R[0,:,:], FP.R, rtol=1e-10, atol=1e-10)
 
 
 def test_flight_path_banked_events_right_in_negative_and_left_in_positive_domain_has_correct_rotation():
@@ -392,7 +392,7 @@ def test_flight_path_banked_events_right_in_negative_and_left_in_positive_domain
 
     assert np.allclose(R1, FP.R, rtol=1e-10, atol=1e-10)
     assert not np.allclose(R2, FP.R, rtol=1e-10, atol=1e-10)
-    assert np.allclose(FE2.R, FP.R, rtol=1e-10, atol=1e-10)
+    assert np.allclose(FE2.R[0,:,:], FP.R, rtol=1e-10, atol=1e-10)
 
 
 def test_flight_path_banked_events_right_in_negative_and_right_in_positive_domain_has_correct_rotation():
@@ -414,7 +414,7 @@ def test_flight_path_banked_events_right_in_negative_and_right_in_positive_domai
 
     assert np.allclose(R1, FP.R, rtol=1e-10, atol=1e-10)
     assert not np.allclose(R2, FP.R, rtol=1e-10, atol=1e-10)
-    assert np.allclose(FE2.R, FP.R, rtol=1e-10, atol=1e-10)
+    assert np.allclose(FE2.R[0,:,:], FP.R, rtol=1e-10, atol=1e-10)
 
 
 def test_flight_path_banked_events_left_in_negative_and_left_in_positive_domain_has_correct_rotation():
@@ -436,7 +436,7 @@ def test_flight_path_banked_events_left_in_negative_and_left_in_positive_domain_
 
     assert np.allclose(R1, FP.R, rtol=1e-10, atol=1e-10)
     assert not np.allclose(R2, FP.R, rtol=1e-10, atol=1e-10)
-    assert np.allclose(FE2.R, FP.R, rtol=1e-10, atol=1e-10)
+    assert np.allclose(FE2.R[0,:,:], FP.R, rtol=1e-10, atol=1e-10)
 
 
 def test_flight_path_straight_event_in_negative_and_banked_left_in_positive_domain_has_correct_rotation():
@@ -458,7 +458,7 @@ def test_flight_path_straight_event_in_negative_and_banked_left_in_positive_doma
 
     assert np.allclose(R1, FP.R, rtol=1e-10, atol=1e-10)
     assert not np.allclose(R2, FP.R, rtol=1e-10, atol=1e-10)
-    assert np.allclose(FE2.R, FP.R, rtol=1e-10, atol=1e-10)
+    assert np.allclose(FE2.R[0,:,:], FP.R, rtol=1e-10, atol=1e-10)
 
 
 def test_flight_path_straight_event_in_negative_and_banked_right_in_positive_domain_has_correct_rotation():
@@ -480,7 +480,7 @@ def test_flight_path_straight_event_in_negative_and_banked_right_in_positive_dom
 
     assert np.allclose(R1, FP.R, rtol=1e-10, atol=1e-10)
     assert not np.allclose(R2, FP.R, rtol=1e-10, atol=1e-10)
-    assert np.allclose(FE2.R, FP.R, rtol=1e-10, atol=1e-10)
+    assert np.allclose(FE2.R[0,:,:], FP.R, rtol=1e-10, atol=1e-10)
 
 
 def test_flight_path_banked_event_left_in_negative_and_straight_in_positive_domain_has_correct_rotation():
@@ -547,13 +547,13 @@ def test_flight_path_mixed_event_types_sets_correct_rotation_in_events_after_ren
     _ = FP.render()
 
     # First event gets paths R
-    assert np.allclose(FE0.R, FP.R, rtol=1e-10, atol=1e-10)
+    assert np.allclose(FE0.R[0,:,:], FP.R, rtol=1e-10, atol=1e-10)
     # R has changed from left turn
-    assert not np.allclose(FE1.R, FE0.R, rtol=1e-10, atol=1e-10)
+    assert not np.allclose(FE1.R[0,:,:], FE0.R[0,:,:], rtol=1e-10, atol=1e-10)
     # Straight event has inherited previous R
-    assert np.allclose(FE2.R, FE1.R, rtol=1e-10, atol=1e-10)
+    assert np.allclose(FE2.R[0,:,:], FE1.R[0,:,:], rtol=1e-10, atol=1e-10)
     # R has changed from right turn
-    assert not np.allclose(FE3.R, FE2.R, rtol=1e-10, atol=1e-10)
+    assert not np.allclose(FE3.R[0,:,:], FE2.R[0,:,:], rtol=1e-10, atol=1e-10)
 
 
 def test_flight_path_mixed_event_types_sets_correct_rotation_in_events_after_render_negative_time():
@@ -576,13 +576,13 @@ def test_flight_path_mixed_event_types_sets_correct_rotation_in_events_after_ren
     _ = FP.render()
 
     # First event change from paths R
-    assert not np.allclose(FP.R, FE0.R, rtol=1e-10, atol=1e-10)
+    assert not np.allclose(FP.R, FE0.R[0,:,:], rtol=1e-10, atol=1e-10)
     # Straight event has inherited previous R
-    assert np.allclose(FE0.R, FE1.R, rtol=1e-10, atol=1e-10)
+    assert np.allclose(FE0.R[0,:,:], FE1.R[0,:,:], rtol=1e-10, atol=1e-10)
     # R has changed from right turn
-    assert not np.allclose(FE1.R, FE2.R, rtol=1e-10, atol=1e-10)
+    assert not np.allclose(FE1.R[0,:,:], FE2.R[0,:,:], rtol=1e-10, atol=1e-10)
     # Straight event has inherited previous R
-    assert np.allclose(FE2.R, FE3.R, rtol=1e-10, atol=1e-10)
+    assert np.allclose(FE2.R[0,:,:], FE3.R[0,:,:], rtol=1e-10, atol=1e-10)
 
 
 def test_flight_path_render_mixed_event_types_gives_correct_rotations_in_positive_time():
@@ -671,7 +671,7 @@ def test_flight_path_banked_events_in_positive_and_negative_domain_has_same_shap
 
     # Move and rotate to have them at same coordinates
     for i in range(x1.shape[1]):
-        x1[:, i] = FE2.R@np.transpose(FP.R)@(x1[:, i]-x1[:, -1])
+        x1[:, i] = FE2.R[0,:,:]@np.transpose(FP.R)@(x1[:, i]-x1[:, -1])
 
     assert np.allclose(x1[:, -1], x2[:, -1])
     assert np.allclose(x1, x2)
@@ -844,7 +844,7 @@ def test_flight_path_length_is_not_zero_when_events_are_inactive():
         [[3.78], [-432.0], [400.2]]), initial_velocity=Velocity(150))
     assert FP.duration() == 0
     FE1 = FlightEvent(start_time=0, end_time=10,
-                      direction=FlightEvent.Direction.LEFT, theta=0.3, isActive=False)
+                      direction=FlightEvent.Direction.LEFT, theta=np.radians(0.3), isActive=False)
     FP.add_event(FE1)
     assert FP.duration() == 10
     assert math.isclose(FP.length(), 1500)
@@ -860,7 +860,7 @@ def test_flight_path_add_negative_concurent_event_changes_start_and_end_time_of_
                       direction=FlightEvent.Direction.NONE)
 
     FE3 = FlightEvent(start_time=-20, end_time=-10,
-                      direction=FlightEvent.Direction.LEFT, theta=30)
+                      direction=FlightEvent.Direction.LEFT, theta=np.radians(30))
 
     FP.add_event(FE1)
     FP.add_event(FE2)
@@ -887,7 +887,7 @@ def test_flight_path_add_concurent_event_changes_start_and_end_time_of_all_forth
                       direction=FlightEvent.Direction.NONE)
 
     FE3 = FlightEvent(start_time=10, end_time=20,
-                      direction=FlightEvent.Direction.LEFT, theta=30)
+                      direction=FlightEvent.Direction.LEFT, theta=np.radians(30))
 
     FP.add_event(FE1)
     FP.add_event(FE2)
@@ -939,7 +939,7 @@ def test_flight_path_to_dict():
                 'value': 0,
                 'count': 0
             },
-            'theta': math.radians(0.3),
+            'theta': 0.3,
             'etype': 0,
             'delta_elevation': {
                 'value': 0,

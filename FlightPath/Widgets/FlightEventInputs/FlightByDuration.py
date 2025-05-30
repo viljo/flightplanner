@@ -12,6 +12,8 @@ from FlightPath.Widgets.Components.PlanarDirectionInput import PlanarDirectionIn
 from FlightPath.Widgets.Components.FlightEventAddonInput import FlightEventAddonInput
 from FlightPath.Widgets.Components.EventActiveCheckBox import EventActiveCheckBox
 
+import numpy as np
+
 
 class FlightByDuration(FlightEventInput):
     """A form for inputting FlightByDuration by start and end times."""
@@ -191,7 +193,7 @@ class FlightByDuration(FlightEventInput):
                                     Velocity(1),
                                     direction,
                                     addon,
-                                    banking_angle,
+                                    np.radians(banking_angle),
                                     FlightEvent.Type.BY_DURATION,
                                     delta_elevation,
                                     delta_velocity
