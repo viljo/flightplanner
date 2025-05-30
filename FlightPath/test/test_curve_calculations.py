@@ -234,6 +234,7 @@ def test_rotationMatixAroundZaxis_multiplication_transpose():
     assert np.allclose(np.transpose(R2)@R0@R2,R0, rtol=1e-10, atol=1e-10)
     assert np.allclose(R2@R0@np.transpose(R2),R0, rtol=1e-10, atol=1e-10)
 
+
 def test_rotationMatixAroundZaxis_multiplication_transpose_is_same_as_negative_angle():
     theta = np.radians(30)
 
