@@ -283,6 +283,12 @@ class FlightPathEditor(QgsDockWidget):
         """Cancel adding the flight path."""
         self.clear(True)
 
+    def set_enabled(self, enabled: bool):
+        """Enable or disable the widget."""
+        self.velocity_input.setEnabled(enabled)
+        self.position_input.set_enabled(enabled)
+        self.course.setEnabled(enabled)
+
     def clear(self, clear_track_type=False):
         """Reset widget to its default state."""
         self.panel_buttons.clear()
