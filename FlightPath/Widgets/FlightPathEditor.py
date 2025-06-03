@@ -127,7 +127,8 @@ class RelationWidget(QWidget):
         if relation is None:
             return
         self.veloctiy_input.set_input(relation.velocity())
-        self.course_difference_input.set_input(relation.course_difference(), relation.side_angle())
+        self.course_difference_input.set_input(
+            relation.course_difference(), relation.side_angle())    # type: ignore
         self.inclination_input.setText(
             f"{np.degrees(relation.inclination()):.2f}")
         self.distance_input.set_distance(relation.distance())
@@ -219,7 +220,6 @@ class FlightPathEditor(QgsDockWidget):
     def set_path(self, path: FlightPath, relation: FlightRelation | None = None, related_layer_name: str | None = None):
         """Set the flight path to edit.
         Args:
-        
             path (FlightPath): The flight path to edit.
         """
         rotation: float = Rotation.rotation_to_azimuth_degrees(path.R)
@@ -297,16 +297,11 @@ class FlightPathEditor(QgsDockWidget):
         self.course.setText("0")
         self.track_type.setEnabled(clear_track_type)
         self.track_type.setCurrentIndex(0)
+        self.set_enabled(True)
 
     def __onCurrentIndexChanged(self, index: int):
         """Update the related layer input when the current text changes."""
         is_related: bool = index != 0
         self.related_widget.setVisible(is_related)
-        self.velocity_input.setEnabled(is_related)
-        self.position_input.set_enabled(is_related)
-        self.course.setEnabled(is_related)
+        self.set_enabled(is_related)
         self.related_widget.clear()
-
-
-
-
