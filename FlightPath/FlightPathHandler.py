@@ -130,6 +130,8 @@ class FlightPathHandler(QObject):
             layer_id (str, optional): The layer_id of the FlightPath to get. Defaults to None.
         Returns:
             FlightPath: The FlightPath object associated with the given layer_id.
+        Raises:
+            KeyError: If the layer_id is not found.
         """
         return self.paths(layer_id)[0]
 
@@ -142,6 +144,8 @@ class FlightPathHandler(QObject):
             layer_id (str, optional): The layer_id of the FlightPath to get. Defaults to None.
         Returns:
             FlightPath: The FlightPath object associated with the given layer_id.
+        Raises:
+            KeyError: If the layer_id is not found.
         """
         return self.flight_paths[layer_id]
 
