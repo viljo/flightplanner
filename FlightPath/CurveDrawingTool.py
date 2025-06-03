@@ -256,6 +256,7 @@ class CurveDrawingTool(QgsMapTool):
             """
             child_path = parent_path - relation
             child_id = relation.id
+            assert self.flight_manager is not None, "Flight manager must be initialized."
             if child_path == self.flight_manager.path(child_id):
                 return
 
@@ -263,7 +264,7 @@ class CurveDrawingTool(QgsMapTool):
             if not related_layer:
                 return
 
-            self.flight_manager.modify_path(  # type: ignore
+            self.flight_manager.modify_path(
                 related_layer.id(), child_path)
             modify_descendants(child_id, child_path)
 
