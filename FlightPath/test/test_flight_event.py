@@ -160,7 +160,7 @@ def test_flight_event_left_turn():
     velocity = 150
     FE = FlightEvent(
         start_time=0,
-        end_time=10,
+        end_time=50,
         velocity=Velocity(velocity),
         direction=FlightEvent.Direction.LEFT,
         theta=np.radians(45)

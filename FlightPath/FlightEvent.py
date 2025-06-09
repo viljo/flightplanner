@@ -209,10 +209,11 @@ class FlightEvent:
 
         x = np.zeros((3, self. N))
         x[:, 0] = self.initial_position.reshape((3,))
+        m = 1
         for i in range(0, self.N-1):
             deltat = self.dt*(i+1)
             increment = np.array(
-                [[r*np.sin(omega * deltat)], [r*(1-np.cos(omega * deltat))], [0]]).reshape((3,))
+                [[r*np.sin(omega * deltat)], [r*(1-np.cos(omega * deltat))], [-((np.sin(self.theta)/m)*self.dt**2)]]).reshape((3,))
             increment = self.R[0,:,:]@increment
             x[:, i+1] = x[:, 0] + increment
 
