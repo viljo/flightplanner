@@ -1,5 +1,7 @@
 import json
+from FlightPath.PositionData import PositionData
 from qgis.PyQt.QtCore import QObject, pyqtSignal
+from qgis.core import QgsPoint
 from FlightPath import FlightPath
 from FlightPath.FlightEvent import FlightEvent
 
@@ -101,6 +103,17 @@ class FlightPathHandler(QObject):
                 return layer_id
         return None
 
+    def get_point_data(self, point: QgsPoint) -> tuple[FlightEvent | None, PositionData | None]:
+        """
+        Get the FlightEvent and PositionData for the given point.
+        """
+        for p in self.flight_paths.values():
+            for event in p[0]:
+                data = event.get_data_at_point(point)
+                if data is not None:
+                    return (event, data)
+        return (None, None)
+
     def get_layers(self) -> list[str]:
         """Return a list of layer ids."""
         return list(self.flight_paths.keys())
@@ -130,6 +143,8 @@ class FlightPathHandler(QObject):
             layer_id (str, optional): The layer_id of the FlightPath to get. Defaults to None.
         Returns:
             FlightPath: The FlightPath object associated with the given layer_id.
+        Raises:
+            KeyError: If the layer_id is not found.
         """
         return self.paths(layer_id)[0]
 
@@ -142,6 +157,8 @@ class FlightPathHandler(QObject):
             layer_id (str, optional): The layer_id of the FlightPath to get. Defaults to None.
         Returns:
             FlightPath: The FlightPath object associated with the given layer_id.
+        Raises:
+            KeyError: If the layer_id is not found.
         """
         return self.flight_paths[layer_id]
 

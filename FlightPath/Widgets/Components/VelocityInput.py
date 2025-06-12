@@ -30,7 +30,6 @@ class VelocityInput(QHBoxLayout):
         """Set input data."""
         self.velocity_input.setText(str(value.value))
         self.selection.setCurrentIndex(Velocity.Unit.__index__(value.unit))
-        self.setEnabled(True)
 
     def is_zero(self) -> bool:
         """Return True if input is empty or value is not 0."""

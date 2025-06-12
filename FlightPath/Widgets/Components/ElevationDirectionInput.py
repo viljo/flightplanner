@@ -52,7 +52,7 @@ class ElevationDirectionInput(QFormLayout):
     def __update_direction(self, id):
         """Callback for radio button clicks."""
         turnSelected = id != FlightEvent.Direction.NONE
-        self.elevation_change_input.setEnabled(turnSelected)
+        self.elevation_change_input.set_enabled(turnSelected)
         if not turnSelected:
             self.elevation_change_input.clear()
         self.selectionChanged.emit(FlightEvent.Direction(id))

@@ -105,6 +105,9 @@ class FlightByDuration(FlightEventInput):
         if event.etype != FlightEvent.Type.BY_DURATION:
             return
 
+        if event == self.current_event:
+            return
+
         self.current_event = event
         self.start_time_input.setText(str(event.start_time))
         self.start_time_input.setEnabled(True)
