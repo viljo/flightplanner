@@ -33,6 +33,7 @@ Functions:
 """
 from enum import IntEnum
 import numpy as np
+from FlightPath.PositionData import PositionData
 from Units.Distance import Distance
 from qgis.core import QgsGeometry, QgsLineString, QgsPoint, QgsPointXY, QgsWkbTypes
 from qgis.utils import Qgis
@@ -158,17 +159,22 @@ class FlightEvent:
 
     def __straight_flight(self):
         """Calculate an event with a straight flight path."""
-        x = np.zeros((3, self.N))
-        x[:, 0] = self.initial_position.reshape((3, ))
-        v = self.velocity.as_vector()
-        a = self.acceleration.as_vector()
-        step = self.R[0,:,:]@(v*self.dt + (a/2)*self.dt**2).reshape((3,))
+        self.P[:, 0] = self.initial_position.reshape((3,))
+        self.V[:, 0] = self.velocity.as_vector().reshape((3,))
+        acceleration = self.delta_velocity.as_vector() / self.duration()
+        self.A[:, 0] = acceleration.reshape((3,))
+
         for i in range(0, self.N-1):
-            x[:, i+1] = x[:, i] + step
-        
-        self.set_R(self.R[0,:,:]) # Set R to the same all over since we have no change of rotation
+            self.A[:, i+1] = self.A[:, i]
+            self.V[:, i+1] = self.V[:, i] + self.A[:, i] * self.dt
+            p_inc = self.R[0, :, :]@(self.V[:, i] *
+                                     self.dt + (self.A[:, i]/2)*self.dt**2)
+            self.P[:, i+1] = self.P[:, i] + p_inc
+
+        # Set R to the same all over since we have no change of rotation
+        self.set_R(self.R[0, :, :])
         R = self.get_final_rotation()  # Rotation stays the same for straight flight
-        return x, R
+        return self.P, R
 
     def __bank_right_flight(self):
         """Calculate an event with a bank right flight path."""
@@ -179,21 +185,19 @@ class FlightEvent:
         omega = g*np.tan(abs(self.theta)) / \
             self.velocity.as_meters_per_second()   # Angular velocity
         delta_phi = omega*self.duration()       # Rotation caused by turn
-        x = np.zeros((3, self. N))
-        x[:, 0] = self.initial_position.reshape((3,))
-        self.set_R_by_delta_course(-delta_phi) # Update Rot with delta_phi
+        self.P[:, 0] = self.initial_position.reshape((3, ))
+        self.set_R_by_delta_course(-delta_phi)  # Update Rot with delta_phi
         for i in range(0, self.N-1):
             deltat = self.dt*(i+1)
             increment = np.array(
                 [[r*np.sin(omega * deltat)], [-r*(1-np.cos(omega * deltat))], [0]])
-            #increment = self.R@increment
-            increment = self.R[0,:,:]@increment
+            increment = self.R[0, :, :]@increment
 
-            x[:, i+1] = x[:, 0] + increment.reshape((3, ))
+            self.P[:, i+1] = self.P[:, 0] + increment.reshape((3, ))
 
         #  Update rotation matix
         R = self.get_final_rotation()
-        return x, R
+        return self.P, R
 
     def __banking_left_flight(self):
         """Calculate an event with a bank left flight path."""
@@ -204,25 +208,23 @@ class FlightEvent:
         omega = g*np.tan(abs(self.theta)) / \
             self.velocity.as_meters_per_second()   # Angular velocity
         delta_phi = omega*self.duration()       # Rotation caused by turn
-        
-        self.set_R_by_delta_course(delta_phi) # Update R with delta_phi
 
-        x = np.zeros((3, self. N))
-        x[:, 0] = self.initial_position.reshape((3,))
+        self.set_R_by_delta_course(delta_phi)  # Update R with delta_phi
+
+        self.P[:, 0] = self.initial_position.reshape((3,))
         for i in range(0, self.N-1):
             deltat = self.dt*(i+1)
             increment = np.array(
                 [[r*np.sin(omega * deltat)], [r*(1-np.cos(omega * deltat))], [0]]).reshape((3,))
-            increment = self.R[0,:,:]@increment
-            x[:, i+1] = x[:, 0] + increment
+            increment = self.R[0, :, :]@increment
+            self.P[:, i+1] = self.P[:, 0] + increment
 
         R = self.get_final_rotation()
-        return x, R
+        return self.P, R
 
     def __ascend_flight(self):
         """Calculate an event with a ascend flight path."""
-        x = np.zeros((3, self.N))
-        x[:, 0] = self.initial_position.reshape((3,))
+        self.P[:, 0] = self.initial_position.reshape((3,))
 
         v = self.velocity.as_meters_per_second()
 
@@ -234,10 +236,10 @@ class FlightEvent:
             np.sin(angle) * v * self.dt]
 
         for i in range(0, self.N-1):
-            x[:, i+1] = x[:, i] + self.R[0,:,:]@step
+            self.P[:, i+1] = self.P[:, i] + self.R[0, :, :]@step
 
         R = self.get_final_rotation()
-        return x, R
+        return self.P, R
 
     def __descend_flight(self):
         """Calculate an event with a descend flight path."""
@@ -286,11 +288,12 @@ class FlightEvent:
         Raises:
             AssertionError: If the banking angle is not between 0 and 1, or if the start and end times are the same.
             ValueError: If the velocity is not positive
-            ValueError: If the banking angle is 0 for turning flight events.
+            ValueError: If the banking angle is 0 for turning flight event`s.
         """
 
         # assert generator is not None, "Generator must not be None."
-        assert 0 <= theta <= np.radians(60), "Banking angle must be between 0 and 60 degrees."
+        assert 0 <= theta <= np.radians(
+            60), "Banking angle must be between 0 and 60 degrees."
         assert start_time != end_time, "Start and end time must not be the same."
         assert start_time < end_time, "Start time must be less than end time."
         # assert R.shape == (3, 3), "Rotation matrix must be 3x3."
@@ -316,16 +319,18 @@ class FlightEvent:
         self.addon = addon
         self.delta_elevation = delta_elevation
         self.delta_velocity = delta_velocity
-        self.acceleration = Acceleration(
-            delta_velocity.as_meters_per_second()/self.dt)
-        
-        # Matrices for each timestep
-        self.T = np.linspace(self.start_time, self.end_time,self.N)
+        self.acceleration = Acceleration(0)
 
-        self.R = np.zeros((self.N,3,3))
-        self.R[:,:,:] = np.eye(3)
+        # Matrices for each timestep
+        self.T = np.linspace(self.start_time, self.end_time, self.N)
+
+        self.R = np.zeros((self.N, 3, 3))
+        self.P = np.zeros((3, self.N))
+        self.A = np.zeros((3, self.N))
+        self.V = np.zeros((3, self.N))
+        self.R[:, :, :] = np.eye(3)
         # Set initial R
-        if R is not None and R.shape == (3,3):
+        if R is not None and R.shape == (3, 3):
             self.set_initial_rotation(R)
 
         # Generator can set a action for the flight path
@@ -343,24 +348,96 @@ class FlightEvent:
 
     def set_initial_rotation(self, R: np.ndarray):
         """ Sets initial rotitaion R at t = start time of event"""
-        assert R.shape == (3,3)
-        self.R[0,:,:] = R
-        
+        assert R.shape == (3, 3)
+        self.R[0, :, :] = R
+
     def set_R(self, R: np.ndarray):
         """Set rotation R for each timestep across event to the same R"""
-        assert R.shape == (3,3)
-        for i in range(0,self.N):
-            self.R[i,:,:] = R[:,:]
-    
+        assert R.shape == (3, 3)
+        for i in range(0, self.N):
+            self.R[i, :, :] = R[:, :]
+
+    def get_data_at_point(self, pos: np.ndarray | QgsPoint) -> PositionData | None:
+        """
+        Get the position data at a given position.
+
+        Args:
+            pos (np.ndarray): The position at which to get the position data.
+        Returns:
+            PositionData: The position data at the given position.
+            None: If the position is not within the flight event.
+        """
+
+        if isinstance(pos, QgsPoint):
+            pos = np.array(
+                [
+                    pos.x(),
+                    pos.y()
+                ]
+            )
+        assert pos.shape == (2, )
+
+        # Calculate distances from pos to all points in self.P
+        # self.P is shape (3, N), so we take only the first 2 rows (X, Y)
+        # pos[:2] takes only X, Y from the input position
+        distances = np.linalg.norm(self.P[:2, :].T - pos, axis=1)
+
+        # Find the index of the closest point
+        closest_index = np.argmin(distances)
+
+        max_distance = 50.0
+        if distances[closest_index] > max_distance:
+            return None
+
+        # Return data for the closest point
+        # Extract velocity and acceleration for the closest point
+        # self.V and self.A are shape (3, N), so we want column closest_index
+        v_vector = self.V[:, closest_index]  # 3D velocity vector
+        a_vector = self.A[:, closest_index]  # 3D acceleration vector
+
+        v_ms = Velocity(v_vector[0], Velocity.Unit.MS)
+        a_ms = Acceleration(a_vector[0], Acceleration.Unit.MS2)
+
+        match self.velocity.unit:
+            case Velocity.Unit.MS:
+                v_ms = Velocity(
+                    v_ms.as_meters_per_second(),
+                    Velocity.Unit.MS
+                )
+                a_ms = Acceleration(
+                    a_ms.as_meters_per_second_squared(),
+                    Acceleration.Unit.MS2
+                )
+            case Velocity.Unit.KPH:
+                v_ms = Velocity(
+                    v_ms.as_kilometers_per_hour(),
+                    Velocity.Unit.KPH
+                )
+                a_ms = Acceleration(
+                    a_ms.as_meters_per_second_squared()/1000,
+                    Acceleration.Unit.MS2
+                )
+            case Velocity.Unit.KNOTS:
+                v_ms = Velocity(v_ms.as_knots(), Velocity.Unit.KNOTS)
+
+        return PositionData(
+            self.T[closest_index],
+            self.P[:, closest_index],  # Extract the 3D position vector
+            self.R[closest_index, :, :],  # Extract the 3x3 rotation matrix
+            v_ms,
+            a_ms
+        )
+
     def set_R_by_delta_course(self, delta_jaw: float):
         """Sets Rot for each timestep through a delta course angle"""
         delta_jaw_per_dt = delta_jaw/(self.N-1)
-        for i in range(0,self.N-1):
-            self.R[i+1,:,:] = rotationMatrix(delta_jaw_per_dt)@self.R[i,:,:]
-        
+        for i in range(0, self.N-1):
+            self.R[i+1, :,
+                   :] = rotationMatrix(delta_jaw_per_dt)@self.R[i, :, :]
+
     def get_R_at_t(self, time: float) -> np.ndarray | None:
         """Gets the rotation at a given time t.
-        
+
         Returns None if time is outside of domain
         Args:
             time (float): The time from which we want the rotation
@@ -371,25 +448,29 @@ class FlightEvent:
         if not self.isInTimeDomain(time):
             # Outside of events time domain
             return None
-            
+
         row = np.where(abs(self.T-time) < 1E-10)
         if len(row[0]) == 0:
             # No result found
             return None
-        ret = self.R[row].reshape((3,3))
+        ret = self.R[row].reshape((3, 3))
         return ret
 
     def get_initial_rotation(self) -> np.ndarray:
         """Gets initial rotation of FlightEvent"""
-        return self.R[0,:,:]  
-       
+        return self.R[0, :, :]
+
     def get_final_rotation(self) -> np.ndarray:
         """Gets final rotation of FlightEvent"""
-        return self.R[-1,:,:]
+        return self.R[-1, :, :]
 
     def end_velocity(self) -> Velocity:
         """Return calculated end velocity."""
         return self.velocity + self.delta_velocity
+
+    def end_acceleration(self) -> np.ndarray:
+        """Return calculated end acceleration."""
+        return self.A[-1, :]
 
     def duration(self):
         """

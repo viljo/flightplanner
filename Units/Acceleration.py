@@ -13,6 +13,9 @@ class Acceleration():
         MS2 = 0
         FTS = 1
 
+        def __str__(self):
+            return self.name.lower()
+
     def __init__(self, acceleration: float, atype: Unit = Unit.MS2):
         """
         Initializes an `Acceleration` object with the given acceleration.
