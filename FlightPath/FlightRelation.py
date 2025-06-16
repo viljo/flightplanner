@@ -6,7 +6,7 @@ import numpy as np
 from Units import Rotation, Velocity
 from Units.Distance import Distance
 from qgis.core import QgsPoint
-from FlightPath.curve_calculations import rotationMatrix
+from FlightPath.curve_calculations import rotationMatrix, get_course_difference_angle
 from FlightPath.Widgets.Components.CourseDifferenceInput import AngleType, CourseDifference
 
 @dataclass
@@ -30,7 +30,8 @@ class FlightRelation:
         """Get the delta position vector based on 3D distance, delta height, and side angle."""
         distance_3d = self.distance().as_meters()
         delta_h = self.delta_height().as_meters()
-        sa = np.radians(self.side_angle())
+        sa = self.side_angle()%360
+        sa = -np.radians(sa)
         distance_2d = np.sqrt(distance_3d**2 - delta_h**2)
         return np.array(
             [
@@ -61,13 +62,8 @@ class FlightRelation:
             return np.eye(3)
 
         if course_difference.angle_type == AngleType.ASPECT_ANGLE:
-            # aa = course_difference.angle
-            # if aa < 0:
-            #     aa += 360
-            # sa = self.side_angle()
-            # sa = abs(sa)
-            # ca = 360 - (aa+sa)
-            R = rotationMatrix(np.radians(course_difference.angle))
+            cd = get_course_difference_angle(side_angle=self.side_angle(), aspect_angle=course_difference.angle)
+            R = rotationMatrix(np.radians(cd))
         elif course_difference.angle_type == AngleType.COURSE_DIFFERENCE:
             R = rotationMatrix(np.radians(course_difference.angle))
         
