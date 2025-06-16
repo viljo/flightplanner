@@ -8,6 +8,7 @@ from qgis.PyQt.QtWidgets import (QFormLayout,
                                  QHBoxLayout
                                  )
 from enum import IntEnum
+from FlightPath.curve_calculations import get_course_difference_angle, get_aspect_angle
 
 class AngleType(IntEnum):
         ASPECT_ANGLE = 0
@@ -37,12 +38,12 @@ class CourseDifferenceInput(QFormLayout):
         self.aspect_angle_input.setMaxLength(3)
         self.aspect_angle_input.setValidator(QDoubleValidator(-360, 360, 3))
         self.aspect_angle_input.setPlaceholderText("0.0")
-        self.aspect_angle_input.setEnabled(True)
+        self.aspect_angle_input.setEnabled(False)
 
         self.course_difference_input = QLineEdit()
         self.course_difference_input.setValidator(QDoubleValidator(-360, 360, 3))
         self.course_difference_input.setPlaceholderText("0.0")
-        self.course_difference_input.setEnabled(False)
+        self.course_difference_input.setEnabled(True)
 
         self.button_group = QButtonGroup()
         self.button_group.addButton(self.aspect_angle)
@@ -96,28 +97,16 @@ class CourseDifferenceInput(QFormLayout):
             self.clear()
             return
         
-        def positive_angle(angle):
-            """Takes an angle in degrees (-180,180) and makes it (0,360)"""
-            if angle < 0:
-                angle += 360
-            return angle
-        
         if course_difference.angle_type == AngleType.ASPECT_ANGLE:
-            self.aspect_angle_input.setText(f"{course_difference.angle:1.2f}")
-            # Conversion for later
-            # aa = positive_angle(course_difference.angle)
-            # sa = abs(side_angle)
-            # course_difference_by_angular_sum = 360 - (aa+sa)
-            self.course_difference_input.setText(f"{course_difference.angle:1.2f}")
+            cd = get_course_difference_angle(side_angle=side_angle, aspect_angle=course_difference.angle)
+            self.course_difference_input.setText(f"{cd:1.2f}")
 
         elif course_difference.angle_type == AngleType.COURSE_DIFFERENCE:
-            self.course_difference_input.setText(f"{course_difference.angle:1.2f}")
-            # cda = positive_angle(course_difference.angle)
-            # sa = abs(side_angle)
-            # aspect_angle_by_angular_sum = 360 - (cda+sa)
-            self.aspect_angle_input.setText(f"{course_difference.angle:1.2f}")
+            aa = get_aspect_angle(side_angle=side_angle,course_difference=course_difference.angle)
+            self.aspect_angle_input.setText(f"{aa:1.2f}")
 
     def clear(self):
-        self.set_input(CourseDifference(0.0, AngleType.COURSE_DIFFERENCE))
         self.set_input(CourseDifference(0.0, AngleType.ASPECT_ANGLE))
+        self.set_input(CourseDifference(0.0, AngleType.COURSE_DIFFERENCE))
+        
 
