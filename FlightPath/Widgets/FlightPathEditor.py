@@ -304,5 +304,5 @@ class FlightPathEditor(QgsDockWidget):
         """Update the related layer input when the current text changes."""
         is_related: bool = index != 0
         self.related_widget.setVisible(is_related)
-        self.set_enabled(is_related)
+        self.set_enabled(not is_related)
         self.related_widget.clear()
