@@ -88,7 +88,7 @@ class FlightByLength(FlightEventInput):
         if event == self.current_event:
             return
 
-        self.planar_direction.set_input(event.theta, event.direction)
+        self.planar_direction.set_input(event.theta, event.get_course_change(), event.direction, event.turntype)
         self.length_input.setText(str(event.length()))
         self.current_event = event
 

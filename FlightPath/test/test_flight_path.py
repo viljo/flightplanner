@@ -106,11 +106,38 @@ def test_flight_path_remove_event():
     assert FE2 in FP
 
 
+def test_flight_path_course_change_gives_bank_greater_than_60_if_duration_to_short():
+    FP = FlightPath(initial_position=np.zeros(
+        (3, 1)), initial_velocity=Velocity(150))
+    FE = FlightEvent(start_time=0, end_time=10, velocity=Velocity(150),
+                     direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.COURSE, theta=np.radians(180))
+    with pytest.raises(AssertionError, match="Banking angle must be between 0 and 60 degrees."): 
+        FP.add_event(FE)
+
+
+def test_flight_path_course_change_gives_bank_greater_than_60_if_velocity_to_high():
+    FP = FlightPath(initial_position=np.zeros(
+        (3, 1)), initial_velocity=Velocity(100000))
+    FE = FlightEvent(start_time=0, end_time=100, velocity=Velocity(100000),
+                     direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.COURSE, theta=np.radians(180))
+    with pytest.raises(AssertionError, match="Banking angle must be between 0 and 60 degrees."): 
+        FP.add_event(FE)
+
+
+def test_flight_path_course_change_gives_bank_greater_than_60_if_course_to_high():
+    FP = FlightPath(initial_position=np.zeros(
+        (3, 1)), initial_velocity=Velocity(150))
+    FE = FlightEvent(start_time=0, end_time=100, velocity=Velocity(150),
+                     direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.COURSE, theta=np.radians(720))
+    with pytest.raises(AssertionError, match="Banking angle must be between 0 and 60 degrees."): 
+        FP.add_event(FE)
+
+
 def test_flight_path_right_turn():
     FP = FlightPath(initial_position=np.zeros(
         (3, 1)), initial_velocity=Velocity(150))
     FE = FlightEvent(start_time=0, end_time=10,
-                     direction=FlightEvent.Direction.RIGHT, theta=np.radians(30))
+                     direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.BANK, theta=np.radians(30))
     FP.add_event(FE)
 
     render = FP.render()
@@ -138,7 +165,7 @@ def test_flight_path_left_turn():
     FP = FlightPath(initial_position=np.zeros(
         (3, 1)), initial_velocity=Velocity(150))
     FE = FlightEvent(start_time=0, end_time=10,
-                     direction=FlightEvent.Direction.LEFT, theta=np.radians(45))
+                     direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=np.radians(45))
     FP.add_event(FE)
 
     render = FP.render()
@@ -163,7 +190,7 @@ def test_flight_path_turn_rotation():
     FP = FlightPath(initial_position=np.zeros(
         (3, 1)), initial_velocity=Velocity(150))
     FE = FlightEvent(start_time=0, end_time=10,
-                     direction=FlightEvent.Direction.RIGHT, theta=np.radians(30))
+                     direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.BANK, theta=np.radians(30))
     FP.add_event(FE)
 
     render = FP.render()
@@ -249,9 +276,9 @@ def test_flight_path_straight_events_in_positive_and_negative_domain_has_correct
                     initial_velocity=Velocity(150), course=np.radians(30))
 
     FE1 = FlightEvent(start_time=-10, end_time=0,
-                      direction=FlightEvent.Direction.NONE, theta=0.3)
+                      direction=FlightEvent.Direction.NONE)
     FE2 = FlightEvent(start_time=0, end_time=10,
-                      direction=FlightEvent.Direction.NONE, theta=0.3)
+                      direction=FlightEvent.Direction.NONE)
 
     FP.add_event(FE1)
     FP.add_event(FE2)
@@ -272,9 +299,32 @@ def test_flight_path_banked_events_left_in_negative_and_left_in_positive_domain_
         (3, 1)), initial_velocity=Velocity(150))
 
     FE1 = FlightEvent(start_time=-10, end_time=0,
-                      direction=FlightEvent.Direction.LEFT, theta=0.3)
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
     FE2 = FlightEvent(start_time=0, end_time=10,
-                      direction=FlightEvent.Direction.LEFT, theta=0.3)
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
+
+    FP.add_event(FE1)
+    FP.add_event(FE2)
+
+    render = FP.render()
+
+    x1, _ = render[0]
+    x2, _ = render[1]
+
+    assert np.allclose(x1[:, -1].reshape((3, 1)),
+                       FP.initial_position, rtol=1e-10, atol=1e-10)
+    assert np.allclose(x2[:, 0].reshape((3, 1)),
+                       FP.initial_position, rtol=1e-10, atol=1e-10)
+    
+
+def test_flight_path_course_events_left_in_negative_and_left_in_positive_domain_has_correct_initial_position():
+    FP = FlightPath(initial_position=np.zeros(
+        (3, 1)), initial_velocity=Velocity(150))
+
+    FE1 = FlightEvent(start_time=-10, end_time=0,
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.COURSE, theta=0.3)
+    FE2 = FlightEvent(start_time=0, end_time=10,
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.COURSE, theta=0.3)
 
     FP.add_event(FE1)
     FP.add_event(FE2)
@@ -295,9 +345,29 @@ def test_flight_path_banked_events_left_in_negative_and_right_in_positive_domain
                     initial_velocity=Velocity(150), course=np.radians(30))
 
     FE1 = FlightEvent(start_time=-10, end_time=0,
-                      direction=FlightEvent.Direction.LEFT, theta=0.3)
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
     FE2 = FlightEvent(start_time=0, end_time=10,
-                      direction=FlightEvent.Direction.RIGHT, theta=0.3)
+                      direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
+
+    FP.add_event(FE1)
+    FP.add_event(FE2)
+    render = FP.render()
+
+    x1, _ = render[0]
+    x2, _ = render[1]
+
+    assert np.allclose(x1[:, -1], FP.initial_position, rtol=1e-10, atol=1e-10)
+    assert np.allclose(x2[:, 0], FP.initial_position, rtol=1e-10, atol=1e-10)
+
+
+def test_flight_path_course_events_left_in_negative_and_right_in_positive_domain_has_correct_initial_position():
+    FP = FlightPath(initial_position=np.zeros((3, 1)),
+                    initial_velocity=Velocity(150), course=np.radians(30))
+
+    FE1 = FlightEvent(start_time=-10, end_time=0,
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.COURSE, theta=0.3)
+    FE2 = FlightEvent(start_time=0, end_time=10,
+                      direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.COURSE, theta=0.3)
 
     FP.add_event(FE1)
     FP.add_event(FE2)
@@ -315,9 +385,30 @@ def test_flight_path_banked_events_right_in_negative_and_left_in_positive_domain
                     initial_velocity=Velocity(150), course=np.radians(30))
 
     FE1 = FlightEvent(start_time=-10, end_time=0,
-                      direction=FlightEvent.Direction.RIGHT, theta=0.3)
+                      direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
     FE2 = FlightEvent(start_time=0, end_time=10,
-                      direction=FlightEvent.Direction.LEFT, theta=0.3)
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
+
+    FP.add_event(FE1)
+    FP.add_event(FE2)
+
+    render = FP.render()
+
+    x1, _ = render[0]
+    x2, _ = render[1]
+
+    assert np.allclose(x1[:, -1], FP.initial_position, rtol=1e-10, atol=1e-10)
+    assert np.allclose(x2[:, 0], FP.initial_position, rtol=1e-10, atol=1e-10)
+
+
+def test_flight_path_course_events_right_in_negative_and_left_in_positive_domain_has_correct_initial_position():
+    FP = FlightPath(initial_position=np.zeros((3, 1)),
+                    initial_velocity=Velocity(150), course=np.radians(30))
+
+    FE1 = FlightEvent(start_time=-10, end_time=0,
+                      direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.COURSE, theta=0.3)
+    FE2 = FlightEvent(start_time=0, end_time=10,
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.COURSE, theta=0.3)
 
     FP.add_event(FE1)
     FP.add_event(FE2)
@@ -336,9 +427,30 @@ def test_flight_path_banked_events_right_in_negative_and_right_in_positive_domai
                     initial_velocity=Velocity(150), course=np.radians(30))
 
     FE1 = FlightEvent(start_time=-10, end_time=0,
-                      direction=FlightEvent.Direction.RIGHT, theta=0.3)
+                      direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
     FE2 = FlightEvent(start_time=0, end_time=10,
-                      direction=FlightEvent.Direction.RIGHT, theta=0.3)
+                      direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
+
+    FP.add_event(FE1)
+    FP.add_event(FE2)
+
+    render = FP.render()
+
+    x1, _ = render[0]
+    x2, _ = render[1]
+
+    assert np.allclose(x1[:, -1], FP.initial_position, rtol=1e-10, atol=1e-10)
+    assert np.allclose(x2[:, 0], FP.initial_position, rtol=1e-10, atol=1e-10)
+
+
+def test_flight_path_course_events_right_in_negative_and_right_in_positive_domain_has_correct_initial_position():
+    FP = FlightPath(initial_position=np.zeros((3, 1)),
+                    initial_velocity=Velocity(150), course=np.radians(30))
+
+    FE1 = FlightEvent(start_time=-10, end_time=0,
+                      direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.COURSE, theta=0.3)
+    FE2 = FlightEvent(start_time=0, end_time=10,
+                      direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.COURSE, theta=0.3)
 
     FP.add_event(FE1)
     FP.add_event(FE2)
@@ -357,9 +469,30 @@ def test_flight_path_banked_events_left_in_positive_and_negative_domain_has_corr
                     initial_velocity=Velocity(150), course=np.radians(30))
 
     FE1 = FlightEvent(start_time=-10, end_time=0,
-                      direction=FlightEvent.Direction.LEFT, theta=0.3)
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
     FE2 = FlightEvent(start_time=0, end_time=10,
-                      direction=FlightEvent.Direction.RIGHT, theta=0.3)
+                      direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
+
+    FP.add_event(FE1)
+    FP.add_event(FE2)
+    render = FP.render()
+
+    _, R1 = render[0]
+    _, R2 = render[1]
+
+    assert np.allclose(R1, FP.R, rtol=1e-10, atol=1e-10)
+    assert not np.allclose(R2, FP.R, rtol=1e-10, atol=1e-10)
+    assert np.allclose(FE2.R[0,:,:], FP.R, rtol=1e-10, atol=1e-10)
+
+
+def test_flight_path_course_events_left_in_positive_and_negative_domain_has_correct_rotation():
+    FP = FlightPath(initial_position=np.zeros((3, 1)),
+                    initial_velocity=Velocity(150), course=np.radians(30))
+
+    FE1 = FlightEvent(start_time=-10, end_time=0,
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.COURSE, theta=0.3)
+    FE2 = FlightEvent(start_time=0, end_time=10,
+                      direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.COURSE, theta=0.3)
 
     FP.add_event(FE1)
     FP.add_event(FE2)
@@ -378,9 +511,31 @@ def test_flight_path_banked_events_right_in_negative_and_left_in_positive_domain
                     initial_velocity=Velocity(150), course=np.radians(30))
 
     FE1 = FlightEvent(start_time=-10, end_time=0,
-                      direction=FlightEvent.Direction.RIGHT, theta=0.3)
+                      direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
     FE2 = FlightEvent(start_time=0, end_time=10,
-                      direction=FlightEvent.Direction.LEFT, theta=0.3)
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
+
+    FP.add_event(FE1)
+    FP.add_event(FE2)
+
+    render = FP.render()
+
+    _, R1 = render[0]
+    _, R2 = render[1]
+
+    assert np.allclose(R1, FP.R, rtol=1e-10, atol=1e-10)
+    assert not np.allclose(R2, FP.R, rtol=1e-10, atol=1e-10)
+    assert np.allclose(FE2.R[0,:,:], FP.R, rtol=1e-10, atol=1e-10)
+
+
+def test_flight_path_course_events_right_in_negative_and_left_in_positive_domain_has_correct_rotation():
+    FP = FlightPath(initial_position=np.zeros((3, 1)),
+                    initial_velocity=Velocity(150), course=np.radians(30))
+
+    FE1 = FlightEvent(start_time=-10, end_time=0,
+                      direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.COURSE, theta=0.3)
+    FE2 = FlightEvent(start_time=0, end_time=10,
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.COURSE, theta=0.3)
 
     FP.add_event(FE1)
     FP.add_event(FE2)
@@ -400,9 +555,31 @@ def test_flight_path_banked_events_right_in_negative_and_right_in_positive_domai
                     initial_velocity=Velocity(150), course=np.radians(30))
 
     FE1 = FlightEvent(start_time=-10, end_time=0,
-                      direction=FlightEvent.Direction.RIGHT, theta=0.3)
+                      direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
     FE2 = FlightEvent(start_time=0, end_time=10,
-                      direction=FlightEvent.Direction.RIGHT, theta=0.3)
+                      direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
+
+    FP.add_event(FE1)
+    FP.add_event(FE2)
+
+    render = FP.render()
+
+    _, R1 = render[0]
+    _, R2 = render[1]
+
+    assert np.allclose(R1, FP.R, rtol=1e-10, atol=1e-10)
+    assert not np.allclose(R2, FP.R, rtol=1e-10, atol=1e-10)
+    assert np.allclose(FE2.R[0,:,:], FP.R, rtol=1e-10, atol=1e-10)
+
+
+def test_flight_path_course_events_right_in_negative_and_right_in_positive_domain_has_correct_rotation():
+    FP = FlightPath(initial_position=np.zeros((3, 1)),
+                    initial_velocity=Velocity(150), course=np.radians(30))
+
+    FE1 = FlightEvent(start_time=-10, end_time=0,
+                      direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.COURSE, theta=0.3)
+    FE2 = FlightEvent(start_time=0, end_time=10,
+                      direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.COURSE, theta=0.3)
 
     FP.add_event(FE1)
     FP.add_event(FE2)
@@ -422,9 +599,31 @@ def test_flight_path_banked_events_left_in_negative_and_left_in_positive_domain_
                     initial_velocity=Velocity(150), course=np.radians(30))
 
     FE1 = FlightEvent(start_time=-10, end_time=0,
-                      direction=FlightEvent.Direction.LEFT, theta=0.3)
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
     FE2 = FlightEvent(start_time=0, end_time=10,
-                      direction=FlightEvent.Direction.LEFT, theta=0.3)
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
+
+    FP.add_event(FE1)
+    FP.add_event(FE2)
+
+    render = FP.render()
+
+    _, R1 = render[0]
+    _, R2 = render[1]
+
+    assert np.allclose(R1, FP.R, rtol=1e-10, atol=1e-10)
+    assert not np.allclose(R2, FP.R, rtol=1e-10, atol=1e-10)
+    assert np.allclose(FE2.R[0,:,:], FP.R, rtol=1e-10, atol=1e-10)
+
+
+def test_flight_path_course_events_left_in_negative_and_left_in_positive_domain_has_correct_rotation():
+    FP = FlightPath(initial_position=np.zeros((3, 1)),
+                    initial_velocity=Velocity(150), course=np.radians(30))
+
+    FE1 = FlightEvent(start_time=-10, end_time=0,
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.COURSE, theta=0.3)
+    FE2 = FlightEvent(start_time=0, end_time=10,
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.COURSE, theta=0.3)
 
     FP.add_event(FE1)
     FP.add_event(FE2)
@@ -444,9 +643,31 @@ def test_flight_path_straight_event_in_negative_and_banked_left_in_positive_doma
                     initial_velocity=Velocity(150), course=np.radians(30))
 
     FE1 = FlightEvent(start_time=-10, end_time=0,
-                      direction=FlightEvent.Direction.NONE, theta=0.3)
+                      direction=FlightEvent.Direction.NONE)
     FE2 = FlightEvent(start_time=0, end_time=10,
-                      direction=FlightEvent.Direction.LEFT, theta=0.3)
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
+
+    FP.add_event(FE1)
+    FP.add_event(FE2)
+
+    render = FP.render()
+
+    _, R1 = render[0]
+    _, R2 = render[1]
+
+    assert np.allclose(R1, FP.R, rtol=1e-10, atol=1e-10)
+    assert not np.allclose(R2, FP.R, rtol=1e-10, atol=1e-10)
+    assert np.allclose(FE2.R[0,:,:], FP.R, rtol=1e-10, atol=1e-10)
+
+
+def test_flight_path_straight_event_in_negative_and_course_left_in_positive_domain_has_correct_rotation():
+    FP = FlightPath(initial_position=np.zeros((3, 1)),
+                    initial_velocity=Velocity(150), course=np.radians(30))
+
+    FE1 = FlightEvent(start_time=-10, end_time=0,
+                      direction=FlightEvent.Direction.NONE)
+    FE2 = FlightEvent(start_time=0, end_time=10,
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.COURSE, theta=0.3)
 
     FP.add_event(FE1)
     FP.add_event(FE2)
@@ -466,9 +687,31 @@ def test_flight_path_straight_event_in_negative_and_banked_right_in_positive_dom
                     initial_velocity=Velocity(150), course=np.radians(30))
 
     FE1 = FlightEvent(start_time=-10, end_time=0,
-                      direction=FlightEvent.Direction.NONE, theta=0.3)
+                      direction=FlightEvent.Direction.NONE)
     FE2 = FlightEvent(start_time=0, end_time=10,
-                      direction=FlightEvent.Direction.RIGHT, theta=0.3)
+                      direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
+
+    FP.add_event(FE1)
+    FP.add_event(FE2)
+
+    render = FP.render()
+
+    _, R1 = render[0]
+    _, R2 = render[1]
+
+    assert np.allclose(R1, FP.R, rtol=1e-10, atol=1e-10)
+    assert not np.allclose(R2, FP.R, rtol=1e-10, atol=1e-10)
+    assert np.allclose(FE2.R[0,:,:], FP.R, rtol=1e-10, atol=1e-10)
+
+
+def test_flight_path_straight_event_in_negative_and_course_right_in_positive_domain_has_correct_rotation():
+    FP = FlightPath(initial_position=np.zeros((3, 1)),
+                    initial_velocity=Velocity(150), course=np.radians(30))
+
+    FE1 = FlightEvent(start_time=-10, end_time=0,
+                      direction=FlightEvent.Direction.NONE)
+    FE2 = FlightEvent(start_time=0, end_time=10,
+                      direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.COURSE, theta=0.3)
 
     FP.add_event(FE1)
     FP.add_event(FE2)
@@ -488,9 +731,31 @@ def test_flight_path_banked_event_left_in_negative_and_straight_in_positive_doma
                     initial_velocity=Velocity(150), course=np.radians(30))
 
     FE1 = FlightEvent(start_time=-10, end_time=0,
-                      direction=FlightEvent.Direction.LEFT, theta=0.3)
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
     FE2 = FlightEvent(start_time=0, end_time=10,
-                      direction=FlightEvent.Direction.NONE, theta=0.3)
+                      direction=FlightEvent.Direction.NONE)
+
+    FP.add_event(FE1)
+    FP.add_event(FE2)
+
+    render = FP.render()
+
+    _, R1 = render[0]
+    _, R2 = render[1]
+
+    assert np.allclose(R1, FP.R, rtol=1e-10, atol=1e-10)
+    assert np.allclose(R2, FP.R, rtol=1e-10, atol=1e-10)
+    assert np.allclose(FE2.R, FP.R, rtol=1e-10, atol=1e-10)
+
+
+def test_flight_path_course_event_left_in_negative_and_straight_in_positive_domain_has_correct_rotation():
+    FP = FlightPath(initial_position=np.zeros((3, 1)),
+                    initial_velocity=Velocity(150), course=np.radians(30))
+
+    FE1 = FlightEvent(start_time=-10, end_time=0,
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.COURSE, theta=0.3)
+    FE2 = FlightEvent(start_time=0, end_time=10,
+                      direction=FlightEvent.Direction.NONE)
 
     FP.add_event(FE1)
     FP.add_event(FE2)
@@ -510,7 +775,29 @@ def test_flight_path_banked_event_right_in_negative_and_straight_in_positive_dom
                     initial_velocity=Velocity(150), course=np.radians(30))
 
     FE1 = FlightEvent(start_time=-10, end_time=0,
-                      direction=FlightEvent.Direction.RIGHT, theta=0.2)
+                      direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.BANK, theta=0.2)
+    FE2 = FlightEvent(start_time=0, end_time=10,
+                      direction=FlightEvent.Direction.NONE)
+
+    FP.add_event(FE1)
+    FP.add_event(FE2)
+
+    render = FP.render()
+
+    _, R1 = render[0]
+    _, R2 = render[1]
+
+    assert np.allclose(R1, FP.R, rtol=1e-10, atol=1e-10)
+    assert np.allclose(R2, FP.R, rtol=1e-10, atol=1e-10)
+    assert np.allclose(FE2.R, FP.R, rtol=1e-10, atol=1e-10)
+
+
+def test_flight_path_course_event_right_in_negative_and_straight_in_positive_domain_has_correct_rotation():
+    FP = FlightPath(initial_position=np.zeros((3, 1)),
+                    initial_velocity=Velocity(150), course=np.radians(30))
+
+    FE1 = FlightEvent(start_time=-10, end_time=0,
+                      direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.COURSE, theta=0.2)
     FE2 = FlightEvent(start_time=0, end_time=10,
                       direction=FlightEvent.Direction.NONE)
 
@@ -532,11 +819,40 @@ def test_flight_path_mixed_event_types_sets_correct_rotation_in_events_after_ren
                     initial_velocity=Velocity(150), course=np.radians(30))
 
     FE0 = FlightEvent(start_time=0, end_time=10,
-                      direction=FlightEvent.Direction.LEFT, theta=np.radians(30))
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=np.radians(30))
     FE1 = FlightEvent(start_time=10, end_time=20,
                       direction=FlightEvent.Direction.NONE)
     FE2 = FlightEvent(start_time=20, end_time=30,
-                      direction=FlightEvent.Direction.RIGHT, theta=np.radians(20))
+                      direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.BANK, theta=np.radians(20))
+    FE3 = FlightEvent(start_time=30, end_time=40,
+                      direction=FlightEvent.Direction.NONE)
+
+    FP.add_event(FE0)
+    FP.add_event(FE1)
+    FP.add_event(FE2)
+    FP.add_event(FE3)
+    _ = FP.render()
+
+    # First event gets paths R
+    assert np.allclose(FE0.R[0,:,:], FP.R, rtol=1e-10, atol=1e-10)
+    # R has changed from left turn
+    assert not np.allclose(FE1.R[0,:,:], FE0.R[0,:,:], rtol=1e-10, atol=1e-10)
+    # Straight event has inherited previous R
+    assert np.allclose(FE2.R[0,:,:], FE1.R[0,:,:], rtol=1e-10, atol=1e-10)
+    # R has changed from right turn
+    assert not np.allclose(FE3.R[0,:,:], FE2.R[0,:,:], rtol=1e-10, atol=1e-10)
+
+
+def test_flight_path_mixed_event_types_sets_correct_rotation_in_events_after_render_positive_time_course():
+    FP = FlightPath(initial_position=np.zeros((3, 1)),
+                    initial_velocity=Velocity(150), course=np.radians(30))
+
+    FE0 = FlightEvent(start_time=0, end_time=10,
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.COURSE, theta=np.radians(30))
+    FE1 = FlightEvent(start_time=10, end_time=20,
+                      direction=FlightEvent.Direction.NONE)
+    FE2 = FlightEvent(start_time=20, end_time=30,
+                      direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.COURSE, theta=np.radians(20))
     FE3 = FlightEvent(start_time=30, end_time=40,
                       direction=FlightEvent.Direction.NONE)
 
@@ -561,11 +877,40 @@ def test_flight_path_mixed_event_types_sets_correct_rotation_in_events_after_ren
                     initial_velocity=Velocity(150), course=np.radians(30))
 
     FE0 = FlightEvent(start_time=-10, end_time=0,
-                      direction=FlightEvent.Direction.LEFT, theta=0.3)
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
     FE1 = FlightEvent(start_time=-20, end_time=-10,
                       direction=FlightEvent.Direction.NONE)
     FE2 = FlightEvent(start_time=-30, end_time=-20,
-                      direction=FlightEvent.Direction.RIGHT, theta=0.2)
+                      direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.BANK, theta=0.2)
+    FE3 = FlightEvent(start_time=-40, end_time=-30,
+                      direction=FlightEvent.Direction.NONE)
+
+    FP.add_event(FE0)
+    FP.add_event(FE1)
+    FP.add_event(FE2)
+    FP.add_event(FE3)
+    _ = FP.render()
+
+    # First event change from paths R
+    assert not np.allclose(FP.R, FE0.R[0,:,:], rtol=1e-10, atol=1e-10)
+    # Straight event has inherited previous R
+    assert np.allclose(FE0.R[0,:,:], FE1.R[0,:,:], rtol=1e-10, atol=1e-10)
+    # R has changed from right turn
+    assert not np.allclose(FE1.R[0,:,:], FE2.R[0,:,:], rtol=1e-10, atol=1e-10)
+    # Straight event has inherited previous R
+    assert np.allclose(FE2.R[0,:,:], FE3.R[0,:,:], rtol=1e-10, atol=1e-10)
+
+
+def test_flight_path_mixed_event_types_sets_correct_rotation_in_events_after_render_negative_time_course():
+    FP = FlightPath(initial_position=np.zeros((3, 1)),
+                    initial_velocity=Velocity(150), course=np.radians(30))
+
+    FE0 = FlightEvent(start_time=-10, end_time=0,
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.COURSE, theta=0.3)
+    FE1 = FlightEvent(start_time=-20, end_time=-10,
+                      direction=FlightEvent.Direction.NONE)
+    FE2 = FlightEvent(start_time=-30, end_time=-20,
+                      direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.COURSE, theta=0.2)
     FE3 = FlightEvent(start_time=-40, end_time=-30,
                       direction=FlightEvent.Direction.NONE)
 
@@ -590,11 +935,45 @@ def test_flight_path_render_mixed_event_types_gives_correct_rotations_in_positiv
                     initial_velocity=Velocity(150), course=np.radians(10))
 
     FE0 = FlightEvent(start_time=0, end_time=10,
-                      direction=FlightEvent.Direction.LEFT, theta=np.radians(20))
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=np.radians(20))
     FE1 = FlightEvent(start_time=10, end_time=20,
                       direction=FlightEvent.Direction.NONE)
     FE2 = FlightEvent(start_time=20, end_time=30,
-                      direction=FlightEvent.Direction.RIGHT, theta=np.radians(30))
+                      direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.BANK, theta=np.radians(30))
+    FE3 = FlightEvent(start_time=30, end_time=40,
+                      direction=FlightEvent.Direction.NONE)
+
+    FP.add_event(FE0)
+    FP.add_event(FE1)
+    FP.add_event(FE2)
+    FP.add_event(FE3)
+    render = FP.render()
+
+    _, R0 = render[0]
+    _, R1 = render[1]
+    _, R2 = render[2]
+    _, R3 = render[3]
+
+    # Returned R changed from paths R with left turn
+    assert not np.allclose(FP.R, R0, rtol=1e-10, atol=1e-10)
+    # Returned R has not changed from straigt flight
+    assert np.allclose(R0, R1, rtol=1e-10, atol=1e-10)
+    # Returned R changed with right turn
+    assert not np.allclose(R1, R2, rtol=1e-10, atol=1e-10)
+    # Returned R has not changed from straigt flight
+    assert np.allclose(R2, R3, rtol=1e-10, atol=1e-10)
+
+
+def test_flight_path_render_mixed_event_types_gives_correct_rotations_in_positive_time_course():
+    FP = FlightPath(initial_position=np.zeros((3, 1)),
+                    initial_velocity=Velocity(150), course=np.radians(10))
+
+    FE0 = FlightEvent(start_time=0, end_time=10,
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.COURSE, theta=np.radians(20))
+    FE1 = FlightEvent(start_time=10, end_time=20,
+                      direction=FlightEvent.Direction.NONE)
+    FE2 = FlightEvent(start_time=20, end_time=30,
+                      direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.COURSE, theta=np.radians(30))
     FE3 = FlightEvent(start_time=30, end_time=40,
                       direction=FlightEvent.Direction.NONE)
 
@@ -624,11 +1003,45 @@ def test_flight_path_render_mixed_event_types_gives_correct_rotations_in_negativ
                     initial_velocity=Velocity(150), course=np.radians(10))
 
     FE0 = FlightEvent(start_time=-10, end_time=0,
-                      direction=FlightEvent.Direction.LEFT, theta=np.radians(20))
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=np.radians(20))
     FE1 = FlightEvent(start_time=-20, end_time=-10,
                       direction=FlightEvent.Direction.NONE)
     FE2 = FlightEvent(start_time=-30, end_time=-20,
-                      direction=FlightEvent.Direction.RIGHT, theta=np.radians(30))
+                      direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.BANK, theta=np.radians(30))
+    FE3 = FlightEvent(start_time=-40, end_time=-30,
+                      direction=FlightEvent.Direction.NONE)
+
+    FP.add_event(FE0)
+    FP.add_event(FE1)
+    FP.add_event(FE2)
+    FP.add_event(FE3)
+    render = FP.render()
+
+    _, R0 = render[3]
+    _, R1 = render[2]
+    _, R2 = render[1]
+    _, R3 = render[0]
+
+    # R not changed from straight flight
+    assert not np.allclose(R3, R2, rtol=1e-10, atol=1e-10)
+    # R has changed from right turn
+    assert np.allclose(R2, R1, rtol=1e-10, atol=1e-10)
+    # R not changed from straight flight
+    assert not np.allclose(R1, R0, rtol=1e-10, atol=1e-10)
+    # R not changesd from straight flight
+    assert np.allclose(R0, FP.R, rtol=1e-10, atol=1e-10)
+
+
+def test_flight_path_render_mixed_event_types_gives_correct_rotations_in_negative_time_course():
+    FP = FlightPath(initial_position=np.zeros((3, 1)),
+                    initial_velocity=Velocity(150), course=np.radians(10))
+
+    FE0 = FlightEvent(start_time=-10, end_time=0,
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.COURSE, theta=np.radians(20))
+    FE1 = FlightEvent(start_time=-20, end_time=-10,
+                      direction=FlightEvent.Direction.NONE)
+    FE2 = FlightEvent(start_time=-30, end_time=-20,
+                      direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.COURSE, theta=np.radians(30))
     FE3 = FlightEvent(start_time=-40, end_time=-30,
                       direction=FlightEvent.Direction.NONE)
 
@@ -657,9 +1070,33 @@ def test_flight_path_banked_events_in_positive_and_negative_domain_has_same_shap
     FP = FlightPath(initial_position=np.zeros(
         (3, 1)), initial_velocity=Velocity(150))
     FE1 = FlightEvent(start_time=0, end_time=10,
-                      direction=FlightEvent.Direction.LEFT, theta=np.radians(30))
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=np.radians(30))
     FE2 = FlightEvent(start_time=-10, end_time=0,
-                      direction=FlightEvent.Direction.LEFT, theta=np.radians(30))
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=np.radians(30))
+
+    FP.add_event(FE1)
+    FP.add_event(FE2)
+
+    render = FP.render()
+
+    x2, _ = render[0]
+    x1, _ = render[1]
+
+    # Move and rotate to have them at same coordinates
+    for i in range(x1.shape[1]):
+        x1[:, i] = FE2.R[0,:,:]@np.transpose(FP.R)@(x1[:, i]-x1[:, -1])
+
+    assert np.allclose(x1[:, -1], x2[:, -1])
+    assert np.allclose(x1, x2)
+
+
+def test_flight_path_course_events_in_positive_and_negative_domain_has_same_shape():
+    FP = FlightPath(initial_position=np.zeros(
+        (3, 1)), initial_velocity=Velocity(150))
+    FE1 = FlightEvent(start_time=0, end_time=10,
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.COURSE, theta=np.radians(30))
+    FE2 = FlightEvent(start_time=-10, end_time=0,
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.COURSE, theta=np.radians(30))
 
     FP.add_event(FE1)
     FP.add_event(FE2)
@@ -681,9 +1118,9 @@ def test_flight_path_events_has_same_shape_as_flight_event():
     FP = FlightPath(initial_position=np.array(
         [[3.78], [-432.0], [400.2]]), initial_velocity=Velocity(150))
     FE1 = FlightEvent(start_time=0, end_time=10,
-                      direction=FlightEvent.Direction.LEFT, theta=0.3)
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
     FE2 = FlightEvent(start_time=-10, end_time=0,
-                      direction=FlightEvent.Direction.LEFT, theta=0.3)
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
 
     FP.add_event(FE1)
     FP.add_event(FE2)
@@ -769,9 +1206,9 @@ def test_flight_path_event_made_from_events_initial_position_and_rotation_has_co
         [[3.78], [-432.0], [400.2]]), initial_velocity=Velocity(150))
 
     FE1 = FlightEvent(start_time=0, end_time=10,
-                      direction=FlightEvent.Direction.LEFT, theta=0.3)
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
     FE2 = FlightEvent(start_time=-10, end_time=0,
-                      direction=FlightEvent.Direction.LEFT, theta=0.3)
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
 
     FP.add_event(FE1)
     FP.add_event(FE2)
@@ -779,7 +1216,8 @@ def test_flight_path_event_made_from_events_initial_position_and_rotation_has_co
 
     FE1_remake = FlightEvent(start_time=0,
                              end_time=10,
-                             direction=FlightEvent.Direction.LEFT,
+                             direction=FlightEvent.Direction.LEFT, 
+                             turntype=FlightEvent.TurnType.BANK,
                              theta=0.3,
                              velocity=Velocity(150)
                              )
@@ -796,7 +1234,7 @@ def test_flight_path_add_discontinuous_event_throws_error():
     FP = FlightPath(initial_position=np.array(
         [[3.78], [-432.0], [400.2]]), initial_velocity=Velocity(150))
     FE1 = FlightEvent(start_time=-10, end_time=10,
-                      direction=FlightEvent.Direction.LEFT, theta=0.3)
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
     with pytest.raises(AssertionError):
         FP.add_event(FE1)
 
@@ -805,9 +1243,9 @@ def test_flight_path_add_discontinuous_positive_events_throws_error():
     FP = FlightPath(initial_position=np.array(
         [[3.78], [-432.0], [400.2]]), initial_velocity=Velocity(150))
     FE1 = FlightEvent(start_time=0, end_time=10,
-                      direction=FlightEvent.Direction.LEFT, theta=0.3)
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
     FE2 = FlightEvent(start_time=20, end_time=30,
-                      direction=FlightEvent.Direction.LEFT, theta=0.3)
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
     FP.add_event(FE1)
 
     with pytest.raises(AssertionError):
@@ -818,9 +1256,9 @@ def test_flight_path_add_discontinuous_negative_events_throws_error():
     FP = FlightPath(initial_position=np.array(
         [[3.78], [-432.0], [400.2]]), initial_velocity=Velocity(150))
     FE1 = FlightEvent(start_time=-10, end_time=0,
-                      direction=FlightEvent.Direction.LEFT, theta=0.3)
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
     FE2 = FlightEvent(start_time=-30, end_time=20,
-                      direction=FlightEvent.Direction.LEFT, theta=0.3)
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
     FP.add_event(FE1)
 
     with pytest.raises(AssertionError):
@@ -844,7 +1282,7 @@ def test_flight_path_length_is_not_zero_when_events_are_inactive():
         [[3.78], [-432.0], [400.2]]), initial_velocity=Velocity(150))
     assert FP.duration() == 0
     FE1 = FlightEvent(start_time=0, end_time=10,
-                      direction=FlightEvent.Direction.LEFT, theta=np.radians(0.3), isActive=False)
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=np.radians(0.3), isActive=False)
     FP.add_event(FE1)
     assert FP.duration() == 10
     assert math.isclose(FP.length(), 1500)
@@ -860,7 +1298,7 @@ def test_flight_path_add_negative_concurent_event_changes_start_and_end_time_of_
                       direction=FlightEvent.Direction.NONE)
 
     FE3 = FlightEvent(start_time=-20, end_time=-10,
-                      direction=FlightEvent.Direction.LEFT, theta=np.radians(30))
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=np.radians(30))
 
     FP.add_event(FE1)
     FP.add_event(FE2)
@@ -887,7 +1325,7 @@ def test_flight_path_add_concurent_event_changes_start_and_end_time_of_all_forth
                       direction=FlightEvent.Direction.NONE)
 
     FE3 = FlightEvent(start_time=10, end_time=20,
-                      direction=FlightEvent.Direction.LEFT, theta=np.radians(30))
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=np.radians(30))
 
     FP.add_event(FE1)
     FP.add_event(FE2)
@@ -908,7 +1346,7 @@ def test_flight_path_to_dict():
     FP = FlightPath(initial_position=np.array(
         [[3.78], [-432.0], [400.2]]), initial_velocity=Velocity(150))
     FE1 = FlightEvent(start_time=0, end_time=10,
-                      direction=FlightEvent.Direction.LEFT, theta=0.3)
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
 
     FP.add_event(FE1)
 
@@ -934,6 +1372,7 @@ def test_flight_path_to_dict():
                 'unit': 0
             },
             'direction': 1,
+            'turntype': 1,
             'addon': {
                 'option': 0,
                 'value': 0,
@@ -963,7 +1402,7 @@ def test_flight_path_from_dict():
     FP = FlightPath(initial_position=np.array(
         [[3.78], [-432.0], [400.2]]), initial_velocity=Velocity(150))
     FE1 = FlightEvent(start_time=0, end_time=10,
-                      direction=FlightEvent.Direction.LEFT, theta=0.3)
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
 
     FP.add_event(FE1)
     FP_dict = FP.to_dict()
@@ -978,7 +1417,7 @@ def test_flight_path_add_same_event_twice_does_not_change_flight_path():
     FP = FlightPath(initial_position=np.array(
         [[3.78], [-432.0], [400.2]]), initial_velocity=Velocity(150))
     FE1 = FlightEvent(start_time=0, end_time=10,
-                      direction=FlightEvent.Direction.LEFT, theta=0.3)
+                      direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=0.3)
     FP.add_event(FE1)
     FP.add_event(FE1)
     assert len(FP) == 1
