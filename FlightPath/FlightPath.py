@@ -11,6 +11,7 @@ from Units import Acceleration, Position
 from FlightPath.FlightEvent import FlightEvent
 from .curve_calculations import rotationMatrix
 from FlightPath.FlightRelation import FlightRelation
+import math
 
 
 class FlightPath():
@@ -56,10 +57,13 @@ class FlightPath():
 
         if course is None:
             course = 0
+        added_angle = np.radians(90)
         self.R = rotationMatrix(-course + np.radians(90), inclination)
         self.positive_flight_events: list[FlightEvent] = []
         self.negative_flight_events: list[FlightEvent] = []
         self.ptype = path_type
+        self.is_wind_corrected = False
+        self.wind_correction_vector = np.array([0, 0, 0])
 
     def events(self) -> list[FlightEvent]:
         """
@@ -98,8 +102,9 @@ class FlightPath():
         previous_event_velocity = self.initial_velocity
 
         # The negative flight events are rendered from (0,0,0) with no inital rotataion so that the rotation
-        # can be applied after moving the endpoint of the curve to (0,0,0). The initail point is then added to
+        # can be applied after moving the endpoint of the curve to (0,0,0). The initial point is then added to
         # translate the curve
+
         for event in self.negative_flight_events:
             # Render all the events at (0,0) with no initial rotation
             event.set_initial_position(np.zeros((3, 1)))
@@ -201,7 +206,7 @@ class FlightPath():
         update_times(self.positive_flight_events, event, -event.duration())
         update_times(self.negative_flight_events, event, event.duration())
         return True
-
+    
     def add_event(self, new_event: FlightEvent):
         """
         Add FlightEvent to FlightPath.
@@ -288,6 +293,8 @@ class FlightPath():
                     self.negative_flight_events[i].start_time -= new_event.duration()
                     self.negative_flight_events[i].end_time -= new_event.duration()
                     self.negative_flight_events[i].velocity = self.negative_flight_events[i-1].end_velocity()
+
+        new_event.get_theta()
 
     def to_dict(self) -> dict:
         """

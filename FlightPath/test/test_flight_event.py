@@ -91,10 +91,11 @@ def test_flight_event_initialization():
     end_time = 100
     velocity = 50
     direction = FlightEvent.Direction.NONE
+    turntype = FlightEvent.TurnType.BANK
     addon = FlightEvent.AddOn(FlightEvent.AddOn.Option.NONE, 1, 1)
 
     event = FlightEvent(start_time, end_time,
-                        Velocity(velocity), direction, addon)
+                        Velocity(velocity), direction, turntype, addon)
 
     assert event.start_time == start_time
     assert event.end_time == end_time
@@ -114,13 +115,13 @@ def test_flight_event_duration():
 
 def test_flight_event_direction_left():
     event = FlightEvent(0, 100, Velocity(
-        50), FlightEvent.Direction.LEFT, theta=np.radians(10))
+        50), FlightEvent.Direction.LEFT, FlightEvent.TurnType.BANK, theta=np.radians(10))
     assert event.direction == FlightEvent.Direction.LEFT
 
 
 def test_flight_event_direction_right():
     event = FlightEvent(0, 100, Velocity(
-        50), FlightEvent.Direction.RIGHT, theta=np.radians(10))
+        50), FlightEvent.Direction.RIGHT, FlightEvent.TurnType.BANK, theta=np.radians(10))
     assert event.direction == FlightEvent.Direction.RIGHT
 
 
@@ -132,6 +133,7 @@ def test_flight_event_right_turn():
                      end_time=10,
                      velocity=Velocity(velocity),
                      direction=FlightEvent.Direction.RIGHT,
+                     turntype=FlightEvent.TurnType.BANK,
                      theta=theta
                      )
     FE.set_initial_position(np.zeros((3, 1)))
@@ -163,6 +165,7 @@ def test_flight_event_left_turn():
         end_time=10,
         velocity=Velocity(velocity),
         direction=FlightEvent.Direction.LEFT,
+        turntype=FlightEvent.TurnType.BANK,
         theta=np.radians(45)
     )
     FE.set_initial_position(np.zeros((3, 1)))
@@ -185,9 +188,53 @@ def test_flight_event_left_turn():
     assert np.allclose(final_pos, expected_pos)
 
 
+def test_flight_event_course_change():
+    velocity = 100
+    for course_change in range(45,360,45):
+        if course_change >= 90:
+            end_time = 200
+        else:
+            end_time = 100
+        FE = FlightEvent(
+            start_time=0,
+            end_time=end_time,
+            velocity=Velocity(velocity),
+            direction=FlightEvent.Direction.LEFT,
+            turntype=FlightEvent.TurnType.COURSE,
+            theta=np.radians(course_change)
+        )
+        FE.set_initial_position(np.zeros((3, 1)))
+        FE.get_theta()
+        _, R = FE.render_function()
+
+        # Validate rotation matrix
+        expected_R = rotationMatrix(np.radians(course_change))
+        assert np.allclose(R, expected_R)
+
+
+def test_flight_event_course_change_in_negative_domain():
+    velocity = 100
+    for course_change in range(45,360,45):
+        FE = FlightEvent(
+            start_time=-100,
+            end_time=0,
+            velocity=Velocity(velocity),
+            direction=FlightEvent.Direction.LEFT,
+            turntype=FlightEvent.TurnType.COURSE,
+            theta=np.radians(course_change)
+        )
+        FE.set_initial_position(np.zeros((3, 1)))
+        FE.get_theta()
+        _, R = FE.render_function()
+
+        # Validate rotation matrix
+        expected_R = rotationMatrix(np.radians(course_change))
+        assert np.allclose(R, expected_R)
+
+
 def test_flight_event_turn_rotation():
     FE = FlightEvent(start_time=0, end_time=10, velocity=Velocity(
-        150), direction=FlightEvent.Direction.RIGHT, theta=np.radians(30))
+        150), direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.BANK, theta=np.radians(30))
     FE.set_initial_position(np.zeros((3, 1)))
     _, R = FE.render_function()
 
@@ -258,8 +305,9 @@ def test_flight_path_to_dict():
     end_time = 10
     velocity = Velocity(50)
     direction = FlightEvent.Direction.NONE
+    turntype = FlightEvent.TurnType.NONE
     addon = FlightEvent.AddOn(FlightEvent.AddOn.Option.NONE, 1, 1)
-    event = FlightEvent(start_time, end_time, velocity, direction, addon)
+    event = FlightEvent(start_time, end_time, velocity, direction, turntype, addon)
     event_dict = event.to_dict()
     assert event_dict == {
         'start_time': 0,
@@ -278,6 +326,7 @@ def test_flight_path_to_dict():
             'unit': Distance.Unit.FEET,
         },
         'direction': FlightEvent.Direction.NONE,
+        'turntype': FlightEvent.TurnType.NONE,
         'addon': {'option': FlightEvent.AddOn.Option.NONE, 'value': 1, 'count': 1},
         'theta': 0,
         'isActive': True,
@@ -304,6 +353,7 @@ def test_flight_path_from_dict():
             'unit': Distance.Unit.METERS,
         },
         'direction': FlightEvent.Direction.NONE,
+        'turntype': FlightEvent.TurnType.NONE,
         'addon': {'option': FlightEvent.AddOn.Option.NONE, 'value': 1, 'count': 1},
         'theta': 0,
         'isActive': True,
@@ -318,6 +368,7 @@ def test_flight_path_from_dict():
     assert event.addon.count == 1
     assert event.velocity == Velocity(50)
     assert event.direction == FlightEvent.Direction.NONE
+    assert event.turntype == FlightEvent.TurnType.NONE
     assert event.delta_elevation == Distance(100, Distance.Unit.METERS)
     assert event.theta == 0
     assert event.isActive == True
@@ -379,7 +430,8 @@ def test_flight_event_load_factor_left_banked_turn():
         start_time=0,
         end_time=10,
         velocity=Velocity(150),
-        direction=FlightEvent.Direction.LEFT,
+        direction=FlightEvent.Direction.LEFT, 
+        turntype=FlightEvent.TurnType.BANK,
         theta=theta
     )
     expected_load_factor = np.array([[0], [0], [1/np.cos(event.theta)]])
@@ -394,7 +446,8 @@ def test_flight_event_load_factor_right_banked_turn():
         start_time=0,
         end_time=10,
         velocity=Velocity(150),
-        direction=FlightEvent.Direction.LEFT,
+        direction=FlightEvent.Direction.LEFT, 
+        turntype=FlightEvent.TurnType.BANK,
         theta=theta
     )
     expected_load_factor = np.array([[0], [0], [1/np.cos(event.theta)]])
@@ -409,7 +462,8 @@ def test_flight_event_T_is_constructed():
         start_time=0,
         end_time=10,
         velocity=Velocity(150),
-        direction=FlightEvent.Direction.LEFT,
+        direction=FlightEvent.Direction.LEFT, 
+        turntype=FlightEvent.TurnType.BANK,
         theta=theta
     )
 
@@ -428,7 +482,8 @@ def test_flight_event_R_is_constructed():
         start_time=0,
         end_time=10,
         velocity=Velocity(150),
-        direction=FlightEvent.Direction.LEFT,
+        direction=FlightEvent.Direction.LEFT, 
+        turntype=FlightEvent.TurnType.BANK,
         theta=theta,
         R=R
     )
@@ -448,7 +503,8 @@ def test_flight_event_setR_sets_all_subsequent_R():
         start_time=0,
         end_time=10,
         velocity=Velocity(150),
-        direction=FlightEvent.Direction.LEFT,
+        direction=FlightEvent.Direction.LEFT, 
+        turntype=FlightEvent.TurnType.BANK,
         theta=np.radians(45)
     )
     for i in range(0, event.N):
@@ -470,7 +526,8 @@ def test_flight_event_get_final_rotation_returns_expected_R():
         start_time=0,
         end_time=10,
         velocity=Velocity(150),
-        direction=FlightEvent.Direction.NONE,
+        direction=FlightEvent.Direction.NONE, 
+        turntype=FlightEvent.TurnType.BANK,
         theta=theta
     )
 
@@ -562,6 +619,7 @@ def test_flight_event_render_sets_R_right_turn():
         end_time=10,
         velocity=Velocity(150),
         direction=FlightEvent.Direction.RIGHT,
+        turntype=FlightEvent.TurnType.BANK,
         theta=theta
     )
     # Run render
@@ -595,6 +653,7 @@ def test_flight_event_render_sets_R_left_turn():
         end_time=10,
         velocity=Velocity(150),
         direction=FlightEvent.Direction.LEFT,
+        turntype=FlightEvent.TurnType.BANK,
         theta=theta
     )
     # Run render
@@ -628,6 +687,7 @@ def test_flight_event_render_sets_R_left_turn_negative_event():
         end_time=0,
         velocity=Velocity(150),
         direction=FlightEvent.Direction.LEFT,
+        turntype=FlightEvent.TurnType.BANK,
         theta=theta
     )
     # Run render
@@ -660,6 +720,7 @@ def test_flight_event_set_rotation_by_delta_course():
         end_time=10,
         velocity=Velocity(150),
         direction=FlightEvent.Direction.RIGHT,
+        turntype=FlightEvent.TurnType.COURSE,
         theta=np.radians(30)
     )
     delta_course = np.radians(90)

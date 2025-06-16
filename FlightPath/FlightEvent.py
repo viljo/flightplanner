@@ -31,6 +31,8 @@ Functions:
     from_dict(data: dict): Creates a FlightEvent object from a dictionary.
     to_dict(): Converts the FlightEvent object to a dictionary.
 """
+import numpy as np
+import math
 from enum import IntEnum
 import numpy as np
 from FlightPath.PositionData import PositionData
@@ -90,6 +92,24 @@ class FlightEvent:
                     return "Ascending"
                 case FlightEvent.Direction.DOWN:
                     return "Descending"
+
+    class TurnType(IntEnum):
+
+        NONE = 0
+        BANK = 1
+        COURSE = 2
+
+        def __repr__(self) -> str:
+            return str(self)
+
+        def __str__(self) -> str:
+            match self:
+                case FlightEvent.TurnType.BANK:
+                    return "Bank"
+                case FlightEvent.TurnType.COURSE:
+                    return "Course"
+                case FlightEvent.TurnType.NONE:
+                    return "No turn"
 
     class AddOn:
         """
@@ -253,9 +273,12 @@ class FlightEvent:
         Direction.DOWN: __descend_flight
     }
 
-    def __init__(self, start_time: int, end_time: int,
+    def __init__(self,
+                 start_time: int,
+                 end_time: int,
                  velocity: Velocity = Velocity(0),
                  direction: Direction = Direction.NONE,
+                 turntype: TurnType = TurnType.NONE,
                  addon: AddOn = AddOn(AddOn.Option.NONE),
                  theta: float = 0.0, etype: Type = Type.BY_DURATION,
                  delta_elevation: Distance = Distance(0),
@@ -292,11 +315,8 @@ class FlightEvent:
         """
 
         # assert generator is not None, "Generator must not be None."
-        assert 0 <= theta <= np.radians(
-            60), "Banking angle must be between 0 and 60 degrees."
         assert start_time != end_time, "Start and end time must not be the same."
         assert start_time < end_time, "Start time must be less than end time."
-        # assert R.shape == (3, 3), "Rotation matrix must be 3x3."
 
         # Time and step settings
         self.start_time = start_time
@@ -306,11 +326,13 @@ class FlightEvent:
         self.N = int((self.duration()/self.dt) + 1)
 
         self.velocity = velocity
+        v = self.velocity.as_meters_per_second()
 
         if direction is (self.Direction.LEFT or self.Direction.RIGHT) and theta == 0.0:
             raise ValueError(
                 "Banking angle must be greater than 0 for turning flight events.")
 
+        self.turntype = turntype
         self.theta = theta    # Banking angle
 
         self.initial_position = np.zeros((3, 1))
@@ -335,6 +357,31 @@ class FlightEvent:
 
         # Generator can set a action for the flight path
         self.generator = self.__generators[self.direction]
+
+        # assert generator is not None, "Generator must not be None."
+        if turntype == self.TurnType.BANK:
+            assert 0 <= theta <= 60, "Banking angle must be between 0 and 60 degrees."
+        elif turntype == self.TurnType.NONE:
+            assert theta == 0.0, "Banking angle must be 0 for straight flight events."
+        assert start_time != end_time, "Start and end time must not be the same."
+        assert start_time < end_time, "Start time must be less than end time."
+
+    def get_theta(self):
+        g = 9.81
+        if self.turntype == FlightEvent.TurnType.COURSE:
+            course_diff = self.theta/(self.end_time - self.start_time)
+            self.theta = np.arctan((
+                self.velocity.as_meters_per_second()*course_diff)/g)
+        self.limit_theta()
+
+    def get_course_change(self) -> float:
+        g = 9.81
+        course_diff = (g*np.tan(self.theta))/(self.velocity.as_meters_per_second())
+        return course_diff * (self.end_time - self.start_time)
+        
+
+    def limit_theta(self):
+        assert 0 <= math.degrees(self.theta) <= 60, "Banking angle must be between 0 and 60 degrees."
 
     def set_initial_position(self, x):
         """Set the initial position of the flight event."""
@@ -767,6 +814,7 @@ class FlightEvent:
             'end_time': self.end_time,
             'velocity': self.velocity.to_dict(),
             'direction': int(self.direction),
+            'turntype': int(self.turntype),
             'addon': self.addon.to_dict(),
             'theta': self.theta,
             'etype': int(self.etype),
@@ -792,6 +840,7 @@ class FlightEvent:
             velocity=Velocity.from_dict(
                 json_data['velocity']) if 'velocity' in json_data else Velocity(0),
             direction=json_data['direction'] if 'direction' in json_data else FlightEvent.Direction.NONE,
+            turntype=json_data['turntype'] if 'direction' in json_data else FlightEvent.TurnType.NONE,
             addon=FlightEvent.AddOn.from_dict(
                 json_data['addon']) if 'addon' in json_data else FlightEvent.AddOn(FlightEvent.AddOn.Option.NONE),
             theta=float(json_data['theta']) if 'theta' in json_data else 0,
