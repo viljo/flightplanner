@@ -249,8 +249,9 @@ class FlightPathEditor(QgsDockWidget):
     def __add_path(self):
         """Add the flight path to the flight manager."""
         velocity = self.velocity_input.velocity()
-        point = Position.from_qgis_point(
-            self.position_input.position()).to_ndarray()
+        pos = self.position_input.position()
+        velocity.altitude = pos.z()
+        point = Position.from_qgis_point(pos).to_ndarray()
         course = np.radians(float(self.course.text()))
         new_path = None
         try:
