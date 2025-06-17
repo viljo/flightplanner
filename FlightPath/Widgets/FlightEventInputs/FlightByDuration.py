@@ -99,10 +99,35 @@ class FlightByDuration(FlightEventInput):
 
     def load_event(self, event: FlightEvent | None = None):
         """Load an existing event into the form for editing, or clear for new event."""
-        if not event:
+        self.current_event = event
+        if event:
+            self.start_time_input.setText(str(event.start_time))
+            self.start_time_input.setEnabled(True)
+            self.end_time_input.setText(str(event.end_time))
+            self.end_time_input.setEnabled(True)
+
+            if event.direction != FlightEvent.Direction.NONE:
+                self.planar_direction.set_input(
+                    event.theta, event.get_course_change(), event.direction, event.turntype)
+                self.update_elevation_direction(event.direction)
+            elif event.delta_elevation != 0:
+                self.update_planar_direction(event.direction)
+                self.elevation_direction.set_input(
+                    event.delta_elevation, event.direction)
+            elif not event.delta_velocity.is_zero():
+                self.update_directions()
+                self.delta_velocity.set_input(event.delta_velocity)
+            self.addon_option.set_addon(event.addon)
+            self.panel_buttons.set_update_text()
+            self.panel_buttons.set_buttons_visible(
+                PanelButtons.Buttons.REMOVE, True)
+        else:
             self.__clear__()
             return
         if event.etype != FlightEvent.Type.BY_DURATION:
+            return
+
+        if event == self.current_event:
             return
 
         self.current_event = event
@@ -112,7 +137,7 @@ class FlightByDuration(FlightEventInput):
         self.end_time_input.setEnabled(True)
 
         if event.theta != 0:
-            self.planar_direction.set_input(event.theta, event.direction)
+            self.planar_direction.set_input(event.theta, event.get_course_change(), event.direction, event.turntype)
             self.update_elevation_direction(event.direction)
         elif event.delta_elevation != 0:
             self.update_planar_direction(event.direction)
@@ -188,15 +213,16 @@ class FlightByDuration(FlightEventInput):
             delta_elevation, elevation_direction = self.elevation_direction.direction()
             direction = elevation_direction if elevation_direction != FlightEvent.Direction.NONE else planar_direction
             delta_velocity = self.delta_velocity.velocity()
-            new_event = FlightEvent(start_time,
-                                    end_time,
-                                    Velocity(1),
-                                    direction,
-                                    addon,
-                                    np.radians(banking_angle),
-                                    FlightEvent.Type.BY_DURATION,
-                                    delta_elevation,
-                                    delta_velocity
+            new_event = FlightEvent(start_time=start_time,
+                                    end_time=end_time,
+                                    velocity=Velocity(1),
+                                    direction=direction,
+                                    turntype=self.planar_direction.turn_type(),
+                                    addon=addon,
+                                    theta=np.radians(banking_angle),
+                                    etype=FlightEvent.Type.BY_DURATION,
+                                    delta_elevation=delta_elevation,
+                                    delta_velocity=delta_velocity
                                     )
         except (AssertionError, ValueError) as e:
             super().event_input_failed.emit(Qgis.MessageLevel.Warning, str(e))

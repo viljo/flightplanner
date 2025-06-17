@@ -2,7 +2,7 @@
 # pylint: disable=missing-function-docstring
 import random
 import numpy as np
-from FlightPath.curve_calculations import rotationMatrix, rotationMatrixAroundZaxis, general3DRotationMatix
+from FlightPath.curve_calculations import rotationMatrix, rotationMatrixAroundZaxis, general3DRotationMatix, get_course_difference_angle, get_side_angle, get_aspect_angle
 
 
 def test_rotationMatix_is_square():
@@ -272,3 +272,48 @@ def test_multiple_anlges_roll_is_halfpi_jaw_is_halfpi():
     R_expected = np.array([[0,1,0],[1,0,0],[0,0,-1]])
     assert np.allclose(R,R_expected, rtol=1e-10, atol=1e-10)
 
+def test_get_course_difference_angle():
+    # Test for specific case
+    side_angle = 30
+    aspect_angle = 220
+    expected_course_difference = 110
+    course_differece = get_course_difference_angle(side_angle, aspect_angle)
+    assert course_differece == expected_course_difference
+
+    # Test for large domains, including outside of 0,360
+    for sa in range(-720,720,45):
+        for aa in range(-720,720,45):
+            cd = get_course_difference_angle(sa,aa)
+            
+            expected_cd = (360 - aa%360 - sa%360)%360
+            assert expected_cd == cd
+
+
+def test_get_side_angle():
+    course_difference = 110    
+    aspect_angle = 220
+    expected_side_angle = 30
+    side_angle = get_side_angle(aspect_angle, course_difference)
+    assert side_angle == expected_side_angle
+
+    # Test for large domains, including outside of 0,360
+    for cd in range(-720,720,45):
+        for aa in range(-720,720,45):
+            sa = get_course_difference_angle(cd,aa)
+            expected_sa = (360 - cd%360 - aa%360)%360
+            assert sa == expected_sa
+
+
+def test_get_aspect_angle():
+    course_difference = 110    
+    side_angle = 30
+    expected_aspect_angle = 220
+    aspect_angle = get_aspect_angle(side_angle, course_difference)
+    assert aspect_angle == expected_aspect_angle
+
+    # Test for large domains, including outside of 0,360
+    for sa in range(-720,720,45):
+        for cd in range(-720,720,45):
+            aa = get_aspect_angle(sa,cd)
+            expected_aa = (360 - cd%360 - sa%360)%360
+            assert aa == expected_aa

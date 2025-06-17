@@ -325,6 +325,18 @@ class FlightEventTimeline(QgsDockWidget):
         self.current_event = event
         self.eventSelectionChanged.emit(event)
 
+    def select_event(self, event: FlightEvent | None):
+        """
+        Select a flight event.
+        """
+        for e in self.timeline_view.events():
+            if e.event == event:
+                e.set_selected(True)
+            else:
+                e.set_selected(False)
+
+        self.__eventSelectionChanged(event)
+
     def clear(self, name: str):
         """Clear the flight events table and update the display."""
         self.render(name, [])

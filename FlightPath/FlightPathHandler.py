@@ -1,5 +1,8 @@
 import json
+from FlightPath.PositionData import PositionData
 from qgis.PyQt.QtCore import QObject, pyqtSignal
+from qgis.core import QgsPoint
+from qgis.utils import Qgis
 from FlightPath import FlightPath
 from FlightPath.FlightEvent import FlightEvent
 
@@ -21,11 +24,13 @@ class FlightPathHandler(QObject):
     flight_event_saved = pyqtSignal(FlightEvent)
     flight_path_changed = pyqtSignal(FlightPath)
     time_range_changed = pyqtSignal(int)
+    event_input_failed = pyqtSignal(Qgis.MessageLevel, str)
 
     def __init__(self, parent: QObject = None):
         """Initialize the FlightPathHandler."""
         super().__init__(parent)
         self.flight_paths: dict[str, list[FlightPath]] = {}
+        #self.event_input_failed = pyqtSignal(Qgis.MessageLevel, str)
 
     def add_path(self, path_id: str, path: FlightPath):
         """Add `path` to the current layer."""
@@ -70,10 +75,13 @@ class FlightPathHandler(QObject):
         """
         assert path_id in self.flight_paths
 
-        for path in self.flight_paths[path_id]:
-            if current in path:
-                path.modify_event(current, new)
-                break
+        try:
+            for path in self.flight_paths[path_id]:
+                if current in path:
+                    path.modify_event(current, new)
+                    break
+        except (AssertionError, ValueError) as e:
+            self.event_input_failed.emit(Qgis.MessageLevel.Warning, str(e))
 
     def add_event(self, path_id: str, event: FlightEvent):
         """Add a new event to the current FlightPath.
@@ -85,7 +93,10 @@ class FlightPathHandler(QObject):
             Will not add event if the current id doess not exist.
         """
         if path_id in self.flight_paths:
-            self.flight_paths[path_id][0].add_event(event)
+            try:
+                self.flight_paths[path_id][0].add_event(event)
+            except (AssertionError, ValueError) as e:
+                self.event_input_failed.emit(Qgis.MessageLevel.Warning, str(e))
 
     def get_layer_id(self, path: FlightPath) -> str | None:
         """
@@ -100,6 +111,17 @@ class FlightPathHandler(QObject):
             if path in paths:
                 return layer_id
         return None
+
+    def get_point_data(self, point: QgsPoint) -> tuple[FlightEvent | None, PositionData | None]:
+        """
+        Get the FlightEvent and PositionData for the given point.
+        """
+        for p in self.flight_paths.values():
+            for event in p[0]:
+                data = event.get_data_at_point(point)
+                if data is not None:
+                    return (event, data)
+        return (None, None)
 
     def get_layers(self) -> list[str]:
         """Return a list of layer ids."""
@@ -130,6 +152,8 @@ class FlightPathHandler(QObject):
             layer_id (str, optional): The layer_id of the FlightPath to get. Defaults to None.
         Returns:
             FlightPath: The FlightPath object associated with the given layer_id.
+        Raises:
+            KeyError: If the layer_id is not found.
         """
         return self.paths(layer_id)[0]
 
@@ -142,6 +166,8 @@ class FlightPathHandler(QObject):
             layer_id (str, optional): The layer_id of the FlightPath to get. Defaults to None.
         Returns:
             FlightPath: The FlightPath object associated with the given layer_id.
+        Raises:
+            KeyError: If the layer_id is not found.
         """
         return self.flight_paths[layer_id]
 

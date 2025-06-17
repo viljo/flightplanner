@@ -9,6 +9,7 @@ Usage:
     This module is intended to be used as a QGIS plugin for creating and managing flight paths.
             iface (QgisInterface): The QGIS interface instance.
     """
+from FlightPath.Widgets.CoordinateDataPanel import CoordinateDataPanel
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtGui import QColor
 from qgis.gui import QgsMapTool, QgisInterface, QgsMapMouseEvent, QgsRubberBand, QgsMapCanvas
@@ -50,6 +51,7 @@ class CurveDrawingTool(QgsMapTool):
         self.highlight_band.setWidth(5)
         canvas.currentLayerChanged.connect(self.__set_current_layer)
         self.path_relations = FlightRelationManager()
+        self.coordinatePanel = None
 
     def __connect_signals(self):
         """Connect signals to event handlers."""
@@ -58,6 +60,7 @@ class CurveDrawingTool(QgsMapTool):
         assert self.flight_manager is not None, "Flight manager must be initialized."
         assert self.path_editor is not None, "Path editor must be initialized."
         assert self.event_editor is not None, "Event editor must be initialized."
+        assert self.coordinatePanel is not None, "Coordinate panel must be initialized."
 
         self.timeline.eventSelectionChanged.connect(
             self.__eventSelectionChanged__)
@@ -83,6 +86,7 @@ class CurveDrawingTool(QgsMapTool):
 
         self.flight_manager.flight_path_changed.connect(
             self.__render_path)
+        self.flight_manager.event_input_failed.connect(self.__write_log_message__)
 
     def __onRelationChanged(self, relation: FlightRelation):
         """
@@ -124,6 +128,11 @@ class CurveDrawingTool(QgsMapTool):
             window.addDockWidget(Qt.BottomDockWidgetArea, self.timeline)
             self.timeline.hide()
 
+        if self.coordinatePanel is None:
+            self.coordinatePanel = CoordinateDataPanel(
+                canvas.currentLayer().crs())
+            window.addDockWidget(Qt.RightDockWidgetArea, self.coordinatePanel)
+
         self.__connect_signals()
 
     def __modify_event(self, event: FlightEvent):
@@ -162,6 +171,7 @@ class CurveDrawingTool(QgsMapTool):
         assert self.event_editor is not None
         assert self.flight_manager, "Flight manager must be initialized."
         assert self.path_editor is not None,  "Path editor must be initialized."
+        assert self.coordinatePanel is not None
         layer_id = layer.id()
         layers = self.flight_manager.get_layers()
         if layer_id in layers:
@@ -176,6 +186,8 @@ class CurveDrawingTool(QgsMapTool):
                 )
             )]
         )
+
+        self.coordinatePanel.set_crs(layer.crs())
 
         if layer_id not in self.flight_manager:
             self.event_editor.hide()
@@ -256,6 +268,7 @@ class CurveDrawingTool(QgsMapTool):
             """
             child_path = parent_path - relation
             child_id = relation.id
+            assert self.flight_manager is not None, "Flight manager must be initialized."
             if child_path == self.flight_manager.path(child_id):
                 return
 
@@ -263,7 +276,7 @@ class CurveDrawingTool(QgsMapTool):
             if not related_layer:
                 return
 
-            self.flight_manager.modify_path(  # type: ignore
+            self.flight_manager.modify_path(
                 related_layer.id(), child_path)
             modify_descendants(child_id, child_path)
 
@@ -369,25 +382,24 @@ class CurveDrawingTool(QgsMapTool):
         """Highlight a segment on the map canvas when an event is hovered."""
         canvas = self.iface.mapCanvas()
         assert canvas, "Canvas must be initialized."
+        self.highlight_band.reset()
         if not event:
-            # Clear highlight when mouse leaves event area
-            self.highlight_band.hide()
             canvas.refresh()
             return
 
         # Define geometry based on event's position data
         assert self.flight_manager, "Flight manager must be initialized."
-        path = self.flight_manager.path(
-            canvas.currentLayer().id())  # type: ignore
-        if event not in path:
+        highlighted = False
+        for path in self.flight_manager.flight_paths.values():
+            for e in path[0]:
+                if e is event:
+                    highlighted = True
+                    self.highlight_band.addGeometry(
+                        QgsGeometry.fromPolyline(e.as_linestring().points()))
+                    break
+        if not highlighted:
             self.__highlight_event_on_map(None)
             return
-        self.highlight_band.reset()
-        for e in path:
-            if e is event:
-                self.highlight_band.addGeometry(
-                    QgsGeometry.fromPolyline(e.as_linestring().points()))
-                break
         canvas.refresh()
 
     def render(self, layer: QgsVectorLayer):
@@ -416,12 +428,7 @@ class CurveDrawingTool(QgsMapTool):
         if e.button() == Qt.LeftButton:
             canvas = self.iface.mapCanvas()
             assert canvas, "Canvas must be initialized."
-            # Get the clicked position
-            transformed_point = canvas.getCoordinateTransform()
-            if transformed_point is None:
-                return
-            point = QgsPoint(transformed_point.toMapCoordinates(e.pos()))
-            point.setZ(1000.0)
+            point = self.__get_map_coordinate(e)
             if self.path_editor is None:
                 self.__lazy_load_objects(point)
             else:
@@ -429,6 +436,33 @@ class CurveDrawingTool(QgsMapTool):
                 assert currentLayer, "Current layer must be initialized."
                 if not self.path_relations.has_parent(currentLayer.id()):
                     self.path_editor.set_point(point)
+
+    def __get_map_coordinate(self, e: QgsMapMouseEvent) -> QgsPoint:
+        """
+        Get the point clicked on the map.
+        """
+        canvas = self.iface.mapCanvas()
+        assert canvas, "Canvas must be initialized."
+        transformed_point = canvas.getCoordinateTransform()
+        if transformed_point is None:
+            return QgsPoint()
+        return QgsPoint(transformed_point.toMapCoordinates(e.pos()))
+
+    def canvasMoveEvent(self, e: QgsMapMouseEvent):
+        """
+        Handle mouse move events.
+        """
+        if self.flight_manager is None:
+            return
+        if self.coordinatePanel is None:
+            return
+        if self.timeline is None:
+            return
+
+        point = self.__get_map_coordinate(e)
+        ev, point_data = self.flight_manager.get_point_data(point)
+        self.timeline.select_event(ev)
+        self.coordinatePanel.set_input(point_data)
 
     def __load_paths_from_project(self) -> None:
         """Load paths from a QGIS project.

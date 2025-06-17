@@ -1,3 +1,4 @@
+import math
 import pytest
 from Units.Velocity import Velocity
 from FlightPath.Widgets.Components.VelocityInput import VelocityInput
@@ -8,7 +9,7 @@ def default_velocity_input(qapp):
     return VelocityInput()
 
 
-def test_the_correct_type_is_selected(default_velocity_input):
+def test_the_correct_type_is_selected(default_velocity_input: VelocityInput):
     default_velocity_input.set_input(Velocity(100, Velocity.Unit.KPH))
 
     v: Velocity = default_velocity_input.velocity()
@@ -16,7 +17,7 @@ def test_the_correct_type_is_selected(default_velocity_input):
     assert v.unit == Velocity.Unit.KPH
 
 
-def test_set_input_selects_correct_type(default_velocity_input):
+def test_set_input_selects_correct_type(default_velocity_input: VelocityInput):
     default_velocity_input.set_input(Velocity(100, Velocity.Unit.KNOTS))
 
     v: Velocity = default_velocity_input.velocity()
@@ -24,12 +25,12 @@ def test_set_input_selects_correct_type(default_velocity_input):
     assert v.unit == Velocity.Unit.KNOTS
 
 
-def test_clear_resets_widget_state(default_velocity_input):
+def test_clear_resets_widget_state(default_velocity_input: VelocityInput):
 
     default_velocity_input.set_input(Velocity(100, Velocity.Unit.KNOTS))
     default_velocity_input.clear()
 
-    assert int(default_velocity_input.velocity_input.text()) == 0
+    assert math.isclose(float(default_velocity_input.velocity_input.text()), 0)
     assert default_velocity_input.selection.currentIndex() == 0
 
 
@@ -62,3 +63,10 @@ def test_velocity_is_zero_when_input_is_disabled(default_velocity_input):
 def test_velocity_is_not_zero_when_input_is_minus(default_velocity_input):
     default_velocity_input.velocity_input.setText("-")
     assert not default_velocity_input.is_zero()
+
+
+def test_velocity_is_not_changed_after_unit_changed(default_velocity_input: VelocityInput):
+    default_velocity_input.set_input(Velocity(100, Velocity.Unit.KNOTS))
+    default_velocity_input.selection.setCurrentIndex(Velocity.Unit.KPH)
+    assert math.isclose(
+        default_velocity_input.velocity().as_knots(), 100, abs_tol=0.01)
