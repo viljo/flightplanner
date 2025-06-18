@@ -235,8 +235,8 @@ class FlightEvent:
         for i in range(0, self.N-1):
             deltat = self.dt*(i+1)
             increment = np.array(
-                [[r*np.sin(omega * deltat)], [r*(1-np.cos(omega * deltat))], [0]]).reshape((3,))
-            increment = self.R[0, :, :]@increment
+                [[r*np.sin(omega * deltat)], [r*(1-np.cos(omega * deltat))], [g*(np.cos(self.theta)-1)*deltat*self.dt]]).reshape((3,))
+            increment = self.R[0,:,:]@increment
             self.P[:, i+1] = self.P[:, 0] + increment
 
         R = self.get_final_rotation()
