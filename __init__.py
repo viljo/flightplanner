@@ -41,10 +41,9 @@ def classFactory(iface):  # pylint: disable=invalid-name
 
 
 if __name__ == '__main__':
-    from qgis.PyQt.QtGui import QColor
+    from qgis.PyQt.QtGui import QColor, QIcon
     from qgis.PyQt.QtWidgets import (QMenuBar,
                                      QMainWindow,
-                                     QApplication,
                                      QWidget,
                                      QVBoxLayout,
                                      QAction,
@@ -218,6 +217,7 @@ if __name__ == '__main__':
 
     window = MainWindow()
     window.setWindowTitle("Flight Planner")
+    app.setWindowIcon(QIcon(":/icons/flightplanner.png"))
     window.show()
 
     # Run the application loop

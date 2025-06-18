@@ -1,4 +1,5 @@
 
+import json
 from FlightPath.FlightRelation import FlightRelation
 
 
@@ -117,3 +118,40 @@ class FlightRelationManager:
         """Check if the `relation` is parent to another layer
         """
         return self.has_relation(relation)
+
+    def to_dict(self) -> dict:
+        """Convert the FlightRelationManager to a dictionary.
+        Returns:
+            dict: The dictionary representation of the FlightRelationManager.
+        """
+        d = {
+            "path_relations": [
+                {
+                    "parent": p,
+                    "relations": [r.to_dict() for r in relations]
+                }
+                for p, relations in self.path_relations.items()
+            ]
+        }
+        print(d)
+        return d
+
+    def to_json(self) -> str:
+        """Serialize FlightPathHandler to JSON string"""
+        return json.dumps(self.to_dict())
+
+    @classmethod
+    def from_dict(cls, data: dict) -> 'FlightRelationManager':
+        """Deserialize FlightPathHandler from dictionary"""
+        self = FlightRelationManager()
+        for path_relation in data["path_relations"]:
+            parent = path_relation["parent"]
+            relations = path_relation["relations"]
+            self.path_relations[parent] = [
+                FlightRelation.from_dict(r) for r in relations]
+        return self
+
+    @classmethod
+    def from_json(cls, json_str: str) -> 'FlightRelationManager':
+        """Deserialize FlightPathHandler from JSON string"""
+        return cls.from_dict(json.loads(json_str))

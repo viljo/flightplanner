@@ -251,6 +251,7 @@ class FlightPathEditor(QgsDockWidget):
         self.track_type.setCurrentText(path.ptype)
         self.related_widget.set_relation(relation)
         self.related_widget.setVisible(relation is not None)
+        self.panel_buttons.set_update_text()
 
     def __add_path(self):
         """Add the flight path to the flight manager."""

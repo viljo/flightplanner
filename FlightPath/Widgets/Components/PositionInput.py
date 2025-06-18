@@ -11,13 +11,15 @@ from qgis.core import QgsPoint
 class PositionInput(QWidget):
     """A widget for editing a Position."""
 
-    def __init__(self, point: QgsPoint, parent=None):
+    def __init__(self, point: QgsPoint | None, parent=None):
         """
         Initialize the PositionInput.
         """
         super().__init__(parent)
         self.layout = QFormLayout()
         self.setLayout(self.layout)
+        if point is None:
+            point = QgsPoint(0, 0, 0)
         self.x_input = QLineEdit(f"{point.x(): 5.5f}")
         self.x_input.setValidator(QDoubleValidator(0, 10000, 5))
         self.layout.addRow("X", self.x_input)
