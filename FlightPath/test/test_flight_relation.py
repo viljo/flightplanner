@@ -201,3 +201,18 @@ def test_relation_modify_delta_height_modifies_translation_vector():
         ),
         rtol=10e-3
     )
+
+def test_relation_value_error_raised_when_delta_height_is_larger_than_distance():
+    DISTANCE = 10.0
+    DELTA_HEIGHT = 100.0
+    with pytest.raises(ValueError) as valerr:
+        relation = FlightRelation(
+            DEFAULT_ID,
+            {
+                FlightRelation.Type.BY_DISTANCE: Distance(DISTANCE, Distance.Unit.METERS),
+                FlightRelation.Type.BY_DELTA_HEIGHT: Distance(DELTA_HEIGHT, Distance.Unit.METERS),
+                FlightRelation.Type.BY_SIDE_ANGLE: 90,
+
+            }
+        )
+        assert valerr.value == "Height difference cannot be larger than the total distance"
