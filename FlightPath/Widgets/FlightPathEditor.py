@@ -38,9 +38,10 @@ class LayerID():
     layer_name: str
 
 
-class RelationWidget(QWidget):
-    applied = pyqtSignal(FlightRelation)
+class RelationWidget(QWidget): 
     """A widget for editing a FlightRelation."""
+    applied = pyqtSignal(FlightRelation)
+    relation_input_failed = pyqtSignal(Qgis.MessageLevel, str)
 
     def __init__(self, parent=None):
         """
@@ -96,20 +97,24 @@ class RelationWidget(QWidget):
                 return 0.0
             else:
                 return float(lineEdit.text().replace(",", "."))
-
-        self.applied.emit(
-            FlightRelation(
-                "",
-                {
-                    FlightRelation.Type.BY_SPEED: self.veloctiy_input.velocity(),
-                    FlightRelation.Type.BY_DISTANCE: self.distance_input.get_distance(),
-                    FlightRelation.Type.BY_DELTA_HEIGHT: self.delta_height_input.get_distance(),
-                    FlightRelation.Type.BY_SIDE_ANGLE: widget_to_float(
-                        self.side_angle_input),
-                    FlightRelation.Type.BY_COURSE_DIFFERENCE: self.course_difference_input.get_course_difference()
-                }
-            )
-        )
+            
+        try:
+            relation = FlightRelation(
+                    "",
+                    {
+                        FlightRelation.Type.BY_SPEED: self.veloctiy_input.velocity(),
+                        FlightRelation.Type.BY_DISTANCE: self.distance_input.get_distance(),
+                        FlightRelation.Type.BY_DELTA_HEIGHT: self.delta_height_input.get_distance(),
+                        FlightRelation.Type.BY_SIDE_ANGLE: widget_to_float(
+                            self.side_angle_input),
+                        FlightRelation.Type.BY_COURSE_DIFFERENCE: self.course_difference_input.get_course_difference()
+                    }
+                )
+        except (AssertionError, ValueError) as e:
+            self.relation_input_failed.emit(Qgis.MessageLevel.Warning, str(e))
+            return
+        
+        self.applied.emit(relation)
 
     def clear(self):
         """Clear the widget."""
@@ -118,7 +123,7 @@ class RelationWidget(QWidget):
         self.inclination_input.setText("0")
         self.distance_input.clear()
         self.time_input.setText("0")
-        self.side_angle_input.setText("90")
+        self.side_angle_input.setText("0")
 
     def set_relation(self, relation: FlightRelation | None):
         """
@@ -141,7 +146,7 @@ class FlightPathEditor(QgsDockWidget):
     """A widget for adding the first flight path to the flight manager."""
 
     path_changed = pyqtSignal(FlightPath)
-    event_input_failed = pyqtSignal(Qgis.MessageLevel, str)
+    path_input_failed = pyqtSignal(Qgis.MessageLevel, str)
     relatedPathChanged = pyqtSignal(FlightRelation)
 
     def __init__(self, point: QgsPoint, parent=None):
@@ -191,6 +196,7 @@ class FlightPathEditor(QgsDockWidget):
         self.related_widget = RelationWidget()
         self.related_widget.hide()
         self.related_widget.applied.connect(self.__onApplied)
+        self.related_widget.relation_input_failed.connect(self.path_input_failed)
 
         layout.addWidget(self.related_widget)
         layout.addWidget(self.panel_buttons)
@@ -263,7 +269,7 @@ class FlightPathEditor(QgsDockWidget):
                 path_type=TrackType(self.track_type.currentText())
             )
         except (AssertionError, ValueError) as e:
-            self.event_input_failed.emit(Qgis.MessageLevel.Warning, str(e))
+            self.path_input_failed.emit(Qgis.MessageLevel.Warning, str(e))
             return
 
         if self.relation and new_path - self.relation != self.current_path:

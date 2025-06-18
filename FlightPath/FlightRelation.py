@@ -25,6 +25,11 @@ class FlightRelation:
     id: str
     value: dict[Type, QgsPoint | float | int |
                 Velocity | Distance | CourseDifference] = field(default_factory=dict)
+    
+    def __post_init__(self):
+        if self.delta_height().as_meters() > self.distance().as_meters():
+            raise ValueError(
+                "Height difference cannot be larger than the total distance")
 
     def translation_vector(self) -> np.ndarray:
         """Get the delta position vector based on 3D distance, delta height, and side angle."""

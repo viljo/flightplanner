@@ -79,7 +79,7 @@ class CurveDrawingTool(QgsMapTool):
             self.event_editor.prefill_event_time_after)
 
         self.path_editor.path_changed.connect(self.__modify_path)
-        self.path_editor.event_input_failed.connect(
+        self.path_editor.path_input_failed.connect(
             self.__write_log_message__)
 
         self.path_editor.relatedPathChanged.connect(self.__onRelationChanged)
