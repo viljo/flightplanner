@@ -306,3 +306,17 @@ def test_flight_path_handler_remove_event_none_does_nothing(flight_handler: Flig
     flight_handler.add_event("test_layer", sample_flight_event)
     flight_handler.remove_event("test_layer", None)
     assert len(flight_handler.path("test_layer")) == 1
+
+
+def test_flight_path_handler_remove_path_none_does_nothing(flight_handler: FlightPathHandler, sample_flight_path: FlightPath, sample_flight_event: FlightEvent):
+    flight_handler.add_path("test_layer", sample_flight_path)
+    flight_handler.add_event("test_layer", sample_flight_event)
+    flight_handler.remove_path(None)
+    assert len(flight_handler.path("test_layer")) == 1
+
+
+def test_flight_path_handler_remove_path_removes_path(flight_handler: FlightPathHandler, sample_flight_path: FlightPath, sample_flight_event: FlightEvent):
+    flight_handler.add_path("test_layer", sample_flight_path)
+    flight_handler.add_event("test_layer", sample_flight_event)
+    flight_handler.remove_path("test_layer")
+    assert "test_layer" not in flight_handler

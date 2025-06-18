@@ -23,7 +23,7 @@
 """
 
 import os.path
-from osgeo import ogr,gdal
+from osgeo import ogr, gdal
 from qgis.PyQt.QtCore import QCoreApplication
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QAction, QFileDialog, QMessageBox
@@ -34,6 +34,10 @@ from qgis.core import QgsProject, QgsCoordinateReferenceSystem, QgsVectorLayer, 
 # Import the code for the dialog
 from impex_dialog import ImpexDialog
 from export_dialog import ExportDialog
+from FlightPath.CurveDrawingTool import CurveDrawingTool
+
+import resources
+
 
 class FlightPlanner:
     """QGIS Plugin Implementation."""
@@ -63,7 +67,8 @@ class FlightPlanner:
         # Must be set in initGui() to survive plugin reloads
         self.dlg_export = None
         self.dlg_import = None
-        self.curve_tool = None
+        self.curve_tool = CurveDrawingTool(self.iface)
+        self.iface.mapCanvas().setMapTool(self.curve_tool)
 
     # noinspection PyMethodMayBeStatic
     def tr(self, message):
@@ -91,7 +96,7 @@ class FlightPlanner:
             status_tip=None,
             whats_this=None,
             parent=None
-            ):
+    ):
         """Add a toolbar icon to the toolbar.
 
         :param icon_path: Path to the icon for this action. Can be a resource
@@ -156,41 +161,41 @@ class FlightPlanner:
 
     def initGui(self):
         """Create the menu entries and toolbar icons inside the QGIS GUI."""
-        #IMport map layer
+        # IMport map layer
         # Load OpenStreetMap as a base layer
-        #self.load_osm_layer()
-        #self.load_lant_map_layer()
+        # self.load_osm_layer()
+        # self.load_lant_map_layer()
 
-        icon_path = ':/plugins/impex/icon.png'
+        icon_path = ':/icons/flightplanner.png'
+
         self.add_action(
-            icon_path,
-            text=self.tr('Import'),
+            "",
+            text=self.tr('iv &Import'),
             callback=self.run_import,
             parent=self.iface.mainWindow())
 
         self.add_action(
-            icon_path,
-            text=self.tr('Export'),
+            "",
+            text=self.tr('iv &Export'),
             callback=self.run_export,
             parent=self.iface.mainWindow())
 
         self.add_action(
             icon_path,
-            text=self.tr('Flight Path Creator'),
-            callback= self.curve_tool_callback,
+            text=self.tr('&Flight Path Creator'),
+            callback=self.curve_tool_callback,
             parent=self.iface.mainWindow())
 
         self.add_action(
-            icon_path,
-            text=self.tr('Import maps from gdb directory'),
+            "",
+            text=self.tr('Gdb import'),
             callback=self.load_gdb_directory,
             parent=self.iface.mainWindow())
-        
+
     def curve_tool_callback(self):
         """The callback function for the curve tool action."""
         if not self.curve_tool:
-            #pylint: disable=import-outside-toplevel
-            from FlightPath.CurveDrawingTool import CurveDrawingTool
+            # pylint: disable=import-outside-toplevel
             self.curve_tool = CurveDrawingTool(self.iface)
         self.iface.mapCanvas().setMapTool(self.curve_tool)
 
@@ -198,9 +203,15 @@ class FlightPlanner:
         """Remove the plugin menu item and icon from QGIS GUI."""
         for action in self.actions:
             self.iface.removePluginMenu(
-                self.tr('&Impex'),
+                self.menu,
                 action)
             self.iface.removeToolBarIcon(action)
+
+        if self.curve_tool:
+            self.iface.mapCanvas().unsetMapTool(self.curve_tool)
+            self.curve_tool.unload()
+            del self.curve_tool
+            self.curve_tool = None
 
     def run_import(self):
         """Run method that performs all the real work."""
@@ -297,7 +308,7 @@ class FlightPlanner:
 
         if not file_gdb_path or not file_gdb_path.endswith(".gdb"):
             QMessageBox.critical(self.iface.mainWindow(),
-                                 "Error", 
+                                 "Error",
                                  "Path choosen for .gdb import is not correct")
             return
 
@@ -313,7 +324,7 @@ class FlightPlanner:
         data_source = driver.Open(file_gdb_path, 0)
         if not data_source:
             QMessageBox.critical(self.iface.mainWindow(),
-                                 "Error", 
+                                 "Error",
                                  "Folder is empty, not a correct .gdb path or otherwise failed to open with OpenFileGDB.")
             return
 
@@ -325,15 +336,16 @@ class FlightPlanner:
         assert root, "Failed to get project root"
         layer_group = root.addGroup(layer_group_name)
         assert layer_group, "Failed to add layer group"
-        #Iterate over layers and add them to a layergroup
+        # Iterate over layers and add them to a layergroup
         for i in range(data_source.GetLayerCount()):
             layer_name = data_source.GetLayerByIndex(i).GetName()
             uri = f"{file_gdb_path}|layername={layer_name}"
             layer = QgsVectorLayer(uri, layer_name, 'ogr')
             if not layer.isValid():
-                self.iface.messageBar().pushMessage("Error", f"Failed to load the layer: {layer_name}")
+                self.iface.messageBar().pushMessage(
+                    "Error", f"Failed to load the layer: {layer_name}")
             else:
-                #Add the layer to the current project and get its tree node
+                # Add the layer to the current project and get its tree node
                 layer_tree_node = project_instance.addMapLayer(layer, False)
                 # Add the layer tree node to the specified group
                 layer_group.addLayer(layer_tree_node)

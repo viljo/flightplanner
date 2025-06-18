@@ -1,5 +1,6 @@
 from dataclasses import dataclass, field
 from enum import Flag, auto
+import json
 import math
 
 import numpy as np
@@ -8,6 +9,7 @@ from Units.Distance import Distance
 from qgis.core import QgsPoint
 from FlightPath.curve_calculations import rotationMatrix, get_course_difference_angle
 from FlightPath.Widgets.Components.CourseDifferenceInput import AngleType, CourseDifference
+
 
 @dataclass
 class FlightRelation:
@@ -52,10 +54,11 @@ class FlightRelation:
 
     def rotation(self) -> np.ndarray:
         """Get the rotation of the relation.
-        
+
            I.e the rotation matrix
         """
-        course_difference: CourseDifference | None = self.__value(self.Type.BY_COURSE_DIFFERENCE, None)
+        course_difference: CourseDifference | None = self.__value(
+            self.Type.BY_COURSE_DIFFERENCE, None)
 
         if course_difference is None:
             # No course difference, return identity matrix
@@ -66,9 +69,8 @@ class FlightRelation:
             R = rotationMatrix(np.radians(cd))
         elif course_difference.angle_type == AngleType.COURSE_DIFFERENCE:
             R = rotationMatrix(np.radians(course_difference.angle))
-        
-        return R
 
+        return R
 
     def inclination(self) -> float:
         """Get the inclination of the relation."""
@@ -127,3 +129,66 @@ class FlightRelation:
 
     def __ne__(self, value: object) -> bool:
         return not self.__eq__(value)
+
+    @staticmethod
+    def from_json(json_data: str) -> "FlightRelation":
+        """Create a FlightRelation from a JSON string."""
+        return FlightRelation.from_dict(json.loads(json_data))
+
+    @staticmethod
+    def from_dict(json_data: dict) -> "FlightRelation":
+        """Create a FlightRelation from a JSON dictionary."""
+
+        def _from_dict(type_key: int, value_data):
+            """Convert dictionary data back to appropriate objects."""
+            relation_type = FlightRelation.Type(type_key)
+
+            if relation_type == FlightRelation.Type.BY_SPEED:
+                return Velocity.from_dict(value_data)
+            elif relation_type in [FlightRelation.Type.BY_DISTANCE, FlightRelation.Type.BY_DELTA_HEIGHT]:
+                return Distance.from_dict(value_data)
+            elif relation_type == FlightRelation.Type.BY_COURSE_DIFFERENCE:
+                return CourseDifference.from_dict(value_data)
+            elif relation_type == FlightRelation.Type.BY_TIME:
+                return int(value_data)
+            elif relation_type == FlightRelation.Type.BY_SIDE_ANGLE:
+                return float(value_data)
+            else:
+                return value_data
+
+        # Reconstruct the value dictionary
+        value_dict = {}
+        for type_key_str, value_data in json_data["value"].items():
+            type_key = int(type_key_str)  # Convert string key back to int
+            relation_type = FlightRelation.Type(type_key)
+            value_dict[relation_type] = _from_dict(type_key, value_data)
+
+        return FlightRelation(
+            json_data["id"],
+            value_dict
+        )
+
+    def to_dict(self) -> dict:
+        """Convert the FlightRelation to a JSON dictionary."""
+        def _to_dict(value):
+            if isinstance(value, (Velocity, Distance, CourseDifference)):
+                return value.to_dict()
+            elif isinstance(value, np.ndarray):
+                return value.tolist()
+            else:
+                return value
+
+        # Convert the value dictionary
+        value_dict = {}
+        for relation_type, value in self.value.items():
+            # Use the enum value as key (will be serialized as int)
+            value_dict[relation_type.value] = _to_dict(value)
+
+        return {
+            "id": self.id,
+            "value": value_dict
+        }
+
+    def to_json(self) -> str:
+        """Convert the FlightRelation to a JSON string."""
+        return json.dumps(self.to_dict())

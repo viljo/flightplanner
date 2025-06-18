@@ -1,12 +1,4 @@
 
-from FlightPath.PositionData import PositionData
-from FlightPath.Widgets.Components.AccelerationInput import AccelerationInput
-from FlightPath.Widgets.Components.VelocityInput import VelocityInput
-from Units.Rotation import rotation_to_azimuth_degrees, rotation_to_euler_angles
-from qgis.gui import QgsDockWidget
-from qgis.core import QgsCoordinateReferenceSystem
-from qgis.PyQt.QtCore import Qt
-from qgis.PyQt.QtGui import QDoubleValidator
 from qgis.PyQt.QtWidgets import (QFormLayout,
                                  QHBoxLayout,
                                  QLabel,
@@ -14,6 +6,14 @@ from qgis.PyQt.QtWidgets import (QFormLayout,
                                  QWidget,
                                  QDockWidget
                                  )
+from qgis.PyQt.QtGui import QDoubleValidator
+from qgis.PyQt.QtCore import Qt
+from qgis.core import QgsCoordinateReferenceSystem
+from qgis.gui import QgsDockWidget
+from Units.Rotation import rotation_to_azimuth_degrees
+from FlightPath.Widgets.Components.VelocityInput import VelocityInput
+from FlightPath.Widgets.Components.AccelerationInput import AccelerationInput
+from FlightPath.PositionData import PositionData
 
 
 class XYZWidget(QWidget):
@@ -205,16 +205,16 @@ class CoordinateDataPanel(QgsDockWidget):
 
         self.t.setText(f"{position_data.t:.1f}")
 
-        if self.current_crs.authid() in ["EPSG:3006", "EPSG:4326"]:
-            self.xyz_widget.set_data(position_data)
-            self.xyz_widget.setVisible(True)
-            self.lat_long_alt_widget.setVisible(False)
-        elif self.current_crs.authid() == "EPSG:4979":
+        if self.current_crs.authid() == "EPSG:4979":
             # translate to lat long altitude
             self.lat_long_alt_widget.set_data(
                 position_data.pos[0], position_data.pos[1], position_data.pos[2])
             self.lat_long_alt_widget.setVisible(True)
             self.xyz_widget.setVisible(False)
+        else:
+            self.xyz_widget.set_data(position_data)
+            self.xyz_widget.setVisible(True)
+            self.lat_long_alt_widget.setVisible(False)
 
         self.velocity_input.set_input(position_data.velocity)
         self.acceleration_input.set_input(position_data.acceleration)

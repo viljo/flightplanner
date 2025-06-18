@@ -22,6 +22,16 @@ def default_relation():
 
 
 @pytest.fixture
+def another_relation():
+    data = {}
+    data[FlightRelation.Type.BY_SPEED] = Velocity(50)
+    return FlightRelation(
+        "other_id",
+        data
+    )
+
+
+@pytest.fixture
 def none_relation():
     data = {}
     data[FlightRelation.Type.BY_SPEED] = Velocity(-50)
@@ -104,3 +114,44 @@ def test_manager_add_multiple_relations_to_same_layer_behaves_like_set(default_m
     assert default_manager.get_relation(
         default_relation.id) == default_relation
     assert default_manager.get_relation(new_relation.id) == new_relation
+
+
+def test_json_serialization_works(default_manager: FlightRelationManager, default_relation: FlightRelation):
+    default_manager.add_relation(SOME_ID, default_relation)
+    assert default_manager.to_dict() == {
+        "path_relations": [
+            {
+                "parent": SOME_ID,
+                "relations": [default_relation.to_dict()]
+            }
+        ]
+    }
+
+
+def test_dict_deserialization_works(default_manager: FlightRelationManager, default_relation: FlightRelation):
+    default_manager.add_relation(SOME_ID, default_relation)
+    dict_data = default_manager.to_dict()
+    new_manager = FlightRelationManager.from_dict(dict_data)
+    assert new_manager.get_relation(default_relation.id) == default_relation
+
+
+def test_dict_round_trip_works(default_manager: FlightRelationManager, default_relation: FlightRelation):
+    default_manager.add_relation(SOME_ID, default_relation)
+    dict_data = default_manager.to_dict()
+    new_manager = FlightRelationManager.from_dict(dict_data)
+    assert new_manager.get_relation(default_relation.id) == default_relation
+
+
+def test_json_round_trip_works(default_manager: FlightRelationManager, default_relation: FlightRelation):
+    default_manager.add_relation(SOME_ID, default_relation)
+    json_data = default_manager.to_json()
+    new_manager = FlightRelationManager.from_json(json_data)
+    assert new_manager.get_relation(default_relation.id) == default_relation
+
+
+def test_manager_remove_relation_removes_all_related_relations(default_manager: FlightRelationManager, default_relation: FlightRelation, another_relation: FlightRelation):
+    default_manager.add_relation(SOME_ID, default_relation)
+    default_manager.add_relation(SOME_ID, another_relation)
+    default_manager.remove_relation(SOME_ID)
+    assert default_manager.get_relation(default_relation.id) == None
+    assert default_manager.get_relation(another_relation.id) == None

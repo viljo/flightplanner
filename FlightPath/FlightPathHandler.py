@@ -39,6 +39,13 @@ class FlightPathHandler(QObject):
         else:
             self.flight_paths[path_id] = [path]
 
+    def remove_path(self, path_id: str | None):
+        """Remove the path with the given `path_id`."""
+        if path_id is None:
+            return
+        if path_id in self.flight_paths:
+            del self.flight_paths[path_id]
+
     def modify_path(self, path_id: str, path: FlightPath):
         """Modify the current path using parameters from `path`.
 
