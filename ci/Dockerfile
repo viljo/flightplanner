@@ -11,6 +11,7 @@ RUN apt-get update && apt-get install -y \
     jq \
     python3-pip \
     python3-qgis \
+    pyqt5-dev-tools \
     python3-pytest \
     python3-pytest-cov \
     python3-pytestqt \

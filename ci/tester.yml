@@ -33,7 +33,7 @@ check-coverage:
     - test
   image: $IMAGE_NAME:$IMAGE_TAG
   script:
-    - chmod +x ci/check_coverage.sh
-    - ci/check_coverage.sh
+    - chmod +x scripts/check_coverage.sh
+    - scripts/check_coverage.sh
   rules:
     - if: $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "dev"
