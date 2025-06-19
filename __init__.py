@@ -42,17 +42,14 @@ def classFactory(iface):  # pylint: disable=invalid-name
 
 if __name__ == '__main__':
     from qgis.PyQt.QtGui import QColor, QIcon
-    from qgis.PyQt.QtWidgets import (QMenuBar,
-                                     QMainWindow,
+    from qgis.PyQt.QtWidgets import (QMainWindow,
                                      QWidget,
                                      QVBoxLayout,
                                      QAction,
-                                     QLineEdit,
-                                     QLabel,
-                                     QDialogButtonBox
+                                     QToolBar
                                      )
     from qgis.core import QgsRectangle, QgsApplication, QgsVectorLayer, QgsProject
-    from qgis.gui import QgsMapCanvas, QgsMessageBar, QgisInterface, QgsDialog
+    from qgis.gui import QgsMapCanvas, QgsMessageBar, QgisInterface
 
     class FlightPlannerIface(QgisInterface):
         """A mock QGIS interface for testing purposes."""
@@ -69,9 +66,8 @@ if __name__ == '__main__':
 
             # Load a vector layer (add your own data path here)
             self.layer = QgsVectorLayer(
-                "LineString?EPSG:4976", "Layer Name", "memory")
+                "LineString?EPSG:3006", "Layer Name", "memory")
             assert self.layer.isValid(), "Failed to create layer!"
-
             instance = QgsProject.instance()
             assert instance, "Failed to get project instance!"
             instance.addMapLayer(self.layer)
@@ -83,6 +79,7 @@ if __name__ == '__main__':
 
             self.message_bar = QgsMessageBar(appwindow)
             self.main_window = appwindow
+            self.toolbars = {}
 
         def mapCanvas(self) -> QgsMapCanvas | None:
             """Returns the map canvas."""
@@ -96,35 +93,25 @@ if __name__ == '__main__':
             """Returns the main window."""
             return self.main_window
 
-        def addPluginToMenu(self, name: str | None, action: QAction) -> None:
+        def addPluginToMenu(self, name: str | None, qAction: 'QAction | None') -> None:
             """Adds a plugin menu item to the menu bar."""
             # pylint: disable=unused-argument
-            self.main_window.tools.addAction(action)
+            if qAction and hasattr(self.main_window, 'tools'):
+                self.main_window.tools.addAction(qAction)
 
         def addToolBarIcon(self, qAction: 'QAction | None') -> int:
-            """
-            Adds a toolbar icon to the toolbar.
-
-            Note: This method is deprecated and will be removed in QGIS 4.0. Use addToolBarIcon() instead.
-            """
-            # pylint: disable=unused-argument
+            """Adds a toolbar icon to the main toolbar."""
+            if qAction and hasattr(self.main_window, 'main_toolbar'):
+                self.main_window.main_toolbar.addAction(qAction)
             return 0
 
-    class NewLayerDialog(QgsDialog):
-        """A dialog for adding a new layer."""
-
-        def __init__(self, iface: FlightPlannerIface, parent=None):
-            super().__init__(parent, buttons=QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-            self.setWindowTitle("Add Layer")
-            self.iface = iface
-            self.layer_name_input = QLineEdit(self)
-            self.layer_name_input.setFocus()
-            self.layer_name_input.returnPressed.connect(self.accept)
-            layerTitle = QLabel("Layer Name", self)
-            layout = self.layout()
-            assert layout is not None
-            layout.addWidget(layerTitle)
-            layout.addWidget(self.layer_name_input)
+        def addToolBar(self, name: str | None) -> QToolBar | None:
+            """Adds a toolbar to the main window."""
+            if name is None:
+                return None
+            toolbar = self.main_window.addToolBar(name)
+            self.toolbars[name] = toolbar
+            return toolbar
 
     class Layers():
         """A class for managing layers."""
@@ -134,35 +121,12 @@ if __name__ == '__main__':
             self.iface = iface
             appwindow = self.iface.mainWindow()
             assert appwindow, "Failed to get main window!"
-            self.layerMenu = appwindow.menubar.addMenu("Layers")
-            self.layerMenu.addAction("Add Layer", self.show_new_layer_dialog)
-            self.layerMenu.addSeparator()
+            menuBar = appwindow.menuBar()
+            self.layerMenu = menuBar.addMenu("Layers")
             self.layers = {}
             instance = QgsProject.instance()
             assert instance, "Failed to get project instance!"
-            instance.layersAdded.connect(self.add_layers)
-
-        def show_new_layer_dialog(self):
-            """Shows the new layer dialog."""
-            new_layer_dialog = NewLayerDialog(self.iface)
-            if new_layer_dialog.exec_():
-                instance = QgsProject.instance()
-                assert instance, "Failed to get project instance!"
-                layer = instance.addMapLayer(
-                    QgsVectorLayer(
-                        f"LineString?crs={instance.crs().authid()}",
-                        new_layer_dialog.layer_name_input.text(),
-                        "memory"
-                    )
-                )
-                assert layer, "Failed to create layer!"
-                layer.setExtent(QgsRectangle(-180, -90, 180, 90))
-
-        def add_layers(self, layers):
-            """Adds layers to the menu."""
-            for layer in layers:
-                if layer not in self.layers:
-                    self.add_layer(layer)
+            instance.layerWasAdded.connect(self.add_layer)
 
         def add_layer(self, layer):
             """Adds a layer to the menu."""
@@ -204,12 +168,13 @@ if __name__ == '__main__':
             self.layers.add_layer(canvas.currentLayer())
 
         def init_tools(self):
+            self.main_toolbar = self.addToolBar('Main')
             """Initializes the tools."""
 
         def create_menu(self):
             """Creates the menu."""
-            self.menubar = QMenuBar(self)
-            self.tools = self.menubar.addMenu("Tools")
+            menubar = self.menuBar()
+            self.tools = menubar.addMenu("Tools")
 
     # Initialize QGIS resources
     app = QgsApplication([], True)

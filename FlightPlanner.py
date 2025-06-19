@@ -26,7 +26,7 @@ import os.path
 from osgeo import ogr, gdal
 from qgis.PyQt.QtCore import QCoreApplication
 from qgis.PyQt.QtGui import QIcon
-from qgis.PyQt.QtWidgets import QAction, QFileDialog, QMessageBox
+from qgis.PyQt.QtWidgets import QAction, QFileDialog, QMessageBox, QDialog
 
 from qgis.core import QgsProject, QgsCoordinateReferenceSystem, QgsVectorLayer, QgsRasterLayer
 
@@ -35,6 +35,7 @@ from qgis.core import QgsProject, QgsCoordinateReferenceSystem, QgsVectorLayer, 
 from impex_dialog import ImpexDialog
 from export_dialog import ExportDialog
 from FlightPath.CurveDrawingTool import CurveDrawingTool
+from FlightPath.Widgets.Dialogs.NewLayerDialog import NewLayerDialog
 
 import resources
 
@@ -67,6 +68,7 @@ class FlightPlanner:
         # Must be set in initGui() to survive plugin reloads
         self.dlg_export = None
         self.dlg_import = None
+        self.dlg_new_layer = None
         self.curve_tool = CurveDrawingTool(self.iface)
         self.iface.mapCanvas().setMapTool(self.curve_tool)
 
@@ -166,22 +168,22 @@ class FlightPlanner:
         # self.load_osm_layer()
         # self.load_lant_map_layer()
 
-        icon_path = ':/icons/flightplanner.png'
-
         self.add_action(
-            "",
+            icon_path=':/icons/import.png',
             text=self.tr('iv &Import'),
             callback=self.run_import,
+            add_to_toolbar=False,
             parent=self.iface.mainWindow())
 
         self.add_action(
-            "",
+            icon_path=':/icons/export.png',
             text=self.tr('iv &Export'),
             callback=self.run_export,
+            add_to_toolbar=False,
             parent=self.iface.mainWindow())
 
         self.add_action(
-            icon_path,
+            ':/icons/flightplanner.png',
             text=self.tr('&Flight Path Creator'),
             callback=self.curve_tool_callback,
             parent=self.iface.mainWindow())
@@ -190,6 +192,13 @@ class FlightPlanner:
             "",
             text=self.tr('Gdb import'),
             callback=self.load_gdb_directory,
+            add_to_toolbar=False,
+            parent=self.iface.mainWindow())
+
+        self.add_action(
+            icon_path=':/icons/new.png',
+            text=self.tr('New Layer'),
+            callback=self.__new_layer,
             parent=self.iface.mainWindow())
 
     def curve_tool_callback(self):
@@ -198,6 +207,28 @@ class FlightPlanner:
             # pylint: disable=import-outside-toplevel
             self.curve_tool = CurveDrawingTool(self.iface)
         self.iface.mapCanvas().setMapTool(self.curve_tool)
+
+    def __new_layer(self):
+        """Create a new layer."""
+        # Create a new layer
+        if not self.dlg_new_layer:
+            self.dlg_new_layer = NewLayerDialog()
+        self.dlg_new_layer.exec_()
+        if self.dlg_new_layer.result() == QDialog.Accepted:
+            layer_name = self.dlg_new_layer.get_layer_name()
+            if len(layer_name) > 0:
+                project = QgsProject.instance()
+                assert project is not None
+
+                layer = project.addMapLayer(QgsVectorLayer(
+                    f"LineString?crs={project.crs().authid()}", layer_name, "memory"))
+                if not layer or not layer.isValid():
+                    QMessageBox.critical(
+                        self.iface.mainWindow(),
+                        "Error",
+                        "Failed to create a new layer.")
+                    return
+                self.iface.mapCanvas().setCurrentLayer(layer)
 
     def unload(self):
         """Remove the plugin menu item and icon from QGIS GUI."""
