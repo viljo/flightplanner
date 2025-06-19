@@ -92,7 +92,8 @@ class CurveDrawingTool(QgsMapTool):
 
         self.flight_manager.flight_path_changed.connect(
             self.__render_path)
-        self.flight_manager.event_input_failed.connect(self.__write_log_message__)
+        self.flight_manager.event_input_failed.connect(
+            self.__write_log_message__)
 
     def __onRelationChanged(self, relation: FlightRelation):
         """
@@ -249,6 +250,8 @@ class CurveDrawingTool(QgsMapTool):
                 self.path_relations.get_parent(layer_id)
             )
         )
+        self.timeline.show()
+        self.event_editor.show()
 
     def __write_log_message__(self, messageLevel: Qgis.MessageLevel, error_message: str, duration: int = 5) -> None:
         """
