@@ -1,0 +1,4 @@
+# No external dependencies required
+# tkinter is included in the Python standard library 
+tkinter
+pytest 
