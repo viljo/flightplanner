@@ -273,7 +273,7 @@ class FlightPathEditor(QgsDockWidget):
             self.path_input_failed.emit(Qgis.MessageLevel.Warning, str(e))
             return
 
-        if self.relation and new_path - self.relation != self.current_path:
+        if self.relation and new_path.get_flight_path_from_relation(self.relation) != self.current_path:
             self.relation.id = self.related_layer_input.currentText()
             self.relatedPathChanged.emit(
                 self.relation)
