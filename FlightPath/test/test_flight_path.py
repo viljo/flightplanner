@@ -8,6 +8,7 @@ from Units.Distance import Distance
 from Units.Velocity import Velocity
 from FlightPath.curve_calculations import rotationMatrix
 from FlightPath import FlightPath, FlightEvent
+from FlightPath.Widgets.Components.CourseDifferenceInput import CourseDifference, AngleType
 
 
 def test_a_flight_path_constructor_input_course_generates_correct_rotation_matrix():
@@ -1423,7 +1424,7 @@ def test_flight_path_add_same_event_twice_does_not_change_flight_path():
     assert len(FP) == 1
 
 
-def test_subtract_relation_from_path_returns_path():
+def test_flight_path_generate_fligth_path_from_relation():
     FP = FlightPath(initial_position=np.array(
         [[3.78], [-432.0], [400.2]]), initial_velocity=Velocity(150))
     DISTANCE = Distance(100)
@@ -1431,11 +1432,31 @@ def test_subtract_relation_from_path_returns_path():
         "id",
         {
             FlightRelation.Type.BY_DISTANCE: DISTANCE,
-            FlightRelation.Type.BY_SIDE_ANGLE: math.radians(90)
+            FlightRelation.Type.BY_SPEED: Velocity(50),
+            FlightRelation.Type.BY_DELTA_HEIGHT: Distance(50),
+            FlightRelation.Type.BY_SIDE_ANGLE: math.radians(90),
+            FlightRelation.Type.BY_COURSE_DIFFERENCE: CourseDifference(30,AngleType.COURSE_DIFFERENCE)
         }
     )
-    FP_delta = FP - relation
+    FP_delta = FP.get_flight_path_from_relation(relation)
     assert np.allclose(
         FP_delta.initial_position,
         FP.initial_position + FP.R @ relation.translation_vector()
+    )
+    assert FP_delta.initial_velocity == (FP.initial_velocity + relation.velocity())
+    assert np.allclose(
+        FP_delta.R,
+        FP.R @ relation.rotation()
+    )
+    
+
+def test_flight_path_generate_fligth_path_from_relation_none_returns_self():
+    FP = FlightPath(initial_position=np.array(
+        [[3.78], [-432.0], [400.2]]), initial_velocity=Velocity(150))
+    DISTANCE = Distance(100)
+
+    FP_delta = FP.get_flight_path_from_relation(None)
+    assert np.allclose(
+        FP_delta,
+        FP
     )

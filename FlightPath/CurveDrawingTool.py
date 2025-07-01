@@ -366,7 +366,8 @@ class CurveDrawingTool(QgsMapTool):
                 # current path is a child of another path
                 relation = self.path_relations[layer_id]
                 assert relation is not None
-                related_path = self.flight_manager.path(parent_id) - relation
+                related_path = self.flight_manager.path(parent_id).get_flight_path_from_relation(relation)
+                #related_path = self.flight_manager.path(parent_id) - relation
                 related_path.ptype = path.ptype
                 self.flight_manager.modify_path(relation.id, related_path)
 

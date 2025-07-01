@@ -375,39 +375,29 @@ class FlightPath():
 
         return fp
 
-    def __sub__(self, other: object) -> 'FlightPath':
-        """
-        Subtracts another FlightPath from this one.
-        Args:
-            other (`FlightPath` | `FlightRelation` | `None`): The FlightPath to subtract.
+    def get_flight_path_from_relation(self, relation: FlightRelation|None):
+        """ Generates a new FlightPath from a FlightRelation.
+        
+            Computes the new position, direction and velocity of the new FlightPath.
         Returns:
-            FlightPath: A new FlightPath representing the difference between the two FlightPaths.
+            FlightPath: A new FlightPath genrated by self and the FightRelation or self if input is None
         Raises:
-            TypeError: If the other object is not a `FlightPath`, a `FlightRelation`, or `None`.
-        Note:
-            The subtraction operation using two `FlightPaths` is performed in-place, meaning that the original FlightPath is modified.
-            Modifies position, velocity, and R of self.
-            Using `FlightRelation` will return a new FlightPath, without any events.
-            Subtracting a `FlightPath` with `None` return self.
+            TypeError: If the relation object is not a `FlightRelation`, or `None`.
         """
-        if other is None:
+        if relation is None:
             return self
-        if isinstance(other, FlightRelation):
-            initial_position = self.initial_position + self.R @ other.translation_vector()
-            initial_velocity = self.initial_velocity + other.velocity()
+        if isinstance(relation, FlightRelation):
+    
+            initial_position = self.initial_position + self.R @ relation.translation_vector()
+            initial_velocity = self.initial_velocity + relation.velocity()
 
             path = FlightPath(
                 initial_position,
                 initial_velocity,
                 path_type=self.ptype,
             )
-            path.R = self.R @ other.rotation()
+            path.R = self.R @ relation.rotation()
             return path
-        if not isinstance(other, FlightPath):
+        else:
             raise TypeError(
-                "Subtraction can only be performed between two FlightPaths or a FlightPath and a FlightRelation.")
-
-        self.initial_position @= other.initial_position
-        self.initial_velocity += other.initial_velocity
-        self.R @= other.R
-        return self
+                "Relation is not FligtRelation or None")
