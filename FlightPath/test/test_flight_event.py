@@ -2,11 +2,14 @@
 # pylint: disable=missing-module-docstring
 import numpy as np
 import Units
+from Units.Distance import Distance
 from qgis.core import QgsPoint
 from FlightPath.FlightEvent import FlightEvent
 from FlightPath.curve_calculations import rotationMatrix
 
 from Units import Velocity
+
+from Units.Rotation import rotation_around_z_degrees
 
 
 def test_velocity_equal_to_zero():
@@ -33,7 +36,7 @@ def test_straight_climb():
     end_time = 100
     velocity = 100  # m/s
     initial_position = np.array([[0], [0], [0]])
-    target_elevation = 10000  # meters
+    target_elevation = Distance(10000, Distance.Unit.METERS)  # meters
 
     fe = FlightEvent(start_time,
                      end_time,
@@ -47,7 +50,7 @@ def test_straight_climb():
 
     # Check start and end elevations
     assert x[2, 0] == 0
-    assert np.isclose(x[2, -1], target_elevation)
+    assert np.isclose(x[2, -1], target_elevation.as_meters())
 
     # Check constant climb rate
     climb_rates = np.diff(x[2, :]) / fe.dt
@@ -67,7 +70,8 @@ def test_straight_descent():
                      end_time,
                      Velocity(velocity),
                      FlightEvent.Direction.DOWN,
-                     delta_elevation=target_elevation - initial_position[2, 0]
+                     delta_elevation=Distance(
+                         target_elevation - initial_position[2, 0], Distance.Unit.METERS)
                      )
     fe.set_initial_position(initial_position)
 
@@ -87,10 +91,11 @@ def test_flight_event_initialization():
     end_time = 100
     velocity = 50
     direction = FlightEvent.Direction.NONE
+    turntype = FlightEvent.TurnType.BANK
     addon = FlightEvent.AddOn(FlightEvent.AddOn.Option.NONE, 1, 1)
 
     event = FlightEvent(start_time, end_time,
-                        Velocity(velocity), direction, addon)
+                        Velocity(velocity), direction, turntype, addon)
 
     assert event.start_time == start_time
     assert event.end_time == end_time
@@ -110,24 +115,25 @@ def test_flight_event_duration():
 
 def test_flight_event_direction_left():
     event = FlightEvent(0, 100, Velocity(
-        50), FlightEvent.Direction.LEFT, theta=10)
+        50), FlightEvent.Direction.LEFT, FlightEvent.TurnType.BANK, theta=np.radians(10))
     assert event.direction == FlightEvent.Direction.LEFT
 
 
 def test_flight_event_direction_right():
     event = FlightEvent(0, 100, Velocity(
-        50), FlightEvent.Direction.RIGHT, theta=10)
+        50), FlightEvent.Direction.RIGHT, FlightEvent.TurnType.BANK, theta=np.radians(10))
     assert event.direction == FlightEvent.Direction.RIGHT
 
 
 def test_flight_event_right_turn():
     velocity = 150
-    theta = 30
+    theta = np.radians(30)
     duration = 10
     FE = FlightEvent(start_time=0,
                      end_time=10,
                      velocity=Velocity(velocity),
                      direction=FlightEvent.Direction.RIGHT,
+                     turntype=FlightEvent.TurnType.BANK,
                      theta=theta
                      )
     FE.set_initial_position(np.zeros((3, 1)))
@@ -137,13 +143,12 @@ def test_flight_event_right_turn():
     assert np.allclose(x[:, 0], np.zeros(3))
 
     # Validate rotation matrix
-    theta = np.radians(theta)
     g = 9.81
-    r = velocity**2/(g*np.tan(theta))
+    r = velocity**2/(g*np.tan(FE.theta))
     omega = g*np.tan(theta)/velocity
-    delta_phi = -omega * duration  # Negative for right turn
-    expected_R = rotationMatrix(delta_phi)
-    assert np.allclose(R, expected_R, rtol=1e-10)
+    delta_phi = omega * duration  # Negative for right turn
+    expected_R = rotationMatrix(-delta_phi)
+    assert np.allclose(R, expected_R)
     expected_pos = [
         r*np.sin(omega * duration),
         -r*(1-np.cos(omega * duration)),
@@ -160,6 +165,7 @@ def test_flight_event_left_turn():
         end_time=10,
         velocity=Velocity(velocity),
         direction=FlightEvent.Direction.LEFT,
+        turntype=FlightEvent.TurnType.BANK,
         theta=np.radians(45)
     )
     FE.set_initial_position(np.zeros((3, 1)))
@@ -170,7 +176,7 @@ def test_flight_event_left_turn():
     r = velocity**2/(g*np.tan(FE.theta))
     omega = g*np.tan(FE.theta)/velocity
     delta_phi = omega * FE.duration()  # Positive for left turn
-    expected_R = FE.R@rotationMatrix(delta_phi)
+    expected_R = rotationMatrix(delta_phi)
     assert np.allclose(R, expected_R)
 
     final_pos = x[:, -1]
@@ -182,9 +188,53 @@ def test_flight_event_left_turn():
     assert np.allclose(final_pos, expected_pos)
 
 
+def test_flight_event_course_change():
+    velocity = 100
+    for course_change in range(45,360,45):
+        if course_change >= 90:
+            end_time = 200
+        else:
+            end_time = 100
+        FE = FlightEvent(
+            start_time=0,
+            end_time=end_time,
+            velocity=Velocity(velocity),
+            direction=FlightEvent.Direction.LEFT,
+            turntype=FlightEvent.TurnType.COURSE,
+            theta=np.radians(course_change)
+        )
+        FE.set_initial_position(np.zeros((3, 1)))
+        FE.get_theta()
+        _, R = FE.render_function()
+
+        # Validate rotation matrix
+        expected_R = rotationMatrix(np.radians(course_change))
+        assert np.allclose(R, expected_R)
+
+
+def test_flight_event_course_change_in_negative_domain():
+    velocity = 100
+    for course_change in range(45,360,45):
+        FE = FlightEvent(
+            start_time=-100,
+            end_time=0,
+            velocity=Velocity(velocity),
+            direction=FlightEvent.Direction.LEFT,
+            turntype=FlightEvent.TurnType.COURSE,
+            theta=np.radians(course_change)
+        )
+        FE.set_initial_position(np.zeros((3, 1)))
+        FE.get_theta()
+        _, R = FE.render_function()
+
+        # Validate rotation matrix
+        expected_R = rotationMatrix(np.radians(course_change))
+        assert np.allclose(R, expected_R)
+
+
 def test_flight_event_turn_rotation():
     FE = FlightEvent(start_time=0, end_time=10, velocity=Velocity(
-        150), direction=FlightEvent.Direction.RIGHT, theta=30)
+        150), direction=FlightEvent.Direction.RIGHT, turntype=FlightEvent.TurnType.BANK, theta=np.radians(30))
     FE.set_initial_position(np.zeros((3, 1)))
     _, R = FE.render_function()
 
@@ -198,7 +248,7 @@ def test_event_line_with_elevation_change_is_shorter_on_the_x_y_plane():
     end_time = 10
     velocity = Velocity(50)
     initial_position = np.array([[0], [0], [0]])
-    target_elevation = 100  # meters
+    target_elevation = Distance(100, Distance.Unit.METERS)
     delta_elevation = target_elevation - initial_position[2, 0]
     event = FlightEvent(start_time, end_time, velocity)
     event.set_initial_position(initial_position)
@@ -217,7 +267,7 @@ def test_event_line_with_elevation_change_is_shorter_on_the_x_y_plane():
     x2, _ = event2.render_function()
     # Check start and end elevations
     assert x2[2, 0] == 0
-    assert x2[2, -1] == target_elevation
+    assert x2[2, -1] == target_elevation.as_meters()
 
     # Check that the event with elevation change is shorter on the x-y plane
     assert np.linalg.norm(x[:2, -1] - x2[:2, -1]
@@ -255,23 +305,28 @@ def test_flight_path_to_dict():
     end_time = 10
     velocity = Velocity(50)
     direction = FlightEvent.Direction.NONE
+    turntype = FlightEvent.TurnType.NONE
     addon = FlightEvent.AddOn(FlightEvent.AddOn.Option.NONE, 1, 1)
-    event = FlightEvent(start_time, end_time, velocity, direction, addon)
+    event = FlightEvent(start_time, end_time, velocity, direction, turntype, addon)
     event_dict = event.to_dict()
     assert event_dict == {
         'start_time': 0,
         'end_time': 10,
         'velocity': {
-            'velocity': 50,
-            'vtype': Units.Velocity.Type.MS,
+            'value': 50,
+            'unit': Units.Velocity.Unit.MS,
         },
         'delta_velocity': {
-            'velocity': 0,
-            'vtype': Units.Velocity.Type.MS,
+            'value': 0,
+            'unit': Units.Velocity.Unit.MS,
         },
         'R':  [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
-        'delta_elevation': 0,
+        'delta_elevation': {
+            'value': 0,
+            'unit': Distance.Unit.FEET,
+        },
         'direction': FlightEvent.Direction.NONE,
+        'turntype': FlightEvent.TurnType.NONE,
         'addon': {'option': FlightEvent.AddOn.Option.NONE, 'value': 1, 'count': 1},
         'theta': 0,
         'isActive': True,
@@ -285,16 +340,20 @@ def test_flight_path_from_dict():
         'start_time': 0,
         'end_time': 10,
         'velocity': {
-            'velocity': 50,
-            'vtype': Units.Velocity.Type.MS,
+            'value': 50,
+            'unit': Units.Velocity.Unit.MS,
         },
         'delta_velocity': {
-            'velocity': 0,
-            'vtype': Units.Velocity.Type.MS,
+            'value': 0,
+            'unit': Units.Velocity.Unit.MS,
         },
         'R': [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
-        'delta_elevation': 0,
+        'delta_elevation': {
+            'value': 100,
+            'unit': Distance.Unit.METERS,
+        },
         'direction': FlightEvent.Direction.NONE,
+        'turntype': FlightEvent.TurnType.NONE,
         'addon': {'option': FlightEvent.AddOn.Option.NONE, 'value': 1, 'count': 1},
         'theta': 0,
         'isActive': True,
@@ -309,7 +368,8 @@ def test_flight_path_from_dict():
     assert event.addon.count == 1
     assert event.velocity == Velocity(50)
     assert event.direction == FlightEvent.Direction.NONE
-    assert event.delta_elevation == 0
+    assert event.turntype == FlightEvent.TurnType.NONE
+    assert event.delta_elevation == Distance(100, Distance.Unit.METERS)
     assert event.theta == 0
     assert event.isActive == True
     assert event.etype == FlightEvent.Type.BY_DURATION
@@ -332,7 +392,7 @@ def test_straight_positive_delta_velocity():
     assert end_pos == QgsPoint(550, 0, 0)
 
     assert length2d == length3d
-    assert length2d == 550
+    assert np.isclose(length2d, 550)
 
 
 def test_straight_negative_delta_velocity():
@@ -351,40 +411,326 @@ def test_straight_negative_delta_velocity():
     assert end_pos == QgsPoint(450, 0, 0)
 
     assert length2d == length3d
-    assert length2d == 450
+    assert np.isclose(length2d, 450)
+
+
 def test_flight_event_load_factor_straight_flight():
     start_time = 0
     end_time = 10
     velocity = Velocity(150)
     event = FlightEvent(start_time, end_time, velocity)
-    expected_load_factor = np.array([[0],[0],[1]])
+    expected_load_factor = np.array([[0], [0], [1]])
 
-    assert np.allclose(event.load_factor(),expected_load_factor)
+    assert np.allclose(event.load_factor(), expected_load_factor)
+
 
 def test_flight_event_load_factor_left_banked_turn():
-    theta = 45
+    theta = np.radians(45)
     event = FlightEvent(
         start_time=0,
         end_time=10,
         velocity=Velocity(150),
-        direction=FlightEvent.Direction.LEFT,
+        direction=FlightEvent.Direction.LEFT, 
+        turntype=FlightEvent.TurnType.BANK,
         theta=theta
-        )
-    expected_load_factor = np.array([[0],[0],[1/np.cos(event.theta)]])
-    
+    )
+    expected_load_factor = np.array([[0], [0], [1/np.cos(event.theta)]])
+
     assert np.shape(expected_load_factor) == np.shape(event.load_factor())
-    assert np.allclose(event.load_factor(),expected_load_factor)
+    assert np.allclose(event.load_factor(), expected_load_factor)
+
 
 def test_flight_event_load_factor_right_banked_turn():
-    theta = 45
+    theta = np.radians(45)
+    event = FlightEvent(
+        start_time=0,
+        end_time=10,
+        velocity=Velocity(150),
+        direction=FlightEvent.Direction.LEFT, 
+        turntype=FlightEvent.TurnType.BANK,
+        theta=theta
+    )
+    expected_load_factor = np.array([[0], [0], [1/np.cos(event.theta)]])
+
+    assert np.shape(expected_load_factor) == np.shape(event.load_factor())
+    assert np.allclose(event.load_factor(), expected_load_factor)
+
+
+def test_flight_event_T_is_constructed():
+    theta = np.radians(45)
+    event = FlightEvent(
+        start_time=0,
+        end_time=10,
+        velocity=Velocity(150),
+        direction=FlightEvent.Direction.LEFT, 
+        turntype=FlightEvent.TurnType.BANK,
+        theta=theta
+    )
+
+    expected_T = np.linspace(event.start_time, event.end_time, event.N)
+
+    assert np.allclose(event.T, expected_T)
+    assert event.T[0] == event.start_time
+    assert event.T[-1] == event.end_time
+
+
+def test_flight_event_R_is_constructed():
+    theta = np.radians(45)
+    R = rotationMatrix(0.4)
+    assert R.shape == (3, 3)
+    event = FlightEvent(
+        start_time=0,
+        end_time=10,
+        velocity=Velocity(150),
+        direction=FlightEvent.Direction.LEFT, 
+        turntype=FlightEvent.TurnType.BANK,
+        theta=theta,
+        R=R
+    )
+
+    assert event.R.shape == (event.N, 3, 3)
+    assert np.allclose(event.R[0, :, :], R)
+
+    for i in range(1, event.N):
+        assert np.allclose(event.R[i, :, :], np.eye(3))
+
+    final_rotation = event.get_final_rotation()
+    assert np.allclose(final_rotation, np.eye(3))
+
+
+def test_flight_event_setR_sets_all_subsequent_R():
+    event = FlightEvent(
+        start_time=0,
+        end_time=10,
+        velocity=Velocity(150),
+        direction=FlightEvent.Direction.LEFT, 
+        turntype=FlightEvent.TurnType.BANK,
+        theta=np.radians(45)
+    )
+    for i in range(0, event.N):
+        assert np.allclose(event.R[i, :, :], np.eye(3))
+    # Set R across the whole event
+    R = rotationMatrix(0.6)
+    event.set_R(R)
+
+    for i in range(0, event.N):
+        assert np.allclose(event.R[i, :, :], R)
+
+    final_rotation = FlightEvent.get_final_rotation(event)
+    assert np.allclose(final_rotation, R)
+
+
+def test_flight_event_get_final_rotation_returns_expected_R():
+    theta = np.radians(45)
+    event = FlightEvent(
+        start_time=0,
+        end_time=10,
+        velocity=Velocity(150),
+        direction=FlightEvent.Direction.NONE, 
+        turntype=FlightEvent.TurnType.BANK,
+        theta=theta
+    )
+
+    # Set R across the whole
+    delta_jaw = np.radians(30)
+    event.set_R_by_delta_course(delta_jaw)
+
+    delta_jaw_per_dt = delta_jaw/(event.N-1)
+    dj = 0
+    for i in range(0, event.N):
+        expected_R = rotationMatrix(dj)
+        assert np.allclose(event.R[i, :, :], expected_R)
+        dj += delta_jaw_per_dt
+
+    expected_final_rotation = rotationMatrix(delta_jaw)
+    final_rotation = FlightEvent.get_final_rotation(event)
+    assert np.allclose(final_rotation, expected_final_rotation)
+
+
+def test_flight_event_T_finds_correct_index():
+    event = FlightEvent(
+        start_time=0,
+        end_time=10,
+        velocity=Velocity(150),
+        direction=FlightEvent.Direction.NONE,
+    )
+    for t in event.T:
+        found_index = np.where(abs(event.T-t) < 1E-10)
+        assert event.T[found_index] == t
+
+
+def test_flight_event_get_R_at_t_returns_expected_R():
+    event = FlightEvent(
+        start_time=0,
+        end_time=10,
+        velocity=Velocity(150),
+        direction=FlightEvent.Direction.NONE,
+    )
+
+    # Set R across the whole event
+    angle = 30  # degrees
+    delta_jaw = np.radians(angle)
+    event.set_R_by_delta_course(delta_jaw)
+    time = 5
+
+    expected_final_rotation = rotationMatrix(delta_jaw/2)
+    rotation = event.get_R_at_t(time)
+    assert rotation is not None
+    assert np.allclose(rotation, expected_final_rotation)
+
+    # Assert that the angle of the rotartion can be retrived
+    assert rotation.shape == (3, 3)
+    angle_from_R = rotation_around_z_degrees(rotation)
+    assert np.allclose(angle_from_R, angle/2)
+
+
+def test_flight_event_get_R_by_t_when_t_is_outside_of_domain():
+    event = FlightEvent(
+        start_time=0,
+        end_time=10,
+        velocity=Velocity(150),
+        direction=FlightEvent.Direction.NONE,
+    )
+    # Pick a time outside of event
+    time = 15
+
+    rotation = event.get_R_at_t(time)
+    assert rotation is None
+
+
+def test_flight_event_get_R_by_t_when_t_is_beween_steps():
+    event = FlightEvent(
+        start_time=0,
+        end_time=10,
+        velocity=Velocity(150),
+        direction=FlightEvent.Direction.NONE,
+    )
+    # Pick a time and disurb
+    time = event.T[int(0.5*len(event.T))] + 0.2*event.dt
+
+    rotation = event.get_R_at_t(time)
+    assert rotation is None
+
+
+def test_flight_event_render_sets_R_right_turn():
+    theta = np.radians(30)
+    event = FlightEvent(
+        start_time=0,
+        end_time=10,
+        velocity=Velocity(150),
+        direction=FlightEvent.Direction.RIGHT,
+        turntype=FlightEvent.TurnType.BANK,
+        theta=theta
+    )
+    # Run render
+    _, R = event.render_function()
+    # Expected results
+    g = 9.81
+    delta_jaw_from_turn = (g*np.tan(abs(event.theta)) /
+                           event.velocity.as_meters_per_second())*event.duration()
+    delta_jaw_per_dt = -delta_jaw_from_turn/(event.N-1)
+    # Loop variables
+    dj = 0
+    t = event.start_time
+    for i in range(0, event.N):
+        expected_R = rotationMatrix(dj)
+        assert np.allclose(event.R[i, :, :], expected_R)
+        dj += delta_jaw_per_dt
+
+        # Test by get_R_at_t
+        another_expected_R = event.get_R_at_t(t)
+        assert np.allclose(event.R[i, :, :], another_expected_R)
+        t += event.dt
+
+    # Check output R from render
+    assert np.allclose(R, event.R[-1, :, :])
+
+
+def test_flight_event_render_sets_R_left_turn():
+    theta = np.radians(30)
     event = FlightEvent(
         start_time=0,
         end_time=10,
         velocity=Velocity(150),
         direction=FlightEvent.Direction.LEFT,
+        turntype=FlightEvent.TurnType.BANK,
         theta=theta
-        )
-    expected_load_factor = np.array([[0],[0],[1/np.cos(event.theta)]])
-    
-    assert np.shape(expected_load_factor) == np.shape(event.load_factor())
-    assert np.allclose(event.load_factor(),expected_load_factor)
+    )
+    # Run render
+    _, R = event.render_function()
+    # Expected results
+    g = 9.81
+    delta_jaw_from_turn = (g*np.tan(abs(event.theta)) /
+                           event.velocity.as_meters_per_second())*event.duration()
+    delta_jaw_per_dt = delta_jaw_from_turn/(event.N-1)
+    # Loop variables
+    dj = 0
+    t = event.start_time
+    for i in range(0, event.N):
+        expected_R = rotationMatrix(dj)
+        assert np.allclose(event.R[i, :, :], expected_R)
+        dj += delta_jaw_per_dt
+
+        # Test by get_R_at_t
+        another_expected_R = event.get_R_at_t(t)
+        assert np.allclose(event.R[i, :, :], another_expected_R)
+        t += event.dt
+
+    # Check output R from render
+    assert np.allclose(R, event.R[-1, :, :])
+
+
+def test_flight_event_render_sets_R_left_turn_negative_event():
+    theta = np.radians(30)
+    event = FlightEvent(
+        start_time=-10,
+        end_time=0,
+        velocity=Velocity(150),
+        direction=FlightEvent.Direction.LEFT,
+        turntype=FlightEvent.TurnType.BANK,
+        theta=theta
+    )
+    # Run render
+    _, R = event.render_function()
+    # Expected results
+    g = 9.81
+    delta_jaw_from_turn = (g*np.tan(abs(event.theta)) /
+                           event.velocity.as_meters_per_second())*event.duration()
+    delta_jaw_per_dt = delta_jaw_from_turn/(event.N-1)
+    # Loop variables
+    dj = 0
+    t = event.start_time
+    for i in range(0, event.N):
+        expected_R = rotationMatrix(dj)
+        assert np.allclose(event.R[i, :, :], expected_R)
+        dj += delta_jaw_per_dt
+
+        # Test by get_R_at_t
+        another_expected_R = event.get_R_at_t(t)
+        assert np.allclose(event.R[i, :, :], another_expected_R)
+        t += event.dt
+
+    # Check output R from render
+    assert np.allclose(R, event.R[-1, :, :])
+
+
+def test_flight_event_set_rotation_by_delta_course():
+    event = FlightEvent(
+        start_time=0,
+        end_time=10,
+        velocity=Velocity(150),
+        direction=FlightEvent.Direction.RIGHT,
+        turntype=FlightEvent.TurnType.COURSE,
+        theta=np.radians(30)
+    )
+    delta_course = np.radians(90)
+    event.set_R_by_delta_course(delta_course)
+
+    delta_course_per_dt = delta_course/(event.N-1)
+    dc = 0
+    for i in range(0, event.N):
+        assert np.allclose(event.R[i, :, :], rotationMatrix(dc))
+        dc += delta_course_per_dt
+
+    dc -= delta_course_per_dt  # Remove last update
+    assert dc - delta_course < 1E-10

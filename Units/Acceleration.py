@@ -2,40 +2,45 @@ from enum import IntEnum
 import math
 import numpy as np
 
+
 class Acceleration():
     """Wraps common acceleration units and provides conversion methods."""
 
-    class Type(IntEnum):
+    MS2_TO_FTS_FACTOR = 0.3048
+
+    class Unit(IntEnum):
         """Unit of acceleration."""
         MS2 = 0
         FTS = 1
 
+        def __str__(self):
+            return self.name.lower()
 
-    def __init__(self, acceleration: float, atype: Type=Type.MS2):
+    def __init__(self, acceleration: float, atype: Unit = Unit.MS2):
         """
         Initializes an `Acceleration` object with the given acceleration.
 
         Args:
             acceleration (float): The acceleration of the object.
         """
-        self.atype = atype
-        self.acceleration = acceleration
+        self.unit = atype
+        self.value = acceleration
 
     def as_meters_per_second_squared(self) -> float:
         """
         Return the acceleration in meters per second squared.
         """
-        if self.atype == Acceleration.Type.MS2:
-            return self.acceleration
-        return self.acceleration * 0.3048
+        if self.unit == Acceleration.Unit.MS2:
+            return self.value
+        return self.value * self.MS2_TO_FTS_FACTOR
 
     def as_feet_per_second_squared(self) -> float:
         """
         Return the acceleration in feet per second squared.
         """
-        if self.atype == Acceleration.Type.FTS:
-            return self.acceleration
-        return self.acceleration / 0.3048
+        if self.unit == Acceleration.Unit.FTS:
+            return self.value
+        return self.value / self.MS2_TO_FTS_FACTOR
 
     def as_vector(self) -> np.ndarray:
         """

@@ -1,0 +1,31 @@
+{
+    "version": "2.0.0",
+    "command": "rebuild",
+    "tasks": [
+        {
+            "type": "shell",
+            "label": "rebuild resources",
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "linux": {
+                "command": "pyrcc5",
+                "args": [
+                    "resources.qrc",
+                    "-o",
+                    "resources.py"
+                ],
+            },
+            "windows": {
+                "command": "c:\\OSGeo4W\\OSGeo4W.bat",
+                "args": [
+                    "pyrcc5.exe",
+                    "resources.qrc",
+                    "-o",
+                    "resources.py"
+                ],
+            },
+        }
+    ]
+}

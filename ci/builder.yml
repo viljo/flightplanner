@@ -9,6 +9,5 @@ build-image:
   variables:
     IMAGE_TAG: "latest"
   script:
-    - docker login registry.gitlab.com
-    - docker build -t $CI_REGISTRY_IMAGE:$IMAGE_TAG ci
-    - docker push $CI_REGISTRY_IMAGE:$IMAGE_TAG
+    - chmod +x scripts/docker_push.sh
+    - scripts/docker_push.sh

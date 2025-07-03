@@ -28,17 +28,15 @@ def sample_path() -> FlightPath:
 @pytest.fixture
 def sample_empty_path_handler(sample_path: FlightPath, valid_layer: QgsVectorLayer) -> FlightPathHandler:
     h = FlightPathHandler()
-    h.set_current_id(valid_layer.id())
-    h.add_path(sample_path)
+    h.add_path(valid_layer.id(), sample_path)
     return h
 
 
 @pytest.fixture
 def sample_path_handler(sample_event: FlightEvent, sample_path: FlightPath, valid_layer: QgsVectorLayer) -> FlightPathHandler:
     h = FlightPathHandler()
-    h.set_current_id(valid_layer.id())
-    h.add_path(sample_path)
-    h.add_event(sample_event)
+    h.add_path(valid_layer.id(), sample_path)
+    h.add_event(valid_layer.id(), sample_event)
     return h
 
 
@@ -70,17 +68,17 @@ def valid_layer() -> QgsVectorLayer:
 
 
 @pytest.fixture
-def valid_timeline(sample_timeline: FlightEventTimeline, sample_path_handler: FlightPathHandler) -> FlightEventTimeline:
-    sample_timeline.render(sample_path_handler.currentId,
-                           sample_path_handler.paths())
+def valid_timeline(sample_timeline: FlightEventTimeline, valid_layer: QgsVectorLayer, sample_path_handler: FlightPathHandler) -> FlightEventTimeline:
+    sample_timeline.render(valid_layer.id(),
+                           sample_path_handler.paths(valid_layer.id()))
     return sample_timeline
 
 
 @pytest.fixture
-def valid_timeline_two_events(concurring_sample_event: FlightEvent, sample_path_handler: FlightPathHandler, sample_timeline: FlightEventTimeline) -> FlightEventTimeline:
-    sample_path_handler.add_event(concurring_sample_event)
-    sample_timeline.render(sample_path_handler.currentId,
-                           sample_path_handler.paths())
+def valid_timeline_two_events(concurring_sample_event: FlightEvent, valid_layer: QgsVectorLayer, sample_path_handler: FlightPathHandler, sample_timeline: FlightEventTimeline) -> FlightEventTimeline:
+    sample_path_handler.add_event(valid_layer.id(), concurring_sample_event)
+    sample_timeline.render(valid_layer.id(),
+                           sample_path_handler.paths(valid_layer.id()))
     return sample_timeline
 
 
@@ -109,54 +107,54 @@ def test_flight_event_timeline_init(qapp, sample_timeline):
     assert isinstance(sample_timeline, FlightEventTimeline)
 
 
-def test_flight_event_timeline_event_added_after_refresh(qapp, valid_timeline: FlightEventTimeline, sample_path_handler: FlightPathHandler):
+def test_flight_event_timeline_event_added_after_refresh(qapp, valid_layer: QgsVectorLayer, valid_timeline: FlightEventTimeline, sample_path_handler: FlightPathHandler):
     assert len(valid_timeline.timeline_view.events()) == 1
-    assert len(sample_path_handler.path()) == len(
+    assert len(sample_path_handler.path(valid_layer.id())) == len(
         valid_timeline.timeline_view.events())
 
 
-def test_flight_event_timeline_event_removed_after_refresh(qapp, valid_timeline: FlightEventTimeline, sample_event: FlightEvent, sample_path_handler: FlightPathHandler):
-    sample_path_handler.remove_event(sample_event)
+def test_flight_event_timeline_event_removed_after_refresh(qapp,  valid_layer: QgsVectorLayer, valid_timeline: FlightEventTimeline, sample_event: FlightEvent, sample_path_handler: FlightPathHandler):
+    sample_path_handler.remove_event(valid_layer.id(), sample_event)
     assert len(valid_timeline.timeline_view.events()) == 1
-    valid_timeline.render(sample_path_handler.currentId,
-                          sample_path_handler.paths())
-    assert len(valid_timeline.timeline_view.events()) == 1
-
-
-def test_flight_event_timeline_remove_empty_event_does_nothing(qapp, valid_timeline: FlightEventTimeline, sample_path_handler: FlightPathHandler):
-    assert len(valid_timeline.timeline_view.events()) == 1
-    sample_path_handler.remove_event(None)
-    valid_timeline.render(sample_path_handler.currentId,
-                          sample_path_handler.paths())
+    valid_timeline.render(valid_layer.id(),
+                          sample_path_handler.paths(valid_layer.id()))
     assert len(valid_timeline.timeline_view.events()) == 1
 
 
-def test_flight_event_timeline_remove_non_existent_event_does_nothing(qapp, valid_timeline: FlightEventTimeline, sample_path_handler: FlightPathHandler):
-    sample_path_handler.remove_event(FlightEvent(0, 5))
-    valid_timeline.render(sample_path_handler.currentId,
-                          sample_path_handler.paths())
+def test_flight_event_timeline_remove_empty_event_does_nothing(qapp,  valid_layer: QgsVectorLayer, valid_timeline: FlightEventTimeline, sample_path_handler: FlightPathHandler):
+    assert len(valid_timeline.timeline_view.events()) == 1
+    sample_path_handler.remove_event(valid_layer.id(), None)
+    valid_timeline.render(valid_layer.id(),
+                          sample_path_handler.paths(valid_layer.id()))
     assert len(valid_timeline.timeline_view.events()) == 1
 
 
-def test_flight_event_timeline_remove_event_removes_event(qapp, valid_timeline: FlightEventTimeline, sample_event: FlightEvent, sample_path_handler: FlightPathHandler):
-    sample_path_handler.remove_event(sample_event)
-    valid_timeline.render(sample_path_handler.currentId,
-                          sample_path_handler.paths())
+def test_flight_event_timeline_remove_non_existent_event_does_nothing(qapp, valid_layer: QgsVectorLayer, valid_timeline: FlightEventTimeline, sample_path_handler: FlightPathHandler):
+    sample_path_handler.remove_event(valid_layer.id(), FlightEvent(0, 5))
+    valid_timeline.render(valid_layer.id(),
+                          sample_path_handler.paths(valid_layer.id()))
     assert len(valid_timeline.timeline_view.events()) == 1
 
 
-def test_flight_event_timeline_render_empty_path_does_nothing(qapp, sample_timeline: FlightEventTimeline, sample_empty_path_handler: FlightPathHandler):
-    sample_timeline.render(sample_empty_path_handler.currentId,
-                           sample_empty_path_handler.paths())
+def test_flight_event_timeline_remove_event_removes_event(qapp, valid_layer: QgsVectorLayer, valid_timeline: FlightEventTimeline, sample_event: FlightEvent, sample_path_handler: FlightPathHandler):
+    sample_path_handler.remove_event(valid_layer.id(), sample_event)
+    valid_timeline.render(valid_layer.id(),
+                          sample_path_handler.paths(valid_layer.id()))
+    assert len(valid_timeline.timeline_view.events()) == 1
+
+
+def test_flight_event_timeline_render_empty_path_does_nothing(qapp, valid_layer: QgsVectorLayer, sample_timeline: FlightEventTimeline, sample_empty_path_handler: FlightPathHandler):
+    sample_timeline.render(valid_layer.id(),
+                           sample_empty_path_handler.paths(valid_layer.id()))
     assert len(sample_timeline.timeline_view.events()) == 1
 
 
-def test_timeline_event_click_changes_color(qapp, valid_timeline: FlightEventTimeline, sample_path_handler: FlightPathHandler, sample_path: FlightPath, sample_event: FlightEvent):
+def test_timeline_event_click_changes_color(qapp, valid_layer: QgsVectorLayer, valid_timeline: FlightEventTimeline, sample_path_handler: FlightPathHandler, sample_path: FlightPath, sample_event: FlightEvent):
     # Setup
-    valid_timeline.render(sample_path_handler.currentId,
-                          sample_path_handler.paths())
+    valid_timeline.render(valid_layer.id(),
+                          sample_path_handler.paths(valid_layer.id()))
 
-    assert sample_path_handler.path() == sample_path
+    assert sample_path_handler.path(valid_layer.id()) == sample_path
 
     view = valid_timeline.timeline_view
     event_block = view.events()[0]
@@ -454,13 +452,13 @@ class TestQgisInterface:
         dt.render(layer)
         assert layer.dataProvider() is None
 
-    def test_render_path_no_events(self, qgis_iface, valid_layer, sample_event, sample_path_handler):
-        sample_path_handler.remove_event(sample_event)
+    def test_render_path_no_events(self, qgis_iface, valid_layer: QgsVectorLayer, sample_event, sample_path_handler: FlightPathHandler):
+        sample_path_handler.remove_event(valid_layer.id(), sample_event)
         dt = CurveDrawingTool(qgis_iface, sample_path_handler)
         dt.render(valid_layer)
-        assert valid_layer.dataProvider().featureCount() == 2
+        assert valid_layer.dataProvider().featureCount() == 2    # type: ignore
 
     def test_flight_event_timeline_render_path_with_events_renders_events(self, qgis_iface, valid_layer: QgsVectorLayer, sample_path_handler: FlightPathHandler):
         dt = CurveDrawingTool(qgis_iface, sample_path_handler)
         dt.render(valid_layer)
-        assert valid_layer.dataProvider().featureCount() == 16
+        assert valid_layer.dataProvider().featureCount() == 16    # type: ignore

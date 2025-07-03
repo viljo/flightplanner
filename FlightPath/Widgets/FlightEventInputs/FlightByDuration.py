@@ -12,6 +12,8 @@ from FlightPath.Widgets.Components.PlanarDirectionInput import PlanarDirectionIn
 from FlightPath.Widgets.Components.FlightEventAddonInput import FlightEventAddonInput
 from FlightPath.Widgets.Components.EventActiveCheckBox import EventActiveCheckBox
 
+import numpy as np
+
 
 class FlightByDuration(FlightEventInput):
     """A form for inputting FlightByDuration by start and end times."""
@@ -44,11 +46,11 @@ class FlightByDuration(FlightEventInput):
 
         self.delta_velocity = VelocityInput(0)
 
-        form_layout.addRow("Start Time:", self.start_time_input)
-        form_layout.addRow("End Time:", self.end_time_input)
-        form_layout.addRow("Planar direction:", self.planar_direction)
-        form_layout.addRow("Elevation direction:", self.elevation_direction)
-        form_layout.addRow("Velocity change:", self.delta_velocity)
+        form_layout.addRow("Start Time", self.start_time_input)
+        form_layout.addRow("End Time", self.end_time_input)
+        form_layout.addRow("Planar direction", self.planar_direction)
+        form_layout.addRow("Elevation direction", self.elevation_direction)
+        form_layout.addRow("Velocity change", self.delta_velocity)
 
         form_layout.addRow("Addon", self.addon_option)
 
@@ -104,8 +106,9 @@ class FlightByDuration(FlightEventInput):
             self.end_time_input.setText(str(event.end_time))
             self.end_time_input.setEnabled(True)
 
-            if event.theta != 0:
-                self.planar_direction.set_input(event.theta, event.direction)
+            if event.direction != FlightEvent.Direction.NONE:
+                self.planar_direction.set_input(
+                    event.theta, event.get_course_change(), event.direction, event.turntype)
                 self.update_elevation_direction(event.direction)
             elif event.delta_elevation != 0:
                 self.update_planar_direction(event.direction)
@@ -120,10 +123,61 @@ class FlightByDuration(FlightEventInput):
                 PanelButtons.Buttons.REMOVE, True)
         else:
             self.__clear__()
+            return
+        if event.etype != FlightEvent.Type.BY_DURATION:
+            return
+
+        if event == self.current_event:
+            return
+
+        self.current_event = event
+        self.start_time_input.setText(str(event.start_time))
+        self.start_time_input.setEnabled(True)
+        self.end_time_input.setText(str(event.end_time))
+        self.end_time_input.setEnabled(True)
+
+        if event.theta != 0:
+            self.planar_direction.set_input(event.theta, event.get_course_change(), event.direction, event.turntype)
+            self.update_elevation_direction(event.direction)
+        elif event.delta_elevation != 0:
+            self.update_planar_direction(event.direction)
+            self.elevation_direction.set_input(
+                event.delta_elevation, event.direction)
+        elif not event.delta_velocity.is_zero():
+            self.update_directions()
+            self.delta_velocity.set_input(event.delta_velocity)
+        self.addon_option.set_addon(event.addon)
+        self.panel_buttons.set_update_text()
+        self.panel_buttons.set_buttons_visible(
+            PanelButtons.Buttons.REMOVE, True)
 
     def refresh(self):
         """Refresh the form to its initial state."""
         self.__clear__()
+
+    def prefill_event_time_before(self, event: FlightEvent):
+        super().prefill_event_time_before(event)
+        if event.isT0():
+            self.end_time_input.setText(str(event.start_time))
+            self.end_time_input.setEnabled(False)
+        elif event.isInPositiveTimeDomain():
+            self.start_time_input.setText(str(event.start_time))
+            self.start_time_input.setEnabled(False)
+        else:
+            self.end_time_input.setText(str(event.start_time))
+            self.end_time_input.setEnabled(False)
+
+    def prefill_event_time_after(self, event: FlightEvent):
+        super().prefill_event_time_after(event)
+        if event.isT0():
+            self.start_time_input.setText(str(event.end_time))
+            self.start_time_input.setEnabled(False)
+        elif event.isInPositiveTimeDomain():
+            self.start_time_input.setText(str(event.end_time))
+            self.start_time_input.setEnabled(False)
+        else:
+            self.end_time_input.setText(str(event.end_time))
+            self.end_time_input.setEnabled(False)
 
     def __cancelled(self):
         """Callback for when cancel button is clicked."""
@@ -159,15 +213,16 @@ class FlightByDuration(FlightEventInput):
             delta_elevation, elevation_direction = self.elevation_direction.direction()
             direction = elevation_direction if elevation_direction != FlightEvent.Direction.NONE else planar_direction
             delta_velocity = self.delta_velocity.velocity()
-            new_event = FlightEvent(start_time,
-                                    end_time,
-                                    Velocity(1),
-                                    direction,
-                                    addon,
-                                    banking_angle,
-                                    FlightEvent.Type.BY_DURATION,
-                                    delta_elevation,
-                                    delta_velocity
+            new_event = FlightEvent(start_time=start_time,
+                                    end_time=end_time,
+                                    velocity=Velocity(1),
+                                    direction=direction,
+                                    turntype=self.planar_direction.turn_type(),
+                                    addon=addon,
+                                    theta=np.radians(banking_angle),
+                                    etype=FlightEvent.Type.BY_DURATION,
+                                    delta_elevation=delta_elevation,
+                                    delta_velocity=delta_velocity
                                     )
         except (AssertionError, ValueError) as e:
             super().event_input_failed.emit(Qgis.MessageLevel.Warning, str(e))

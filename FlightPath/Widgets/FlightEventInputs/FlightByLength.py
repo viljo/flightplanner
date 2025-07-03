@@ -70,6 +70,13 @@ class FlightByLength(FlightEventInput):
         """Refresh the form to its initial state."""
         self.__clear__()
 
+    def prefill_event_time_before(self, event: FlightEvent):
+        """Prefill the form with the given event."""
+        super().prefill_event_time_before(event)
+
+    def prefill_event_time_after(self, event: FlightEvent):
+        super().prefill_event_time_after(event)
+
     def load_event(self, event: FlightEvent | None = None):
         """Load an existing event into the form for editing, or clear for new event."""
         if not event:
@@ -77,7 +84,11 @@ class FlightByLength(FlightEventInput):
             return
         if event.etype != FlightEvent.Type.BY_LENGTH:
             return
-        self.planar_direction.set_input(event.theta, event.direction)
+
+        if event == self.current_event:
+            return
+
+        self.planar_direction.set_input(event.theta, event.get_course_change(), event.direction, event.turntype)
         self.length_input.setText(str(event.length()))
         self.current_event = event
 

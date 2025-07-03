@@ -1,8 +1,10 @@
 from qgis.PyQt.QtGui import (QIntValidator)
 from qgis.PyQt.QtCore import (pyqtSignal)
 from qgis.PyQt.QtWidgets import (QHBoxLayout, QRadioButton, QFormLayout,
-                                 QLineEdit, QButtonGroup)
+                                 QButtonGroup)
 from FlightPath import FlightEvent
+from FlightPath.Widgets.Components.DistanceInput import DistanceInput
+from Units.Distance import Distance
 
 
 class ElevationDirectionInput(QFormLayout):
@@ -29,10 +31,8 @@ class ElevationDirectionInput(QFormLayout):
         self.button_group.addButton(self.no_turn)
         self.button_group.addButton(self.down_turn)
 
-        self.elevation_change_input = QLineEdit()
-        self.elevation_change_input.setMaxLength(5)
-        self.elevation_change_input.setValidator(QIntValidator(-10000, 10000))
-        self.elevation_change_input.setText("0")
+        self.elevation_change_input = DistanceInput(
+            QIntValidator(-10000, 10000))
 
         self.radio_button_layout = QHBoxLayout()
         self.radio_button_layout.addWidget(self.up_turn)
@@ -46,34 +46,29 @@ class ElevationDirectionInput(QFormLayout):
         self.button_group.idClicked.connect(self.__update_direction)
 
         self.no_turn.setChecked(True)
-        self.addRow("Type:", self.radio_button_layout)
-        self.addRow("Elevation change [m]:", self.elevation_change_input)
+        self.addRow("Type", self.radio_button_layout)
+        self.addRow("Elevation change", self.elevation_change_input)
 
     def __update_direction(self, id):
         """Callback for radio button clicks."""
         turnSelected = id != FlightEvent.Direction.NONE
-        self.elevation_change_input.setEnabled(turnSelected)
+        self.elevation_change_input.set_enabled(turnSelected)
         if not turnSelected:
             self.elevation_change_input.clear()
         self.selectionChanged.emit(FlightEvent.Direction(id))
 
-    def direction(self) -> tuple[int, FlightEvent.Direction]:
+    def direction(self) -> tuple[Distance, FlightEvent.Direction]:
         """
         Return the elevation change direction of the input.
         Returns:
             tuple[int, FlightEvent.Direction]: The direction and elevation change of the input.
         """
-        if self.elevation_change_input.text() == "":
-            return (0, FlightEvent.Direction.NONE)
-        if not self.elevation_change_input.isEnabled():
-            return (0, FlightEvent.Direction.NONE)
+        return (self.elevation_change_input.get_distance(), FlightEvent.Direction(self.button_group.checkedId()))
 
-        return (int(self.elevation_change_input.text()), FlightEvent.Direction(self.button_group.checkedId()))
-
-    def set_input(self, value: int, direction: FlightEvent.Direction) -> None:
+    def set_input(self, distance: Distance, direction: FlightEvent.Direction) -> None:
         """Set the input value and direction of the ElevationDirectionInput widget."""
         self.set_direction(direction)
-        self.elevation_change_input.setText(str(value))
+        self.elevation_change_input.set_distance(distance)
 
     def set_direction(self, direction: FlightEvent.Direction) -> None:
         """
@@ -84,7 +79,7 @@ class ElevationDirectionInput(QFormLayout):
 
     def clear(self):
         """Resets the state of the ElevationDirectionInput widget to its default state."""
-        self.set_input(0, FlightEvent.Direction.NONE)
+        self.set_input(Distance(0), FlightEvent.Direction.NONE)
         self.setEnabled(True)
         self.elevation_change_input.setEnabled(False)
 

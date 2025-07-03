@@ -31,7 +31,7 @@ class FlightEventBlock(QGraphicsRectItem):
         self.update_color()
         self.setAcceptHoverEvents(True)
         angleStr = f" Angle: {degrees(self.event.theta):.2f}," if self.event.theta else ""
-        self.tooltip = f"{self.event.duration()}s, {FlightEvent.Direction(self.event.direction)},{angleStr} Addon: {self.event.addon.option} g-force: {round(self.event.load_factor()[2][0],2)}"
+        self.tooltip = f"{self.event.duration()}s, {FlightEvent.Direction(self.event.direction)},{angleStr} Addon: {self.event.addon.option} g-force: {round(self.event.load_factor()[2][0], 2)}"
         self.setToolTip(self.tooltip)
 
         self.popup_width = 15
@@ -127,7 +127,7 @@ class FlightEventPopupBlock(QGraphicsRectItem):
         stop_color,
         parent,
         popup_side: PopupSide,
-        svg_path='FlightPath/Widgets/plus.svg'
+        svg_path=':/icons/plus.svg'
     ):
         super().__init__(x, y, width, height, parent)
         self.popup_side = popup_side

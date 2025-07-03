@@ -24,7 +24,7 @@ def test_straight_then_30_degree_to_the_left():
     path.add_event(FlightEvent(
         0, 20, direction=FlightEvent.Direction.NONE, theta=0))
     path.add_event(FlightEvent(
-        20, 30, direction=FlightEvent.Direction.LEFT, theta=20))
+        20, 30, direction=FlightEvent.Direction.LEFT, turntype=FlightEvent.TurnType.BANK, theta=np.radians(20)))
     path.add_event(FlightEvent(
         30, 100, direction=FlightEvent.Direction.NONE, theta=0))
 

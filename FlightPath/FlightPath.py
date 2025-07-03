@@ -7,9 +7,11 @@ from FlightPath.TrackSymbolizer import TrackSymbolizer, TrackType
 from FlightPath.TrackSymbolizer import TrackType
 from qgis.core import QgsLineString, QgsPoint
 from Units.Velocity import Velocity
-from Units import Position
+from Units import Acceleration, Position
 from FlightPath.FlightEvent import FlightEvent
 from .curve_calculations import rotationMatrix
+from FlightPath.FlightRelation import FlightRelation
+import math
 
 
 class FlightPath():
@@ -22,7 +24,7 @@ class FlightPath():
     def __init__(self,
                  initial_position: np.ndarray,
                  initial_velocity: Velocity,
-                 heading: float | None = None,
+                 course: float | None = None,
                  inclination: float | None = None,
                  path_type: TrackType = TrackType.TARGET
                  ):
@@ -53,12 +55,15 @@ class FlightPath():
         self.initial_position = initial_position
         self.initial_velocity = initial_velocity
 
-        if heading is None:
-            heading = 0
-        self.R = rotationMatrix(heading + np.radians(90), inclination)
+        if course is None:
+            course = 0
+        added_angle = np.radians(90)
+        self.R = rotationMatrix(-course + np.radians(90), inclination)
         self.positive_flight_events: list[FlightEvent] = []
         self.negative_flight_events: list[FlightEvent] = []
         self.ptype = path_type
+        self.is_wind_corrected = False
+        self.wind_correction_vector = np.array([0, 0, 0])
 
     def events(self) -> list[FlightEvent]:
         """
@@ -94,14 +99,17 @@ class FlightPath():
 
         previous_event_last_position = self.initial_position
         previous_event_rotation = self.R
+        previous_event_velocity = self.initial_velocity
 
         # The negative flight events are rendered from (0,0,0) with no inital rotataion so that the rotation
-        # can be applied after moving the endpoint of the curve to (0,0,0). The initail point is then added to
+        # can be applied after moving the endpoint of the curve to (0,0,0). The initial point is then added to
         # translate the curve
+
         for event in self.negative_flight_events:
             # Render all the events at (0,0) with no initial rotation
             event.set_initial_position(np.zeros((3, 1)))
-            event.R = np.eye(3)
+            event.set_initial_rotation(np.eye(3))
+            event.velocity = previous_event_velocity
             x, R = event.render_function()
             # Update R
             R = np.transpose(R)@previous_event_rotation
@@ -113,9 +121,14 @@ class FlightPath():
                 # Add initial position
                 x[:, i] = x[:, i] + previous_event_last_position.reshape((3,))
 
+                # Update R in every step
+                event.R[i, :, :] = np.transpose(
+                    event.R[i, :, :])@previous_event_rotation
+
             # Update initial position and rotation of the event
             event.set_initial_position(x[:, 0].reshape((3, 1)))
-            event.R = R
+            event.set_initial_rotation(R)
+            previous_event_velocity = event.end_velocity()
             # Add to list
             position_and_rotations.insert(0, (x, previous_event_rotation))
             # Update variables for next loop
@@ -125,17 +138,21 @@ class FlightPath():
         # Update variables for
         previous_event_last_position = self.initial_position
         previous_event_rotation = self.R
+        previous_event_velocity = self.initial_velocity
         # For the positive events, the rotation can be applied and kept track of during rendering
         for event in self.positive_flight_events:
             # Set initial conditions and render
             event.set_initial_position(previous_event_last_position)
-            event.R = previous_event_rotation
+            event.set_initial_rotation(previous_event_rotation)
+            event.velocity = previous_event_velocity
+
             x, R = event.render_function()
             # Update variables
             previous_event_rotation = R
             previous_event_last_position = x[:, -1].reshape((3, 1))
             # Add to list
             position_and_rotations.append((x, R))
+            previous_event_velocity = event.end_velocity()
 
         return position_and_rotations
 
@@ -189,7 +206,7 @@ class FlightPath():
         update_times(self.positive_flight_events, event, -event.duration())
         update_times(self.negative_flight_events, event, event.duration())
         return True
-
+    
     def add_event(self, new_event: FlightEvent):
         """
         Add FlightEvent to FlightPath.
@@ -277,6 +294,8 @@ class FlightPath():
                     self.negative_flight_events[i].end_time -= new_event.duration()
                     self.negative_flight_events[i].velocity = self.negative_flight_events[i-1].end_velocity()
 
+        new_event.get_theta()
+
     def to_dict(self) -> dict:
         """
         Converts the FlightPath to a JSON dictionary.
@@ -306,6 +325,17 @@ class FlightPath():
     def __getitem__(self, index):
         """Return the flight event at the specified index."""
         return self.events()[index]
+
+    def __eq__(self, value: object) -> bool:
+        if not isinstance(value, FlightPath):
+            return False
+        return (np.allclose(self.initial_position, value.initial_position)
+                and self.initial_velocity == value.initial_velocity
+                and np.allclose(self.R, value.R)
+                and self.ptype == value.ptype)
+
+    def __ne__(self, value: object) -> bool:
+        return not self.__eq__(value)
 
     @classmethod
     def from_dict(cls, json_data: dict) -> 'FlightPath':
@@ -344,3 +374,30 @@ class FlightPath():
                 fp.add_event(event)
 
         return fp
+
+    def get_flight_path_from_relation(self, relation: FlightRelation|None):
+        """ Generates a new FlightPath from a FlightRelation.
+        
+            Computes the new position, direction and velocity of the new FlightPath.
+        Returns:
+            FlightPath: A new FlightPath genrated by self and the FightRelation or self if input is None
+        Raises:
+            TypeError: If the relation object is not a `FlightRelation`, or `None`.
+        """
+        if relation is None:
+            return self
+        if isinstance(relation, FlightRelation):
+    
+            initial_position = self.initial_position + self.R @ relation.translation_vector()
+            initial_velocity = self.initial_velocity + relation.velocity()
+
+            path = FlightPath(
+                initial_position,
+                initial_velocity,
+                path_type=self.ptype,
+            )
+            path.R = self.R @ relation.rotation()
+            return path
+        else:
+            raise TypeError(
+                "Relation is not FligtRelation or None")

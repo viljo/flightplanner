@@ -1,5 +1,9 @@
 <RCC>
-    <qresource prefix="/plugins/impex" >
-        <file>icon.png</file>
+    <qresource prefix="/icons" >
+        <file alias="flightplanner.png">resources/icons/icon.png</file>
+        <file alias="plus.svg">resources/icons/plus.svg</file>
+        <file alias="new.png">resources/icons/new.png</file>
+        <file alias="import.png">resources/icons/import.png</file>
+        <file alias="export.png">resources/icons/export.png</file>
     </qresource>
 </RCC>
