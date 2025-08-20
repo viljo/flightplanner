@@ -87,6 +87,8 @@ class CurveDrawingTool(QgsMapTool):
         self.path_editor.path_changed.connect(self.__modify_path)
         self.path_editor.path_input_failed.connect(
             self.__write_log_message__)
+        self.path_editor.relation_input_failed.connect(
+            self.__write_log_message__)
 
         self.path_editor.relatedPathChanged.connect(self.__onRelationChanged)
 
@@ -312,7 +314,7 @@ class CurveDrawingTool(QgsMapTool):
             Note:
                 Will modify the `path` in the `flight_manager`.
             """
-            child_path = parent_path - relation
+            child_path = parent_path.get_flight_path_from_relation(relation)
             child_id = relation.id
             assert self.flight_manager is not None, "Flight manager must be initialized."
             if child_path == self.flight_manager.path(child_id):
