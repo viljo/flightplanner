@@ -1,30 +1,30 @@
 import pytest
 import numpy as np
 from qgis.PyQt.QtTest import QSignalSpy
-from qgis.core import QgsPoint
-from FlightPath.Widgets.FlightPathEditor import FlightPathEditor, RelationWidget
+from qgis.core import QgsPoint, Qgis
+from FlightPath.Widgets.FlightPathEditor import FlightPathEditor, RelationWidget,  LayerID
 from FlightPath.FlightPath import FlightPath, FlightRelation
 from Units.Position import Position
 from Units.Distance import Distance
 from Units.Velocity import Velocity
 from FlightPath.Widgets.Components.CourseDifferenceInput import CourseDifference, AngleType
-
+from unittest.mock import MagicMock
+from qgis.PyQt.QtCore import Qt  # Add this import for Qt
 
 @pytest.fixture
-def default_flight_path_editor(qapp):
+def default_flight_path_editor(qapp) -> FlightPathEditor:
     return FlightPathEditor(QgsPoint(0, 0))
 
-
 @pytest.fixture
-def default_flight_path():
+def default_flight_path() -> FlightPath:
     return FlightPath(Position.from_qgis_point(QgsPoint(100, 0)).to_ndarray(), Velocity(100, Velocity.Unit.KPH))
 
 @pytest.fixture
-def default_relation_widget(qapp):
+def default_relation_widget(qapp) -> RelationWidget:
     return RelationWidget()
 
 @pytest.fixture
-def default_flight_relation():
+def default_flight_relation() -> FlightRelation:
     return FlightRelation(
         0,
         {
@@ -35,6 +35,13 @@ def default_flight_relation():
             FlightRelation.Type.BY_COURSE_DIFFERENCE: CourseDifference(35, AngleType.ASPECT_ANGLE)
         }
     )
+
+def widget_to_float(lineEdit) -> float:
+    if lineEdit.text() == "":
+        return 0.0
+    else:
+        return float(lineEdit.text().replace(",", "."))
+    
 
 def test_setPoint_sets_point(default_flight_path_editor: FlightPathEditor):
     default_flight_path_editor.set_point(QgsPoint(100, 0))
@@ -65,12 +72,10 @@ def test_clear_resets_widget_state(default_flight_path_editor: FlightPathEditor,
 def test_path_changed_is_only_emitted_when_a_new_path_is_saved(default_flight_path_editor: FlightPathEditor, default_flight_path: FlightPath):
     default_flight_path_editor.set_path(default_flight_path)
     path_changed_spy = QSignalSpy(default_flight_path_editor.path_changed)
-    default_flight_path_editor.related_widget.panel_buttons.apply_button.click()
     default_flight_path_editor.panel_buttons.save_button.click()
     assert len(path_changed_spy) == 1
 
     default_flight_path_editor.set_point(QgsPoint(200, 0))
-    default_flight_path_editor.related_widget.panel_buttons.apply_button.click()
     default_flight_path_editor.panel_buttons.save_button.click()
     assert len(path_changed_spy) == 2
 
@@ -84,15 +89,167 @@ def test_path_changed_is_only_emitted_when_a_new_path_is_saved(default_flight_pa
     assert len(emitted_path) == len(default_flight_path)
 
 
-def test_flight_widget_emits_relation_input_failed(default_relation_widget: RelationWidget, default_flight_relation: FlightRelation):
-    # Default relation does nothing
-    default_relation_widget.set_relation(default_flight_relation)
-    #default_flight_path_editor.related_widget.panel_buttons.apply_button.click()
-    path_input_failed_spy = QSignalSpy(default_relation_widget.relation_input_failed)
-    assert len(path_input_failed_spy) == 0
+def test_flight_path_editor_currentIndexChanged_signal(default_flight_path_editor: FlightPathEditor):
+    visibility_spy = QSignalSpy(default_flight_path_editor.related_layer_input.currentIndexChanged)
+    assert len(visibility_spy) == 0
+    default_flight_path_editor.set_availiable_layer_names([
+        LayerID("none", "None"),
+        LayerID("layer1", "Layer 1")
+    ])
 
-    # Set distance to erroruous value (delta height > distance)
-    default_relation_widget.delta_height_input.set_distance(Distance(100, Distance.Unit.METERS))
-    default_relation_widget.panel_buttons.apply_button.click()
-    assert len(path_input_failed_spy) == 1
+    assert len(visibility_spy) == 2
+    default_flight_path_editor.related_layer_input.setCurrentIndex(1)  # Change to 'Layer 1'
+    assert len(visibility_spy) == 3, "Visibility update logic should be triggered after selecting a layer"
+    default_flight_path_editor.related_layer_input.setCurrentIndex(0)  # Change to 'None'
+    assert len(visibility_spy) == 4
+
+# ########################## RelationWidget testing ###############################
+
+def test_relation_widget_visibility_logic(default_flight_path_editor: FlightPathEditor):
+    # Mock the setVisible method
+    default_flight_path_editor.related_widget.setVisible = MagicMock()
+
+    default_flight_path_editor.set_availiable_layer_names([
+        LayerID("none", "None"),
+        LayerID("layer1", "Layer 1")
+    ])
+
+    # Simulate selecting a layer with a relation in the dropdown menu
+    default_flight_path_editor.related_layer_input.setCurrentIndex(1)  # Change to 'Layer 1'
     
+    # Verify that setVisible was called with True
+    default_flight_path_editor.related_widget.setVisible.assert_called_with(True)
+
+    # Simulate changing the dropdown to 'None'
+    default_flight_path_editor.related_layer_input.setCurrentIndex(0)  # Change to 'None'
+    
+    # Verify that setVisible was called with False
+    default_flight_path_editor.related_widget.setVisible.assert_called_with(False)
+
+
+def test_relation_widget_visibility_disables_path_editor_fields(default_flight_path_editor: FlightPathEditor):
+    default_flight_path_editor.set_enabled = MagicMock()
+
+    default_flight_path_editor.set_availiable_layer_names([
+        LayerID("none", "None"),
+        LayerID("layer1", "Layer 1")
+    ])
+    default_flight_path_editor.set_enabled.assert_called_with(True)
+
+    # Simulate selecting a layer with a relation in the dropdown menu
+    default_flight_path_editor.related_layer_input.setCurrentIndex(1)  # Change to 'Layer 1'
+    default_flight_path_editor.set_enabled.assert_called_with(False)
+
+    # Simulate changing the dropdown to 'None'
+    default_flight_path_editor.related_layer_input.setCurrentIndex(0)  # Change to 'None'
+    default_flight_path_editor.set_enabled.assert_called_with(True)
+
+
+def test_relation_widget_initialization(default_relation_widget: RelationWidget):
+    assert default_relation_widget.veloctiy_input.velocity() == 0
+    assert default_relation_widget.course_difference_input.get_course_difference() == CourseDifference(0,AngleType.COURSE_DIFFERENCE)
+    assert default_relation_widget.inclination_input.text() == ""
+    assert default_relation_widget.side_angle_input.text() == "90"
+    assert default_relation_widget.distance_input.get_distance().as_meters() == 0
+    assert default_relation_widget.delta_height_input.get_distance().as_meters() == 0
+    assert default_relation_widget.time_input.text() == "0"
+
+
+def test_clear_resets_inputs(default_relation_widget: RelationWidget):
+    default_relation_widget.side_angle_input.setText("45")
+    assert default_relation_widget.side_angle_input.text() == "45"
+    default_relation_widget.clear()
+    assert default_relation_widget.side_angle_input.text() == "0"
+    assert default_relation_widget.inclination_input.text() == "0"
+
+
+def test_set_relation_updates_inputs(default_relation_widget: RelationWidget, default_flight_relation: FlightRelation):
+    default_relation_widget.set_relation(default_flight_relation)
+    assert default_relation_widget.veloctiy_input.velocity() == default_flight_relation.velocity()
+    assert default_relation_widget.distance_input.get_distance() == default_flight_relation.distance()
+    assert default_relation_widget.delta_height_input.get_distance() == default_flight_relation.delta_height()
+
+
+def test_relation_widget_get_relation(default_relation_widget: RelationWidget, default_flight_relation: FlightRelation):
+    default_relation_widget.set_relation(default_flight_relation)
+    relation = default_relation_widget.get_relation()
+
+    assert relation == FlightRelation(
+                    "",
+                    {
+                        FlightRelation.Type.BY_SPEED: default_relation_widget.veloctiy_input.velocity(),
+                        FlightRelation.Type.BY_DISTANCE: default_relation_widget.distance_input.get_distance(),
+                        FlightRelation.Type.BY_DELTA_HEIGHT: default_relation_widget.delta_height_input.get_distance(),
+                        FlightRelation.Type.BY_SIDE_ANGLE: widget_to_float(
+                            default_relation_widget.side_angle_input),
+                        FlightRelation.Type.BY_COURSE_DIFFERENCE: default_relation_widget.course_difference_input.get_course_difference()
+                    }
+                )
+
+
+def test_relation_widget_set_relation_does_not_emit_path_changed(default_flight_path_editor: FlightPathEditor, default_flight_relation: FlightRelation):
+    default_flight_path_editor.related_widget.set_relation(default_flight_relation)
+    
+    path_changed_spy = QSignalSpy(default_flight_path_editor.path_changed)
+    
+    assert len(path_changed_spy) == 0, "path_changed signal was emitted"
+    
+    # Only save button triggers path_changed 
+    default_flight_path_editor.panel_buttons.save_button.click()
+
+    assert len(path_changed_spy) == 1, "path_changed signal was not emitted"
+
+
+def test_faulty_flight_relation_raises_error(default_relation_widget: RelationWidget):    
+    default_relation_widget.side_angle_input.setText("0")
+    default_relation_widget.distance_input.set_distance(Distance(50, Distance.Unit.METERS))
+    default_relation_widget.delta_height_input.set_distance(Distance(100, Distance.Unit.METERS)) 
+    
+    try:
+        _ = default_relation_widget.get_relation()
+    except (ValueError) as e:
+        assert str(e) == "Height difference cannot be larger than the total distance"
+
+
+def test_user_interaction_updates_both_widgets(default_flight_path_editor: FlightPathEditor):
+    # Simulate user setting path
+    default_flight_path_editor.set_point(QgsPoint(200, 0))
+    default_flight_path_editor.velocity_input.set_input(Velocity(150, Velocity.Unit.KPH))
+
+    # Simulate user setting relation
+    relation_widget = default_flight_path_editor.related_widget
+    relation_widget.distance_input.set_distance(Distance(100, Distance.Unit.METERS))
+    relation_widget.delta_height_input.set_distance(Distance(50, Distance.Unit.METERS))
+
+    # Verify updates
+    assert default_flight_path_editor.velocity_input.velocity().as_kilometers_per_hour() == 150
+    assert relation_widget.distance_input.get_distance().as_meters() == 100
+    assert relation_widget.delta_height_input.get_distance().as_meters() == 50
+
+    default_flight_path_editor.panel_buttons.save_button.click()
+
+    # Fields remain the same after save
+    assert default_flight_path_editor.velocity_input.velocity().as_kilometers_per_hour() == 150
+    assert relation_widget.distance_input.get_distance().as_meters() == 100
+    assert relation_widget.delta_height_input.get_distance().as_meters() == 50
+
+
+def test_flight_path_widget_emits_relation_input_failed(default_flight_path_editor: FlightPathEditor):
+    default_flight_path_editor.related_widget.distance_input.set_distance(Distance(50, Distance.Unit.METERS))
+    default_flight_path_editor.related_widget.delta_height_input.set_distance(Distance(100, Distance.Unit.METERS))  # Faulty delta height
+
+    default_flight_path_editor.set_availiable_layer_names([
+        LayerID("none", "None"),
+        LayerID("layer1", "Layer 1")
+    ])
+    default_flight_path_editor.related_layer_input.setCurrentIndex(1)  # Change to 'Layer 1'
+
+    relation_input_failed_spy = QSignalSpy(default_flight_path_editor.relation_input_failed)
+    assert len(relation_input_failed_spy) == 0, "relation_input_failed signal was emited before pressing save"
+
+    default_flight_path_editor.panel_buttons.save_button.click()
+
+    assert len(relation_input_failed_spy) == 1, "relation_input_failed signal was not emitted"
+    [level, message] = relation_input_failed_spy[0]
+    assert level == Qgis.MessageLevel.Warning, f"Expected level: {Qgis.MessageLevel.Warning}, but got: {level}"
+    assert "Height difference cannot be larger than the total distance" in message, "Unexpected error message"

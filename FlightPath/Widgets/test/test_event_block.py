@@ -18,7 +18,7 @@ def get_popup_brush(popup_event_block):
     return popup_event_block.active_brush
 
 
-def test_flight_event_block_select_changes_color(qapp, event_block: FlightEventBlock):
+def test_flight_event_block_select_changes_color(event_block: FlightEventBlock):
     initial_color, expected_color = get_event_block_colors(event_block)
 
     # Simulate selection
@@ -30,7 +30,7 @@ def test_flight_event_block_select_changes_color(qapp, event_block: FlightEventB
     assert event_block.active_color == initial_color
 
 
-def test_timeline_view_event_hover_left_popup_shows_popup(qapp, event_block: FlightEventBlock):
+def test_timeline_view_event_hover_left_popup_shows_popup(event_block: FlightEventBlock):
     assert event_block.left_hover.isVisible()
     assert not event_block.left_hover.svg_item.isVisible()
     assert get_popup_brush(
@@ -44,7 +44,7 @@ def test_timeline_view_event_hover_left_popup_shows_popup(qapp, event_block: Fli
         event_block.left_hover.gradient)
 
 
-def test_timeline_view_event_hover_right_popup_hover_popup(qapp, event_block: FlightEventBlock):
+def test_timeline_view_event_hover_right_popup_hover_popup(event_block: FlightEventBlock):
     assert event_block.right_hover.isVisible()
     assert not event_block.right_hover.svg_item.isVisible()
     assert get_popup_brush(event_block.right_hover) == QBrush(
@@ -58,7 +58,7 @@ def test_timeline_view_event_hover_right_popup_hover_popup(qapp, event_block: Fl
         event_block.right_hover.gradient)
 
 
-def test_timeline_view_event_hover_left_popup_leave(qapp, event_block: FlightEventBlock):
+def test_timeline_view_event_hover_left_popup_leave(event_block: FlightEventBlock):
     # Simulate hovering over event
     event_block.left_hover.hoverEnterEvent(None)
     assert event_block.left_hover.isVisible()
@@ -74,7 +74,7 @@ def test_timeline_view_event_hover_left_popup_leave(qapp, event_block: FlightEve
         event_block.left_hover) == QBrush(QColor(0, 0, 0, 0))
 
 
-def test_timeline_view_event_hover_right_popup_leave(qapp, event_block: FlightEventBlock):
+def test_timeline_view_event_hover_right_popup_leave(event_block: FlightEventBlock):
     # Simulate hovering over event
     event_block.right_hover.hoverEnterEvent(None)
     assert event_block.right_hover.isVisible()
