@@ -1,8 +1,7 @@
 from collections.abc import Sequence
 import math
+from FlightPath.TrackSymbolizer import TrackSymbolizer
 from qgis.core import (QgsTextFormat,
-                       QgsExpression,
-                       QgsExpressionContext,
                        QgsAnnotationPointTextItem,
                        QgsGeometryCollection,
                        QgsMapLayer,
