@@ -430,7 +430,15 @@ class Node():
 
         colorNode = Node("Material")
         colorNode.add_property(
-            Property("emissiveColor", [color.redF(), color.greenF(), color.blueF()]))
+            Property(
+                "emissiveColor",
+                [
+                    round(color.redF(), 2),
+                    round(color.greenF(), 2),
+                    round(color.blueF(), 2)
+                ]
+            )
+        )
 
         root.add_node(drawstyle)
         root.add_node(colorNode)
@@ -438,7 +446,13 @@ class Node():
         coordNode = Node("Coordinate3")
         coordList = []
         for c in coords:
-            coordList.extend([c.y(), c.z(), c.x()])
+            coordList.extend(
+                [
+                    round(c.y(), 5),
+                    round(c.x(), 5),
+                    round(c.z(), 5)
+                ]
+            )
         coordNode.add_property(Property("point", coordList))
         root.add_node(coordNode)
 
