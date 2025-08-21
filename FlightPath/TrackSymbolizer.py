@@ -206,14 +206,16 @@ class TrackSymbolizer:
             label_settings.drawLabels = True
             props = QgsPropertyCollection()
 
-            props.setProperty(QgsPalLayerSettings.PositionX,
-                              QgsProperty.fromExpression(
-                                  "x(start_point($geometry))")
-                              )
-            props.setProperty(QgsPalLayerSettings.PositionY,
-                              QgsProperty.fromExpression(
-                                  "y(start_point($geometry))")
-                              )
+            props.setProperty(
+                QgsPalLayerSettings.PositionX,
+                QgsProperty.fromExpression(
+                    "x(start_point($geometry))")
+            )
+            props.setProperty(
+                QgsPalLayerSettings.PositionY,
+                QgsProperty.fromExpression(
+                    "y(start_point($geometry))")
+            )
             label_settings.setDataDefinedProperties(props)
 
             root_rule = QgsRuleBasedLabeling.Rule(None)
