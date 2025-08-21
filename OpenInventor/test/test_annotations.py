@@ -1,18 +1,14 @@
 # pylint: disable=missing-module-docstring
 # pylint: disable=missing-function-docstring
 import math
-import pytest
-from qgis.PyQt.QtCore import QVariant
-from qgis.core import (QgsGeometry,
-                       QgsField,
-                       QgsVectorLayerSimpleLabeling,
-                       QgsPalLayerSettings,
-                       QgsFeature,
-                       QgsPoint,
-                       QgsPointXY,
-                       QgsAnnotationPointTextItem,
-                       QgsVectorLayer
-                       )
+import numpy as np
+import FlightPath
+from Units import Velocity
+from qgis.core import (
+    QgsPointXY,
+    QgsAnnotationPointTextItem,
+    QgsVectorLayer
+)
 from OpenInventor import Node
 import OpenInventor
 
@@ -76,10 +72,23 @@ def test_get_labels_empty_layer():
 
 
 def test_get_labels_no_labels():
-    layer = QgsVectorLayer("Point", "Test Layer", "memory")
-    feature = QgsFeature()
-    feature.setFields(layer.fields())
-    feature.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(1.0, 1.0)))
-    layer.addFeature(feature)
+    layer = QgsVectorLayer("LineString?EPSG:4378", "Test Layer", "memory")
+    path = FlightPath.FlightPath(np.zeros((3, 1)), Velocity(100))
+    track = FlightPath.Track(path)
+    track.render(layer)
     result = OpenInventor.get_labels(layer)
     assert not result
+
+
+def test_get_labels_from_path():
+    layer = QgsVectorLayer("LineString?EPSG:4378", "Test Layer", "memory")
+    path = FlightPath.FlightPath(np.zeros((3, 1)), Velocity(100))
+    path.add_event(FlightPath.FlightEvent(0, 100))
+    track = FlightPath.Track(path)
+    track.render(layer)
+
+    result = OpenInventor.get_labels(layer)
+    assert result
+    # 10 minor and 3 major time markers for a 100-second path
+    assert len(result) == 13
+    assert result[0].text() == "10.0"  # First major time marker
