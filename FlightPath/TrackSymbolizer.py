@@ -100,6 +100,7 @@ class TrackSymbolizer:
         """
         info = TrackInfo(ttype)
         main_line_symbol = QgsSymbol.defaultSymbol(QgsWkbTypes.LineGeometry)
+        self.font_color = info.major_time_marker.color
         assert isinstance(main_line_symbol, QgsSymbol)
         main_line_layer = QgsSimpleLineSymbolLayer(
             info.main.color,
@@ -196,6 +197,7 @@ class TrackSymbolizer:
         if not track_layer.labelsEnabled():
             text_format = QgsTextFormat()
             text_format.setFont(QFont("Arial", 18, QFont.Bold))
+            text_format.setColor(self.font_color)
             label_settings = QgsPalLayerSettings()
             label_settings.setFormat(text_format)
             label_settings.fieldName = TrackSymbolizer.TIMESTAMP_FIELD
