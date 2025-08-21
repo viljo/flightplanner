@@ -47,24 +47,24 @@ def get_labels(layer: QgsVectorLayer) -> list[QgsAnnotationPointTextItem]:
 
     f = QgsTextFormat(settings.format())
 
-    types = [QgsWkbTypes.Point, QgsWkbTypes.PointZ]
-    for feature in features:
-        geom = feature.geometry()
-        print(f"{geom=}")
-        if geom is None:
+    feature: QgsFeature = QgsFeature()
+    while features.nextFeature(feature):
+        if not feature.isValid():
             continue
-        if geom.wkbType() in types:
-            context = QgsExpressionContext()
-            expression = QgsExpression(settings.fieldName)
-            context.setFeature(feature)
-            expression.prepare(context)
-            value = expression.evaluate(context)
-            if value is None or len(value) == 0:
-                continue
-            item = QgsAnnotationPointTextItem(
-                str(value), QgsPointXY(geom.get()))
-            item.setFormat(f)
-            labels.append(item)
+        attrs: list = feature.attributes()
+
+        if TrackSymbolizer.CATEGORY_MAJOR_TIME_MARKER in attrs:
+            value = attrs[1]
+        elif TrackSymbolizer.CATEGORY_MINOR_TIME_MARKER in attrs:
+            value = attrs[1]
+        else:
+            continue
+
+        item = QgsAnnotationPointTextItem(
+            str(value), QgsPointXY(QgsLineString(feature.geometry().get()).startPoint()))
+        item.setFormat(f)
+        labels.append(item)
+
     return labels
 
 
