@@ -16,7 +16,11 @@ from FlightPath import FlightPath
 from Units import Velocity
 from FlightPath.FlightPathHandler import FlightPathHandler
 from FlightPath.CurveDrawingTool import CurveDrawingTool
-from qgis.testing import mocked, stop_app
+
+import mock
+from qgis.PyQt.QtWidgets import QMainWindow
+from qgis.PyQt.QtCore import QSize
+from qgis.gui import QgisInterface, QgsMapCanvas
 
 
 @pytest.fixture
@@ -40,11 +44,17 @@ def sample_path_handler(sample_event: FlightEvent, sample_path: FlightPath, vali
     return h
 
 
-@pytest.fixture(scope="class")
-def qgis_iface():
-    iface = mocked.get_iface()
-    yield iface
-    stop_app()
+@pytest.fixture(scope="session")
+def qgis_iface(qapp):
+    """Get the QGIS interface."""
+    my_iface = mock.Mock(spec=QgisInterface)
+
+    my_iface.mainWindow.return_value = QMainWindow()
+
+    canvas = QgsMapCanvas(my_iface.mainWindow())
+    canvas.resize(QSize(400, 400))
+    my_iface.mapCanvas.return_value = canvas
+    yield my_iface
 
 
 @pytest.fixture
