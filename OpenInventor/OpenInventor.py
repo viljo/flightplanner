@@ -48,8 +48,9 @@ def get_labels(layer: QgsVectorLayer) -> list[QgsAnnotationPointTextItem]:
 
     feature: QgsFeature = QgsFeature()
     while features.nextFeature(feature):
-        if not feature.isValid():
+        if not feature.hasGeometry():
             continue
+
         attrs: list = feature.attributes()
 
         if TrackSymbolizer.CATEGORY_MAJOR_TIME_MARKER in attrs:
@@ -59,8 +60,11 @@ def get_labels(layer: QgsVectorLayer) -> list[QgsAnnotationPointTextItem]:
         else:
             continue
 
+        geo = feature.geometry()
+        if geo is None or geo.isGeosValid() is False:
+            continue
         item = QgsAnnotationPointTextItem(
-            str(value), QgsPointXY(QgsLineString(feature.geometry().get()).startPoint()))
+            str(value), QgsPointXY(QgsLineString(geo.constGet()).startPoint()))
         item.setFormat(f)
         labels.append(item)
 
