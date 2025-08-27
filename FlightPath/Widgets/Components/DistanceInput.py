@@ -30,7 +30,7 @@ class DistanceInput(QHBoxLayout):
         """Get the distance value."""
         input = self.distance_input.text()
         if input == "":
-            return Distance(0, Distance.Unit.FEET)
+            return Distance(0, Distance.Unit.M)
         return Distance(float(input), Distance.Unit(self.unit_input.currentText()))
 
     def set_distance(self, distance: Distance):

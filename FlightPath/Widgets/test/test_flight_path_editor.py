@@ -29,7 +29,7 @@ def default_flight_relation() -> FlightRelation:
         0,
         {
             FlightRelation.Type.BY_SPEED: Velocity(10),
-            FlightRelation.Type.BY_DISTANCE: Distance(10, Distance.Unit.METERS),
+            FlightRelation.Type.BY_DISTANCE: Distance(10, Distance.Unit.M),
             FlightRelation.Type.BY_TIME: 10,
             FlightRelation.Type.BY_SIDE_ANGLE: np.radians(45),
             FlightRelation.Type.BY_COURSE_DIFFERENCE: CourseDifference(35, AngleType.ASPECT_ANGLE)
@@ -202,8 +202,8 @@ def test_relation_widget_set_relation_does_not_emit_path_changed(default_flight_
 
 def test_faulty_flight_relation_raises_error(default_relation_widget: RelationWidget):    
     default_relation_widget.side_angle_input.setText("0")
-    default_relation_widget.distance_input.set_distance(Distance(50, Distance.Unit.METERS))
-    default_relation_widget.delta_height_input.set_distance(Distance(100, Distance.Unit.METERS)) 
+    default_relation_widget.distance_input.set_distance(Distance(50, Distance.Unit.M))
+    default_relation_widget.delta_height_input.set_distance(Distance(100, Distance.Unit.M)) 
     
     try:
         _ = default_relation_widget.get_relation()
@@ -218,8 +218,8 @@ def test_user_interaction_updates_both_widgets(default_flight_path_editor: Fligh
 
     # Simulate user setting relation
     relation_widget = default_flight_path_editor.related_widget
-    relation_widget.distance_input.set_distance(Distance(100, Distance.Unit.METERS))
-    relation_widget.delta_height_input.set_distance(Distance(50, Distance.Unit.METERS))
+    relation_widget.distance_input.set_distance(Distance(100, Distance.Unit.M))
+    relation_widget.delta_height_input.set_distance(Distance(50, Distance.Unit.M))
 
     # Verify updates
     assert default_flight_path_editor.velocity_input.velocity().as_kilometers_per_hour() == 150
@@ -235,8 +235,8 @@ def test_user_interaction_updates_both_widgets(default_flight_path_editor: Fligh
 
 
 def test_flight_path_widget_emits_relation_input_failed(default_flight_path_editor: FlightPathEditor):
-    default_flight_path_editor.related_widget.distance_input.set_distance(Distance(50, Distance.Unit.METERS))
-    default_flight_path_editor.related_widget.delta_height_input.set_distance(Distance(100, Distance.Unit.METERS))  # Faulty delta height
+    default_flight_path_editor.related_widget.distance_input.set_distance(Distance(50, Distance.Unit.M))
+    default_flight_path_editor.related_widget.delta_height_input.set_distance(Distance(100, Distance.Unit.M))  # Faulty delta height
 
     default_flight_path_editor.set_availiable_layer_names([
         LayerID("none", "None"),

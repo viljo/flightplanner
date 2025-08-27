@@ -36,7 +36,7 @@ def test_straight_climb():
     end_time = 100
     velocity = 100  # m/s
     initial_position = np.array([[0], [0], [0]])
-    target_elevation = Distance(10000, Distance.Unit.METERS)  # meters
+    target_elevation = Distance(10000, Distance.Unit.M)  # meters
 
     fe = FlightEvent(start_time,
                      end_time,
@@ -71,7 +71,7 @@ def test_straight_descent():
                      Velocity(velocity),
                      FlightEvent.Direction.DOWN,
                      delta_elevation=Distance(
-                         target_elevation - initial_position[2, 0], Distance.Unit.METERS)
+                         target_elevation - initial_position[2, 0], Distance.Unit.M)
                      )
     fe.set_initial_position(initial_position)
 
@@ -248,7 +248,7 @@ def test_event_line_with_elevation_change_is_shorter_on_the_x_y_plane():
     end_time = 10
     velocity = Velocity(50)
     initial_position = np.array([[0], [0], [0]])
-    target_elevation = Distance(100, Distance.Unit.METERS)
+    target_elevation = Distance(100, Distance.Unit.M)
     delta_elevation = target_elevation - initial_position[2, 0]
     event = FlightEvent(start_time, end_time, velocity)
     event.set_initial_position(initial_position)
@@ -323,7 +323,7 @@ def test_flight_path_to_dict():
         'R':  [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
         'delta_elevation': {
             'value': 0,
-            'unit': Distance.Unit.FEET,
+            'unit': Distance.Unit.M,
         },
         'direction': FlightEvent.Direction.NONE,
         'turntype': FlightEvent.TurnType.NONE,
@@ -350,7 +350,7 @@ def test_flight_path_from_dict():
         'R': [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
         'delta_elevation': {
             'value': 100,
-            'unit': Distance.Unit.METERS,
+            'unit': Distance.Unit.M,
         },
         'direction': FlightEvent.Direction.NONE,
         'turntype': FlightEvent.TurnType.NONE,
@@ -369,7 +369,7 @@ def test_flight_path_from_dict():
     assert event.velocity == Velocity(50)
     assert event.direction == FlightEvent.Direction.NONE
     assert event.turntype == FlightEvent.TurnType.NONE
-    assert event.delta_elevation == Distance(100, Distance.Unit.METERS)
+    assert event.delta_elevation == Distance(100, Distance.Unit.M)
     assert event.theta == 0
     assert event.isActive == True
     assert event.etype == FlightEvent.Type.BY_DURATION

@@ -73,10 +73,10 @@ class Velocity():
                 case self.MACH: return "mach"
 
     MS_TO_FS = 0.3048
-    MS_TO_KPH = 0.277778
-    MS_TO_KNOTS = 0.514444
+    MS_TO_KPH = 1/3.6
+    MS_TO_KNOTS = 1.852/3.6
     MS_TO_MPH = 0.44704
-    MS_TO_MACH = 343.0
+
 
     def __init__(self, velocity: float, unit: Unit = Unit.MS, altitude: float = 0):
         """
@@ -84,6 +84,7 @@ class Velocity():
         Args:
             velocity (float): The velocity of the object.
             unit (Type): The type of the velocity unit.
+            altitude (float): The altitude above sea level in meters
         """
 
         self.unit = unit

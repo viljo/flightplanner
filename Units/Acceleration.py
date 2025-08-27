@@ -6,15 +6,17 @@ import numpy as np
 class Acceleration():
     """Wraps common acceleration units and provides conversion methods."""
 
-    MS2_TO_FTS_FACTOR = 0.3048
+    MS2_TO_FTS2_FACTOR = 0.3048
 
     class Unit(IntEnum):
         """Unit of acceleration."""
         MS2 = 0
-        FTS = 1
+        FS2 = 1
 
         def __str__(self):
-            return self.name.lower()
+            match (self):
+                case self.MS2: return "m/s\u00B2"
+                case self.FS2: return "ft/s\u00B2"
 
     def __init__(self, acceleration: float, atype: Unit = Unit.MS2):
         """
@@ -32,15 +34,15 @@ class Acceleration():
         """
         if self.unit == Acceleration.Unit.MS2:
             return self.value
-        return self.value * self.MS2_TO_FTS_FACTOR
+        return self.value * self.MS2_TO_FTS2_FACTOR
 
     def as_feet_per_second_squared(self) -> float:
         """
         Return the acceleration in feet per second squared.
         """
-        if self.unit == Acceleration.Unit.FTS:
+        if self.unit == Acceleration.Unit.FS2:
             return self.value
-        return self.value / self.MS2_TO_FTS_FACTOR
+        return self.value / self.MS2_TO_FTS2_FACTOR
 
     def as_vector(self) -> np.ndarray:
         """
