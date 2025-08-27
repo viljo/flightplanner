@@ -1,3 +1,6 @@
+import numpy as np
+from matplotlib.font_manager import FontProperties
+from matplotlib.textpath import TextPath
 from collections.abc import Sequence
 import math
 from FlightPath.TrackSymbolizer import TrackSymbolizer
@@ -23,6 +26,63 @@ from .lexer import lexer
 from .parser import parser
 
 Value = str | int | float | list[float] | list[int]
+
+
+def text_to_segments(text: str, font: QFont, size=1.0, steps=2) -> list[tuple[tuple[float, float], tuple[float, float]]]:
+    """
+    Convert text into line segments using matplotlib's TextPath.
+    Works for multi-character strings.
+
+    Args:
+        text (str): The text to convert.
+        font (QFont): The font family to use.
+        size (float, optional): The font size. Defaults to 1.0.
+        steps (int, optional): Number of segments to approximate curves. Defaults to 2.
+
+    Returns:
+        list: A list of line segments, each represented as a tuple of two points ((x1, y1), (x2, y2)).
+    """
+    style = "normal"
+    if font.italic():
+        style = "italic"
+    weight = "normal"
+    if font.bold():
+        weight = "bold"
+    fp = FontProperties(family=font.family(),
+                        style=style,
+                        weight=weight,
+                        size=font.pointSizeF())
+    tp = TextPath((0, 0), text, prop=fp, size=size)
+
+    vertices = tp.vertices
+    codes = tp.codes
+
+    segments = []
+    last_point = None
+
+    for (v, c) in zip(vertices, codes):
+        if c == 1:  # MOVETO
+            last_point = tuple(v)
+        elif c == 2:  # LINETO
+            new_point = tuple(v)
+            segments.append((last_point, new_point))
+            last_point = new_point
+        elif c == 79:  # CLOSEPOLY
+            pass
+        else:
+            # Approximate curves (CURVE3 / CURVE4) with straight segments
+            new_point = tuple(v)
+            if last_point is not None:
+                for t in np.linspace(0, 1, steps):
+                    p = (
+                        (1 - t) * last_point[0] + t * new_point[0],
+                        (1 - t) * last_point[1] + t * new_point[1],
+                    )
+                    if t > 0:
+                        segments.append((prev, p))
+                    prev = p
+                last_point = new_point
+    return segments
 
 
 def get_labels(layer: QgsVectorLayer) -> list[QgsAnnotationPointTextItem]:
@@ -355,12 +415,81 @@ class Node():
             return root
 
     @staticmethod
-    def fromQGisAnnotations(annotations: list[QgsAnnotationPointTextItem], height: float = 100000):
+    def fromQgisAnnotation(annotation: QgsAnnotationPointTextItem,
+                           height: float = 100000,
+                           sx: float = 10,
+                           sy: float = 10,
+                           sz: float = 10
+                           ) -> 'Node | None':
+        """
+        Create Node data from a single annotation.
+
+        Args:
+            annotation (QgsAnnotationPointTextItem): The annotation to convert.
+            height (float, optional): The height at which to place the annotation. Defaults to 100000.
+            sx (float, optional): Scale in x direction. Defaults to 10.
+            sy (float, optional): Scale in y direction. Defaults to 10.
+            sz (float, optional): Scale in z direction. Defaults to 10.
+
+        Returns None if annotation is invalid.
+
+        Note: Annotations are exported using the Open Inventor format.
+        url: https://mevislabdownloads.mevis.de/docs/current/////MeVis/ThirdParty/Documentation/Publish/OpenInventorReference
+        """
+        if annotation.point().isEmpty():
+            return None
+
+        text = annotation.text()
+        angle = math.radians(annotation.angle())
+        font = annotation.format().font()
+        size = font.pointSizeF()
+        color = annotation.format().color()
+        tx = annotation.point().x()
+        ty = annotation.point().y()
+        tz = height
+        segments = text_to_segments(text, font=font, size=size)
+
+        points = []
+        coord_index = []
+        idx = 0
+
+        for (x1, y1), (x2, y2) in segments:
+            points.extend([f"{x1:.5f}", f"{y1:.5f}", "0.0000"])
+            points.extend([f"{x2:.5f}", f"{y2: .5f}", "0.0000"])
+            coord_index.append(f"{idx}, {idx+1}, -1")
+            idx += 2
+
+        inventor = Node("TransformSeparator")
+        translation = Node("Translation")
+        translation.add_property(Property("translation", [tx, ty, tz]))
+        inventor.add_node(translation)
+        scale = Node("Scale")
+        scale.add_property(Property("scaleFactor", [sx, sy, sz]))
+        rotation = Node("Rotation")
+        rotation.add_property(
+            Property("rotation", [math.cos(angle), math.sin(angle), 1, 0]))
+
+        inventor.add_node(scale)
+        colorNode = Node("Material")
+        colorNode.add_property(
+            Property("emissiveColor", [color.redF(), color.greenF(), color.blueF()]))
+
+        inventor.add_node(colorNode)
+        coord3 = Node("Coordinate3")
+        coord3.add_property(Property("point", points))
+        inventor.add_node(coord3)
+        indexed_line_set = Node("IndexedLineSet")
+        indexed_line_set.add_property(Property("coordIndex", coord_index))
+        inventor.add_node(indexed_line_set)
+        return inventor
+
+    @staticmethod
+    def fromQGisAnnotations(annotations: list[QgsAnnotationPointTextItem], height: float = 100000) -> 'Node | None':
         # pylint: disable=line-too-long
         """
         Create Node data from a list of annotations.
 
-        Returns None if annotations are invalid.
+        Returns None if any annotation is invalid.
 
         Note: Annotations are exported using the Open Inventor format.
         url: https://mevislabdownloads.mevis.de/docs/current/////MeVis/ThirdParty/Documentation/Publish/OpenInventorReference
@@ -372,48 +501,8 @@ class Node():
         for t in annotations:
             if t.point().isEmpty():
                 return None
-            root = Node("Separator")
-            f = t.format()
-            color: QColor = f.color()
-            font: QFont = f.font()
-            isBold: bool = font.bold()
-            isItalic: bool = font.italic()
-            style = "NONE"
-            if isBold:
-                style = "BOLD"
-            if isItalic:
-                style = "ITALIC"
-            fontSize = font.pointSize()
 
-            fontStyle = Node("FontStyle")
-            fontStyle.add_property(Property("name", "defaultFont"))
-            fontStyle.add_property(Property("size", fontSize))
-            fontStyle.add_property(Property("style", style))
-
-            root.add_node(fontStyle)
-
-            rotation = Node("Rotation")
-            rotation.add_property(
-                Property("rotation", [math.cos(t.angle()), math.sin(t.angle()), 1, 0]))
-
-            root.add_node(rotation)
-
-            colorNode = Node("Material")
-            colorNode.add_property(
-                Property("emissiveColor", [color.redF(), color.greenF(), color.blueF()]))
-
-            root.add_node(colorNode)
-
-            position = Node("Translation")
-            position.add_property(
-                Property("translation", [t.point().x(), t.point().y(), height]))
-
-            root.add_node(position)
-
-            textNode = Node("Text3")
-            textNode.add_property(Property("string", t.text()))
-            root.add_node(textNode)
-            textNodes.add_node(root)
+            textNodes.add_node(Node.fromQgisAnnotation(t, height=height))
 
         return textNodes
 
