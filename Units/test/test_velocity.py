@@ -31,7 +31,8 @@ def test_velocity_mph_to_ms():
 
 def test_velocity_mach_to_ms():
     v = Velocity(1, Velocity.Unit.MACH)
-    assert v.as_meters_per_second() == Velocity.MS_TO_MACH
+    MS_TO_MACH_AT_SEA_LEVEL = 343.0
+    assert v.as_meters_per_second() == MS_TO_MACH_AT_SEA_LEVEL
 
 
 def test_velocity_mach_to_ms_altitude():
@@ -232,3 +233,13 @@ def test_velocity_units_can_be_converted_to_string():
     assert str(Velocity.Unit.KNOTS) == "kn"
     assert str(Velocity.Unit.MPH) == "mph"
     assert str(Velocity.Unit.MACH) == "mach"
+
+
+def test_velocity_addition():
+    v1 = Velocity(100, Velocity.Unit.MS)
+    v2 = Velocity(90, Velocity.Unit.KPH)
+
+    v3 = v1 + v2
+    print(v3.as_meters_per_second())
+    print(v3.unit)
+    assert v3 == Velocity(125, Velocity.Unit.MS)

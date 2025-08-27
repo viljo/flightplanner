@@ -1383,7 +1383,7 @@ def test_flight_path_to_dict():
             'etype': 0,
             'delta_elevation': {
                 'value': 0,
-                'unit': Distance.Unit.FEET
+                'unit': Distance.Unit.M
             },
             'delta_velocity':
             {
