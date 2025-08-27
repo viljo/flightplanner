@@ -2,6 +2,7 @@
 # pylint: disable=missing-module-docstring
 import numpy as np
 import Units
+import pytest
 from Units.Distance import Distance
 from qgis.core import QgsPoint
 from FlightPath.FlightEvent import FlightEvent
@@ -10,6 +11,7 @@ from FlightPath.curve_calculations import rotationMatrix
 from Units import Velocity
 
 from Units.Rotation import rotation_around_z_degrees
+
 
 
 def test_velocity_equal_to_zero():
@@ -734,3 +736,31 @@ def test_flight_event_set_rotation_by_delta_course():
 
     dc -= delta_course_per_dt  # Remove last update
     assert dc - delta_course < 1E-10
+
+def test_flight_event_set_end_time():
+    event = FlightEvent(
+        start_time=0,
+        end_time=10,
+        velocity=Velocity(150),
+        direction=FlightEvent.Direction.RIGHT,
+        turntype=FlightEvent.TurnType.COURSE,
+        theta=np.radians(30)
+    )
+    event.set_time(0,20)
+    assert event.end_time == 20
+    assert event.N == (event.end_time-event.start_time)/event.dt+1
+    assert event.T.shape == (event.N,)
+    assert np.allclose(event.T, np.linspace(0,20,event.N))
+    assert np.allclose(event.P, np.zeros((3,event.N)))
+    assert np.allclose(event.V, np.zeros((3,event.N)))
+    assert np.allclose(event.A, np.zeros((3,event.N)))
+
+    with pytest.raises(AssertionError, match="Start and end time must not be the same."): 
+        event.set_time(0, 0)
+
+    with pytest.raises(AssertionError, match="Start time must be less than end time."): 
+        event.set_time(10, 5)
+
+    with pytest.raises(AssertionError, match="New end time cannot be >0 when start time <0"):
+        event.set_time(-10, 10)
+

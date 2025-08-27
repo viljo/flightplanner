@@ -323,8 +323,7 @@ class FlightEvent:
         self.end_time = end_time
         self.dt = dt
         self.etype = etype
-        self.N = int((self.duration()/self.dt) + 1)
-
+        self.set_time(start_time, end_time)
         self.velocity = velocity
         v = self.velocity.as_meters_per_second()
 
@@ -335,7 +334,9 @@ class FlightEvent:
         self.turntype = turntype
         self.theta = theta    # Banking angle
 
-        self.initial_position = np.zeros((3, 1))
+        self.initial_position = np.zeros((3,1))
+        self.initial_velocity = velocity.as_meters_per_second()
+        self.initial_acceleration = np.zeros((3, 1))
         self.isActive = isActive          # State of FE
         self.direction = direction
         self.addon = addon
@@ -343,15 +344,6 @@ class FlightEvent:
         self.delta_velocity = delta_velocity
         self.acceleration = Acceleration(0)
 
-        # Matrices for each timestep
-        self.T = np.linspace(self.start_time, self.end_time, self.N)
-
-        self.R = np.zeros((self.N, 3, 3))
-        self.P = np.zeros((3, self.N))
-        self.A = np.zeros((3, self.N))
-        self.V = np.zeros((3, self.N))
-        self.R[:, :, :] = np.eye(3)
-        # Set initial R
         if R is not None and R.shape == (3, 3):
             self.set_initial_rotation(R)
 
@@ -363,8 +355,20 @@ class FlightEvent:
             assert 0 <= theta <= 60, "Banking angle must be between 0 and 60 degrees."
         elif turntype == self.TurnType.NONE:
             assert theta == 0.0, "Banking angle must be 0 for straight flight events."
-        assert start_time != end_time, "Start and end time must not be the same."
-        assert start_time < end_time, "Start time must be less than end time."
+
+    def set_N(self):
+        """Sets initial variable N based on intital time variables and array variables T,P,V,A
+            to np.zeros arrays.
+        """
+        # Matrices for each timestep
+        self.N = int((self.end_time - self.start_time)/self.dt) + 1
+        self.T = np.linspace(self.start_time, self.end_time, self.N)
+
+        self.R = np.zeros((self.N, 3, 3))
+        self.P = np.zeros((3, self.N))
+        self.A = np.zeros((3, self.N))
+        self.V = np.zeros((3, self.N))
+        self.R[:, :, :] = np.eye(3)
 
     def get_theta(self):
         g = 9.81
@@ -387,6 +391,17 @@ class FlightEvent:
         """Set the initial position of the flight event."""
         assert x.shape == (3, 1)
         self.initial_position = x
+    
+    def set_time(self, start_time, end_time):
+        assert start_time != end_time, "Start and end time must not be the same."
+        assert start_time < end_time, "Start time must be less than end time."
+        if start_time < 0:
+            assert end_time <= 0, "New end time cannot be >0 when start time <0"
+        
+        # Time and step settings
+        self.start_time = start_time
+        self.end_time = end_time
+        self.set_N()
 
     def set_direction(self, direction: Direction):
         '''Changes direction enum and associated generator function of FlightEvent'''
