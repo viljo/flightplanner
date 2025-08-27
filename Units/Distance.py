@@ -6,19 +6,19 @@ class Distance:
     """
     A class for measuring distances.
     """
-    FEET_TO_METER_RATIO = 3.28084
-    METER_TO_MILES_RATIO = 1609.34
-    FEET_TO_MILES_RATIO = 5280
+    M_PER_FT = 0.3048
+    M_PER_MI = 1609.344
+    FT_PER_MI = 5280
 
     class Unit(StrEnum):
         """
         The type of distance input.
         """
-        FEET = "feet"
-        METERS = "meters"
-        MILES = "miles"
+        M = "m"
+        FT = "ft"   
+        MI = "mi"
 
-    def __init__(self, value: float, unit: Unit = Unit.FEET):
+    def __init__(self, value: float, unit: Unit = Unit.M):
         self.value = value
         self.unit = unit
 
@@ -26,35 +26,35 @@ class Distance:
         """
         Convert the distance to feet.
         """
-        if self.unit == self.Unit.FEET:
+        if self.unit == self.Unit.M:
+            return self.value /self.M_PER_FT
+        if self.unit == self.Unit.FT:
             return self.value
-        if self.unit == self.Unit.METERS:
-            return self.value * self.FEET_TO_METER_RATIO
-        if self.unit == self.Unit.MILES:
-            return self.value * self.FEET_TO_MILES_RATIO
+        if self.unit == self.Unit.MI:
+            return self.value * self.FT_PER_MI
         raise ValueError(f"Unknown unit: {self.unit}")
 
     def as_meters(self) -> float:
         """
         Convert the distance to meters.
-        """
-        if self.unit == self.Unit.FEET:
-            return self.value / self.FEET_TO_METER_RATIO
-        if self.unit == self.Unit.METERS:
+        """        
+        if self.unit == self.Unit.M:
             return self.value
-        if self.unit == self.Unit.MILES:
-            return self.value * self.METER_TO_MILES_RATIO
+        if self.unit == self.Unit.FT:
+            return self.value * self.M_PER_FT
+        if self.unit == self.Unit.MI:
+            return self.value * self.M_PER_MI
         raise ValueError(f"Unknown unit: {self.unit}")
 
     def as_miles(self) -> float:
         """
         Convert the distance to miles.
-        """
-        if self.unit == self.Unit.FEET:
-            return self.value / self.FEET_TO_MILES_RATIO
-        if self.unit == self.Unit.METERS:
-            return self.value / self.METER_TO_MILES_RATIO
-        if self.unit == self.Unit.MILES:
+        """        
+        if self.unit == self.Unit.M:
+            return self.value / self.M_PER_MI
+        if self.unit == self.Unit.FT:
+            return self.value / self.FT_PER_MI
+        if self.unit == self.Unit.MI:
             return self.value
         raise ValueError(f"Unknown unit: {self.unit}")
 
@@ -75,11 +75,11 @@ class Distance:
         if not isinstance(value, Distance):
             return self
         match self.unit:
-            case self.Unit.FEET:
-                return Distance(self.value - value.as_feet(), self.unit)
-            case self.Unit.METERS:
+            case self.Unit.M:
                 return Distance(self.value - value.as_meters(), self.unit)
-            case self.Unit.MILES:
+            case self.Unit.FT:
+                return Distance(self.value - value.as_feet(), self.unit)
+            case self.Unit.MI:
                 return Distance(self.value - value.as_miles(), self.unit)
 
     def __add__(self, value: object) -> 'Distance':
@@ -88,12 +88,12 @@ class Distance:
         """
         if not isinstance(value, Distance):
             return self
-        match self.unit:
-            case self.Unit.FEET:
-                return Distance(self.value + value.as_feet(), self.unit)
-            case self.Unit.METERS:
+        match self.unit:            
+            case self.Unit.M:
                 return Distance(self.value + value.as_meters(), self.unit)
-            case self.Unit.MILES:
+            case self.Unit.FT:
+                return Distance(self.value + value.as_feet(), self.unit)
+            case self.Unit.MI:
                 return Distance(self.value + value.as_miles(), self.unit)
 
     @classmethod

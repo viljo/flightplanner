@@ -11,28 +11,28 @@ def default_distance_input(qapp):
 
 def test_distance_input_get_distance(default_distance_input: DistanceInput):
     default_distance_input.distance_input.setText("10")
-    default_distance_input.unit_input.setCurrentText(str(Distance.Unit.FEET))
+    default_distance_input.unit_input.setCurrentText(str(Distance.Unit.FT))
     distance = default_distance_input.get_distance()
     assert distance.value == 10
-    assert distance.unit == Distance.Unit.FEET
+    assert distance.unit == Distance.Unit.FT
 
 
 def test_distance_input_clear(default_distance_input: DistanceInput):
     default_distance_input.distance_input.setText("10")
-    default_distance_input.unit_input.setCurrentText(str(Distance.Unit.FEET))
+    default_distance_input.unit_input.setCurrentText(str(Distance.Unit.M))
     default_distance_input.clear()
     assert default_distance_input.distance_input.text() == ""
-    assert default_distance_input.unit_input.currentText() == str(Distance.Unit.FEET)
+    assert default_distance_input.unit_input.currentText() == str(Distance.Unit.M)
     distance = default_distance_input.get_distance()
     assert distance.value == 0
-    assert distance.unit == Distance.Unit.FEET
+    assert distance.unit == Distance.Unit.M
 
 
 def test_distance_input_set_distance(default_distance_input: DistanceInput):
-    distance = Distance(10, Distance.Unit.FEET)
+    distance = Distance(10, Distance.Unit.FT)
     default_distance_input.set_distance(distance)
     assert default_distance_input.distance_input.text() == "10.00"
-    assert default_distance_input.unit_input.currentText() == str(Distance.Unit.FEET)
+    assert default_distance_input.unit_input.currentText() == str(Distance.Unit.FT)
     assert default_distance_input.get_distance() == distance
 
 

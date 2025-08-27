@@ -39,9 +39,9 @@ def test_relative_position_without_angle_of_attack_only_moves_y():
     relative_position = FlightRelation(
         DEFAULT_ID,
         {
-            FlightRelation.Type.BY_DISTANCE: Distance(30, Distance.Unit.METERS),
+            FlightRelation.Type.BY_DISTANCE: Distance(30, Distance.Unit.M),
             FlightRelation.Type.BY_SIDE_ANGLE: 90,
-            FlightRelation.Type.BY_DELTA_HEIGHT: Distance(20, Distance.Unit.METERS),
+            FlightRelation.Type.BY_DELTA_HEIGHT: Distance(20, Distance.Unit.M),
         }
     )
     assert np.allclose(
@@ -57,9 +57,9 @@ def test_relative_position_with_angle_of_attack_and_negative_height_only_moves_y
     relative_position = FlightRelation(
         DEFAULT_ID,
         {
-            FlightRelation.Type.BY_DISTANCE: Distance(distance, Distance.Unit.METERS),
+            FlightRelation.Type.BY_DISTANCE: Distance(distance, Distance.Unit.M),
             FlightRelation.Type.BY_SIDE_ANGLE: angle,
-            FlightRelation.Type.BY_DELTA_HEIGHT: Distance(dheight, Distance.Unit.METERS),
+            FlightRelation.Type.BY_DELTA_HEIGHT: Distance(dheight, Distance.Unit.M),
         }
     )
     dist2d = np.sqrt(distance**2-dheight**2)
@@ -84,7 +84,7 @@ def test_relation_with_multiple_has_multiple():
         DEFAULT_ID,
         {
             FlightRelation.Type.BY_SPEED: Velocity(10),
-            FlightRelation.Type.BY_DISTANCE: Distance(10, Distance.Unit.METERS),
+            FlightRelation.Type.BY_DISTANCE: Distance(10, Distance.Unit.M),
             FlightRelation.Type.BY_TIME: 10,
             FlightRelation.Type.BY_SIDE_ANGLE: 45,
             FlightRelation.Type.BY_COURSE_DIFFERENCE: CourseDifference(35, AngleType.COURSE_DIFFERENCE)
@@ -110,7 +110,7 @@ def test_relation_with_multiple_has_multiple():
         DEFAULT_ID,
         {
             FlightRelation.Type.BY_SPEED: Velocity(10),
-            FlightRelation.Type.BY_DISTANCE: Distance(10, Distance.Unit.METERS),
+            FlightRelation.Type.BY_DISTANCE: Distance(10, Distance.Unit.M),
             FlightRelation.Type.BY_TIME: 10,
             FlightRelation.Type.BY_SIDE_ANGLE: 45,
             FlightRelation.Type.BY_COURSE_DIFFERENCE: CourseDifference(35, AngleType.COURSE_DIFFERENCE)
@@ -165,7 +165,7 @@ def test_relation_modify_delta_height_modifies_translation_vector():
     relation = FlightRelation(
         DEFAULT_ID,
         {
-            FlightRelation.Type.BY_DISTANCE: Distance(DISTANCE, Distance.Unit.METERS),
+            FlightRelation.Type.BY_DISTANCE: Distance(DISTANCE, Distance.Unit.M),
             FlightRelation.Type.BY_SIDE_ANGLE: 90,
 
         }
@@ -186,7 +186,7 @@ def test_relation_modify_delta_height_modifies_translation_vector():
     )
 
     relation.value[FlightRelation.Type.BY_DELTA_HEIGHT] = Distance(
-        DELTA_HEIGHT, Distance.Unit.METERS)
+        DELTA_HEIGHT, Distance.Unit.M)
 
     distance_2d = np.sqrt(DISTANCE**2 - DELTA_HEIGHT**2)
 
@@ -209,8 +209,8 @@ def test_relation_value_error_raised_when_delta_height_is_larger_than_distance()
         relation = FlightRelation(
             DEFAULT_ID,
             {
-                FlightRelation.Type.BY_DISTANCE: Distance(DISTANCE, Distance.Unit.METERS),
-                FlightRelation.Type.BY_DELTA_HEIGHT: Distance(DELTA_HEIGHT, Distance.Unit.METERS),
+                FlightRelation.Type.BY_DISTANCE: Distance(DISTANCE, Distance.Unit.M),
+                FlightRelation.Type.BY_DELTA_HEIGHT: Distance(DELTA_HEIGHT, Distance.Unit.M),
                 FlightRelation.Type.BY_SIDE_ANGLE: 90,
 
             }
