@@ -486,7 +486,7 @@ class Node():
         return inventor
 
     @staticmethod
-    def fromQGisAnnotations(annotations: list[QgsAnnotationPointTextItem], height: float = 100000) -> 'Node | None':
+    def fromQGisAnnotations(annotations: list[QgsAnnotationPointTextItem], height: float = 0) -> 'Node | None':
         # pylint: disable=line-too-long
         """
         Create Node data from a list of annotations.
@@ -509,7 +509,7 @@ class Node():
         return textNodes
 
     @staticmethod
-    def fromQGis(coords: list[QgsPoint], coord_index: list[int], color: QColor = QColor("red"), linewidth: float = 1.0):
+    def fromQGis(coords: list[QgsPoint], coord_index: list[int], color: QColor = QColor("red"), linewidth: float = 5.0):
         """
         Create Node data from a geometry collection.
 
