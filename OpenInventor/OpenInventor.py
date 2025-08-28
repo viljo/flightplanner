@@ -300,7 +300,7 @@ class Property:
             valuestr = "[\n"
             if not isinstance(self.value, list):
                 return "invalid"
-            for i, v in enumerate(self. value):
+            for i, v in enumerate(self.value):
                 if i % 3 == 0 and i != 0:
                     valuestr += f",\n\t{indents}{str(v)}"
                 elif i == 0:
@@ -312,7 +312,16 @@ class Property:
         elif self.name == "coordIndex":
             if not isinstance(self.value, list):
                 return f"{indents}{self.name} [\n{indents} invalid\n{indents}]\n"
-            values = f"\n{indents}\t".join([str(v) for v in self.value])
+            values = ""
+            at_line_end = False
+            for i, v in enumerate(self.value):
+                at_line_end = v == -1
+                if i == len(self.value) - 1:
+                    values += f"{v}"
+                else:
+                    values += f"{v}, "
+                if at_line_end:
+                    values += f"\n{indents}\t"
             return f"{indents}{self.name} [\n\t{indents}{values}\n{indents}]"
         return f"{indents}{self.name} {self.value}" if isinstance(self.value, (
             int, float, str)) else f"{indents}{self.name} {' '.join(map(str, self.value))}"
