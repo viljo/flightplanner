@@ -407,19 +407,15 @@ class Node():
             geometries are invalid
         """
         if isinstance(layer, QgsVectorLayer):
-            coords, coord_index = get_vertices(layer)
-            if len(coords) == 0:
-                return None
-            if len(coord_index) == 0:
-                return None
-
             renderer = layer.renderer()
             if renderer is None:
                 return None
 
-            color, line_width = get_symbols(renderer)
-            root = Node.fromQGis(coords, coord_index,
-                                 color=color, linewidth=line_width)
+            root = Node.fromQGis(*get_vertices(layer),
+                                 *get_symbols(renderer)
+                                 )
+            if root is None:
+                return None
             root.add_node(Node.fromQGisAnnotations(get_labels(layer)))
             return root
 
@@ -519,8 +515,10 @@ class Node():
 
         Returns None if collection is invalid.
         """
-        assert len(coords) > 0
-        assert len(coord_index) > 0
+        if len(coords) == 0:
+            return None
+        if len(coord_index) == 0:
+            return None
         root = Node("Separator")
 
         drawstyle = Node("DrawStyle")
