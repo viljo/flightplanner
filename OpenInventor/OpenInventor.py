@@ -518,7 +518,7 @@ class Node():
         root = Node("Separator")
 
         drawstyle = Node("DrawStyle")
-        drawstyle.add_property(Property("linewidth", linewidth))
+        drawstyle.add_property(Property("lineWidth", linewidth))
 
         colorNode = Node("Material")
         colorNode.add_property(
@@ -548,7 +548,7 @@ class Node():
         coordNode.add_property(Property("point", coordList))
         root.add_node(coordNode)
 
-        indexLineSet = Node("IndexLineSet")
+        indexLineSet = Node("IndexedLineSet")
         indexLineSet.add_property(Property("coordIndex", coord_index))
 
         root.add_node(indexLineSet)
