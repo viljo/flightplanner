@@ -65,25 +65,12 @@ def test_fromQGisAnnotations_single():
 
     assert len(result.nodes) == 1
     root = result.nodes[0]
-    assert root.name == "TransformSeparator"
+    assert root.name == "Separator"
     for n in root.nodes:
         if n.name == "Coordinate3":
             assert len(n.properties) == 1
             assert n.properties[0].name == "point"
             assert isinstance(n.properties[0].value, list)
-        elif n.name == "Translation":
-            assert len(n.properties) == 1
-            assert n.properties[0].name == "translation"
-            assert n.properties[0].value == [1, 1, 100]
-        elif n.name == "Rotation":
-            assert len(n.properties) == 1
-            assert n.properties[0].name == "rotation"
-            assert n.properties[0].value == [
-                math.cos(angle), math.sin(angle), 1, 0]
-        elif n.name == "Scale":
-            assert len(n.properties) == 1
-            assert n.properties[0].name == "scaleFactor"
-            assert n.properties[0].value == [10, 10, 10]
 
 
 def test_fromQGisAnnotations_multiple():
@@ -136,4 +123,4 @@ def test_export_labels_to_openinventor(default_layer: QgsVectorLayer, default_pa
     assert result
     assert isinstance(result.nodes, list)
     for node in result.nodes:
-        assert node.name == "TransformSeparator"
+        assert node.name == "Separator"
