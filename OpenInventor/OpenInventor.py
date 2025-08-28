@@ -454,33 +454,30 @@ class Node():
         idx = 0
 
         for (x1, y1), (x2, y2) in segments:
-            points.extend([f"{x1:.5f}", f"{y1:.5f}", "0.0000"])
-            points.extend([f"{x2:.5f}", f"{y2: .5f}", "0.0000"])
-            coord_index.append(f"{idx}, {idx+1}, -1")
+            points.extend(
+                [
+                    QgsPoint(
+                        x1 * sx * math.cos(angle) - y1 *
+                        sy * math.sin(angle) + tx,
+                        x1 * sx * math.sin(angle) + y1 *
+                        sy * math.cos(angle) + ty,
+                        tz
+                    ),
+                    QgsPoint(
+                        x2 * sx * math.cos(angle) - y2 *
+                        sy * math.sin(angle) + tx,
+                        x2 * sx * math.sin(angle) + y2 *
+                        sy * math.cos(angle) + ty,
+                        tz
+                    )
+                ]
+            )
+            coord_index.extend([idx, idx+1, -1])
             idx += 2
 
-        inventor = Node("TransformSeparator")
-        translation = Node("Translation")
-        translation.add_property(Property("translation", [tx, ty, tz]))
-        inventor.add_node(translation)
-        scale = Node("Scale")
-        scale.add_property(Property("scaleFactor", [sx, sy, sz]))
-        rotation = Node("Rotation")
-        rotation.add_property(
-            Property("rotation", [math.cos(angle), math.sin(angle), 1, 0]))
+        inventor = Node.fromQGis(
+            points, coord_index, color=color, linewidth=2.0)
 
-        inventor.add_node(scale)
-        colorNode = Node("Material")
-        colorNode.add_property(
-            Property("emissiveColor", [color.redF(), color.greenF(), color.blueF()]))
-
-        inventor.add_node(colorNode)
-        coord3 = Node("Coordinate3")
-        coord3.add_property(Property("point", points))
-        inventor.add_node(coord3)
-        indexed_line_set = Node("IndexedLineSet")
-        indexed_line_set.add_property(Property("coordIndex", coord_index))
-        inventor.add_node(indexed_line_set)
         return inventor
 
     @staticmethod
