@@ -541,8 +541,8 @@ class Node():
             coordList.extend(
                 [
                     round(c.y(), 5),
-                    round(c.x(), 5),
-                    round(c.z(), 5)
+                    round(c.z() if c.is3D() else 0, 5),
+                    round(c.x(), 5)
                 ]
             )
         coordNode.add_property(Property("point", coordList))
