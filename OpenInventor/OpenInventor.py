@@ -1,3 +1,4 @@
+from datetime import date
 import numpy as np
 from matplotlib.font_manager import FontProperties
 from matplotlib.textpath import TextPath
@@ -343,6 +344,7 @@ class Node():
         else:
             self.nodes = []
         self.properties = []
+        self.comment = ""
 
     def __eq__(self, other: object) -> bool:
         """
@@ -393,7 +395,7 @@ class Node():
         else:
             propstr = "\n".join([p.__repr__(level+1) for p in self.properties])
             ret = f"{indent}{self.name} {{\n{propstr}\n{nodestr}{indent}}}\n"
-        return ret
+        return f"{self.comment}{ret}"
 
     @staticmethod
     def fromQGisLayer(layer: QgsMapLayer):
