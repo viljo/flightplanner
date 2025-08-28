@@ -680,6 +680,20 @@ class OpenInventor():
         Will only use vector layers.
         Returns None if no vector layers are found.
         """
+
+        def add_meta_data(n: Node | None, layer: QgsMapLayer):
+            """Add metadata to the node from the layer."""
+            if n is None:
+                return
+            creation_date = layer.project().metadata(
+            ).creationDateTime().toString("dd-MMM-yyyy")
+            latest_change = date.today().strftime("%d-%b-%Y")
+            n.comment = f"""#Inventor V2.1 ascii
+            #type:Mission
+#name:{layer.name()}
+#design date: {creation_date}
+#date of latest change: {latest_change}
+"""
         layertypes = [QgsMapLayerType.VectorLayer]
         vector_layers = [
             layer for layer in layers if layer.type() in layertypes]
@@ -693,6 +707,7 @@ class OpenInventor():
                     n = Node.fromQGisLayer(layer)
                     if n is not None:
                         root.add_node(n)
+        add_meta_data(root, vector_layers[0])
         return oi
 
     def __repr__(self) -> str:
