@@ -10,7 +10,7 @@ def pytest_configure():
     load_dotenv(env_file)
 
 
-@pytest.fixture()
+@pytest.fixture(scope="session")
 def qapp():
     """Create a QApplication instance."""
     app = QApplication(['', '-platform', 'offscreen'])

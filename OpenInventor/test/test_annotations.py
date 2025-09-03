@@ -1,20 +1,37 @@
 # pylint: disable=missing-module-docstring
 # pylint: disable=missing-function-docstring
 import math
+import numpy as np
 import pytest
-from qgis.PyQt.QtCore import QVariant
-from qgis.core import (QgsGeometry,
-                       QgsField,
-                       QgsVectorLayerSimpleLabeling,
-                       QgsPalLayerSettings,
-                       QgsFeature,
-                       QgsPoint,
-                       QgsPointXY,
-                       QgsAnnotationPointTextItem,
-                       QgsVectorLayer
-                       )
+import FlightPath
+from Units import Velocity
+from qgis.core import (
+    QgsPointXY,
+    QgsAnnotationPointTextItem,
+    QgsVectorLayer
+)
 from OpenInventor import Node
 import OpenInventor
+
+
+@pytest.fixture
+def default_layer():
+    layer = QgsVectorLayer("LineString?EPSG:4378", "Test Layer", "memory")
+    assert layer.isValid(), "Failed to create a valid QgsVectorLayer"
+    return layer
+
+
+@pytest.fixture
+def empty_path():
+    return FlightPath.FlightPath(np.zeros((3, 1)), Velocity(100))
+
+
+@pytest.fixture
+def default_path_with_event(empty_path: FlightPath.FlightPath):
+    e = FlightPath.FlightEvent(0, 100)
+    empty_path.add_event(e)
+    yield empty_path
+    empty_path.remove_event(e)
 
 
 def test_fromQGisAnnotations_empty():
@@ -69,17 +86,38 @@ def test_fromQGisAnnotations_invalid():
     assert Node.fromQGisAnnotations(annotations) is None
 
 
-def test_get_labels_empty_layer():
-    layer = QgsVectorLayer()
-    result = OpenInventor.get_labels(layer)
+def test_get_labels_empty_layer(default_layer):
+    result = OpenInventor.get_labels(default_layer)
     assert not result
 
 
-def test_get_labels_no_labels():
-    layer = QgsVectorLayer("Point", "Test Layer", "memory")
-    feature = QgsFeature()
-    feature.setFields(layer.fields())
-    feature.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(1.0, 1.0)))
-    layer.addFeature(feature)
-    result = OpenInventor.get_labels(layer)
+def test_get_labels_no_labels_yields_empty_result(default_layer, empty_path: FlightPath.FlightPath):
+    track = FlightPath.Track(empty_path)
+    track.render(default_layer)
+    # No labels should be added to the layer
+    result = OpenInventor.get_labels(default_layer)
     assert not result
+
+
+def test_get_labels_from_path_returns_list_of_items(default_layer: QgsVectorLayer, default_path_with_event: FlightPath.FlightPath):
+    track = FlightPath.Track(default_path_with_event)
+    track.render(default_layer)
+
+    result = OpenInventor.get_labels(default_layer)
+    assert result
+    # 10 minor and 3 major time markers for a 100-second path
+    assert len(result) == 13
+    assert result[0].text() == "10.0"  # First major time marker
+
+
+def test_export_labels_to_openinventor(default_layer: QgsVectorLayer, default_path_with_event: FlightPath.FlightPath):
+    track = FlightPath.Track(default_path_with_event)
+    track.render(default_layer)
+
+    labels = OpenInventor.get_labels(default_layer)
+    assert labels
+    result: Node | None = Node.fromQGisAnnotations(labels)
+    assert result
+    assert isinstance(result.nodes, list)
+    for node in result.nodes:
+        assert node.name == "Separator"

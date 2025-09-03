@@ -1,8 +1,7 @@
 from collections.abc import Sequence
 import math
+from FlightPath.TrackSymbolizer import TrackSymbolizer
 from qgis.core import (QgsTextFormat,
-                       QgsExpression,
-                       QgsExpressionContext,
                        QgsAnnotationPointTextItem,
                        QgsGeometryCollection,
                        QgsMapLayer,
@@ -47,24 +46,28 @@ def get_labels(layer: QgsVectorLayer) -> list[QgsAnnotationPointTextItem]:
 
     f = QgsTextFormat(settings.format())
 
-    types = [QgsWkbTypes.Point, QgsWkbTypes.PointZ]
-    for feature in features:
-        geom = feature.geometry()
-        print(f"{geom=}")
-        if geom is None:
+    feature: QgsFeature = QgsFeature()
+    while features.nextFeature(feature):
+        if not feature.hasGeometry():
             continue
-        if geom.wkbType() in types:
-            context = QgsExpressionContext()
-            expression = QgsExpression(settings.fieldName)
-            context.setFeature(feature)
-            expression.prepare(context)
-            value = expression.evaluate(context)
-            if value is None or len(value) == 0:
-                continue
-            item = QgsAnnotationPointTextItem(
-                str(value), QgsPointXY(geom.get()))
-            item.setFormat(f)
-            labels.append(item)
+
+        attrs: list = feature.attributes()
+
+        if TrackSymbolizer.CATEGORY_MAJOR_TIME_MARKER in attrs:
+            value = attrs[1]
+        elif TrackSymbolizer.CATEGORY_MINOR_TIME_MARKER in attrs:
+            value = attrs[1]
+        else:
+            continue
+
+        geo = feature.geometry()
+        if geo is None or geo.isGeosValid() is False:
+            continue
+        item = QgsAnnotationPointTextItem(
+            str(value), QgsPointXY(QgsLineString(geo.constGet()).startPoint()))
+        item.setFormat(f)
+        labels.append(item)
+
     return labels
 
 
@@ -430,7 +433,15 @@ class Node():
 
         colorNode = Node("Material")
         colorNode.add_property(
-            Property("emissiveColor", [color.redF(), color.greenF(), color.blueF()]))
+            Property(
+                "emissiveColor",
+                [
+                    round(color.redF(), 2),
+                    round(color.greenF(), 2),
+                    round(color.blueF(), 2)
+                ]
+            )
+        )
 
         root.add_node(drawstyle)
         root.add_node(colorNode)
@@ -438,7 +449,13 @@ class Node():
         coordNode = Node("Coordinate3")
         coordList = []
         for c in coords:
-            coordList.extend([c.y(), c.z(), c.x()])
+            coordList.extend(
+                [
+                    round(c.y(), 5),
+                    round(c.x(), 5),
+                    round(c.z(), 5)
+                ]
+            )
         coordNode.add_property(Property("point", coordList))
         root.add_node(coordNode)
 
