@@ -69,6 +69,7 @@ class FlightPlanner:
         self.dlg_export = None
         self.dlg_import = None
         self.dlg_new_layer = None
+        self.coordinate_shortcuts_table = None
         self.curve_tool = CurveDrawingTool(self.iface)
         self.iface.mapCanvas().setMapTool(self.curve_tool)
 
@@ -183,7 +184,7 @@ class FlightPlanner:
             parent=self.iface.mainWindow())
 
         self.add_action(
-            ':/icons/flightplanner.png',
+            icon_path=':/icons/flightplanner.png',
             text=self.tr('&Flight Path Creator'),
             callback=self.curve_tool_callback,
             parent=self.iface.mainWindow())
@@ -201,12 +202,28 @@ class FlightPlanner:
             callback=self.__new_layer,
             parent=self.iface.mainWindow())
 
+        self.add_action(
+            icon_path=':/icons/coordinate_shortcuts.png',
+            text=self.tr('Coordinate Shortcuts'),
+            callback=self.coordinate_shortcuts_callback,
+            parent=self.iface.mainWindow())
+
     def curve_tool_callback(self):
         """The callback function for the curve tool action."""
-        if not self.curve_tool:
-            # pylint: disable=import-outside-toplevel
-            self.curve_tool = CurveDrawingTool(self.iface)
         self.iface.mapCanvas().setMapTool(self.curve_tool)
+
+    def coordinate_shortcuts_callback(self):
+        """The callback function for the coordinate shortcuts action."""
+        if not self.coordinate_shortcuts_table:
+            # pylint: disable=import-outside-toplevel
+            from FlightPath.Widgets.Dialogs.CoordinateShortcutsDialog import CoordinateShortcutsDialog
+            self.coordinate_shortcuts_table = CoordinateShortcutsDialog()
+            self.coordinate_shortcuts_table.shortcutsChanged.connect(
+                self.curve_tool.set_coordinate_shortcuts)  # type: ignore
+        self.coordinate_shortcuts_table.set_shortcuts(
+            self.curve_tool.get_shortcuts_from_project())  # type: ignore
+        self.coordinate_shortcuts_table.show()
+        self.coordinate_shortcuts_table.activateWindow()
 
     def __new_layer(self):
         """Create a new layer."""
