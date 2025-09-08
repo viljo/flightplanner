@@ -4,13 +4,14 @@ from qgis.PyQt.QtWidgets import (QFormLayout,
                                  QLabel,
                                  QLineEdit,
                                  QWidget,
-                                 QDockWidget
+                                 QDockWidget,
+                                 QLabel
                                  )
 from qgis.PyQt.QtGui import QDoubleValidator
 from qgis.PyQt.QtCore import Qt
 from qgis.core import QgsCoordinateReferenceSystem
 from qgis.gui import QgsDockWidget
-from Units.Rotation import rotation_to_azimuth_degrees
+from Units.Rotation import rotation_around_y_degrees, rotation_to_azimuth_degrees
 from FlightPath.Widgets.Components.VelocityInput import VelocityInput
 from FlightPath.Widgets.Components.AccelerationInput import AccelerationInput
 from FlightPath.PositionData import PositionData
@@ -168,8 +169,8 @@ class CoordinateDataPanel(QgsDockWidget):
         layout.addRow(pos_layout)
 
         self.velocity_input = VelocityInput(0)
-        layout.addRow("Velocity", self.velocity_input)
         self.velocity_input.setEnabled(False)
+        layout.addRow("Velocity", self.velocity_input)
 
         self.acceleration_input = AccelerationInput(0)
         layout.addRow("Acceleration", self.acceleration_input)
@@ -181,16 +182,38 @@ class CoordinateDataPanel(QgsDockWidget):
         self.course_input.setText(str(0))
         self.course_input.setEnabled(False)
 
+        angle_layout = QHBoxLayout()
         self.banking_angle_input = QLineEdit()
         self.banking_angle_input.setMaxLength(10)
         self.banking_angle_input.setValidator(
             QDoubleValidator(-1000, 1000, 10))
         self.banking_angle_input.setText(str(0))
         self.banking_angle_input.setEnabled(False)
-        layout.addRow("Banking Angle", self.banking_angle_input)
+        angle_layout.addWidget(QLabel("Banking Angle"))
+        angle_layout.addWidget(self.banking_angle_input)
 
-        layout.addRow("Course", self.course_input)
+        angle_layout.addWidget(QLabel("Course"))
+        angle_layout.addWidget(self.course_input)
         self.course_input.setEnabled(False)
+
+        self.heading_input = QLineEdit()
+        self.heading_input.setMaxLength(10)
+        self.heading_input.setValidator(
+            QDoubleValidator(-1000, 1000, 10))
+        self.heading_input.setText(str(0))
+        self.heading_input.setEnabled(False)
+        angle_layout.addWidget(QLabel("Heading"))
+        angle_layout.addWidget(self.heading_input)
+
+        self.pitch_input = QLineEdit()
+        self.pitch_input.setMaxLength(10)
+        self.pitch_input.setValidator(
+            QDoubleValidator(-1000, 1000, 10))
+        self.pitch_input.setText(str(0))
+        self.pitch_input.setEnabled(False)
+        angle_layout.addWidget(QLabel("Pitch"))
+        angle_layout.addWidget(self.pitch_input)
+        layout.addRow(angle_layout)
 
     def set_crs(self, crs: QgsCoordinateReferenceSystem):
         """Set the coordinate reference system."""
@@ -220,6 +243,12 @@ class CoordinateDataPanel(QgsDockWidget):
         self.acceleration_input.set_input(position_data.acceleration)
         self.course_input.setText(
             f"{rotation_to_azimuth_degrees(position_data.rotation):.1f}")
+
+        self.heading_input.setText(
+            f"{rotation_to_azimuth_degrees(position_data.rotation):.1f}")
+
+        self.pitch_input.setText(
+            f"{rotation_around_y_degrees(position_data.rotation):.1f}")
 
     def clear(self):
         self.t.setText("0")
