@@ -31,6 +31,32 @@ def rotation_around_z(R: np.ndarray) -> float:
     return heading
 
 
+def rotation_around_y_degrees(R: np.ndarray) -> float:
+    """
+    Convert a rotation matrix R to the euler angle about the x-axis (pitch) in degrees.
+    Args:
+        R (nd.array): 3x3 rotation matrix R = R_z(yaw_angle)R_y(pitch_angle)R_x(roll_angle)
+    Returns:
+        angle (float): The angle about the x-axis in degrees
+    """
+    return np.degrees(rotation_around_y(R))
+
+
+def rotation_around_y(R: np.ndarray) -> float:
+    """
+    Converts the rotation matrix R to the euler angle about the x-axis (pitch)
+    Args:
+        R (nd.array): 3x3 rotation matrix R = R_z(yaw_angle)R_y(pitch_angle)R_x(roll_angle)
+    Returns:
+        angle (float): The angle about the x-axis in radians
+    """
+    assert R.shape == (3, 3), "R must be a 3x3 matrix."
+    # Pitch angle (rotation around x-axis)
+    # For R = Rz(alpha) Ry(beta) Rx(gamma), pitch (beta) = arcsin(-R[2,0])
+    pitch = np.arcsin(-R[2, 0])
+    return pitch
+
+
 def rotation_to_euler_angles(R: np.ndarray) -> np.ndarray:
     """
     Convert a rotation matrix R to euler angles
