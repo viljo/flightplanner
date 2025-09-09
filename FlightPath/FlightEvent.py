@@ -334,7 +334,7 @@ class FlightEvent:
         self.turntype = turntype
         self.theta = theta    # Banking angle
 
-        self.initial_position = np.zeros((3,1))
+        self.initial_position = np.zeros((3, 1))
         self.initial_velocity = velocity.as_meters_per_second()
         self.initial_acceleration = np.zeros((3, 1))
         self.isActive = isActive          # State of FE
@@ -380,24 +380,23 @@ class FlightEvent:
 
     def get_course_change(self) -> float:
         g = 9.81
-        course_diff = (g*np.tan(self.theta))/(self.velocity.as_meters_per_second())
+        course_diff = (g*np.tan(self.theta)) / \
+            (self.velocity.as_meters_per_second())
         return course_diff * (self.end_time - self.start_time)
-        
 
     def limit_theta(self):
-        assert 0 <= math.degrees(self.theta) <= 60, "Banking angle must be between 0 and 60 degrees."
+        assert 0 <= math.degrees(
+            self.theta) <= 60, "Banking angle must be between 0 and 60 degrees."
 
     def set_initial_position(self, x):
         """Set the initial position of the flight event."""
         assert x.shape == (3, 1)
         self.initial_position = x
-    
+
     def set_time(self, start_time, end_time):
         assert start_time != end_time, "Start and end time must not be the same."
         assert start_time < end_time, "Start time must be less than end time."
-        if start_time < 0:
-            assert end_time <= 0, "New end time cannot be >0 when start time <0"
-        
+
         # Time and step settings
         self.start_time = start_time
         self.end_time = end_time
