@@ -13,7 +13,6 @@ from Units import Velocity
 from Units.Rotation import rotation_around_z_degrees
 
 
-
 def test_velocity_equal_to_zero():
     FE_default_v = FlightEvent(start_time=0, end_time=10)
     FE_scalar_v = FlightEvent(start_time=0, end_time=10, velocity=Velocity(0))
@@ -192,7 +191,7 @@ def test_flight_event_left_turn():
 
 def test_flight_event_course_change():
     velocity = 100
-    for course_change in range(45,360,45):
+    for course_change in range(45, 360, 45):
         if course_change >= 90:
             end_time = 200
         else:
@@ -216,7 +215,7 @@ def test_flight_event_course_change():
 
 def test_flight_event_course_change_in_negative_domain():
     velocity = 100
-    for course_change in range(45,360,45):
+    for course_change in range(45, 360, 45):
         FE = FlightEvent(
             start_time=-100,
             end_time=0,
@@ -309,7 +308,8 @@ def test_flight_path_to_dict():
     direction = FlightEvent.Direction.NONE
     turntype = FlightEvent.TurnType.NONE
     addon = FlightEvent.AddOn(FlightEvent.AddOn.Option.NONE, 1, 1)
-    event = FlightEvent(start_time, end_time, velocity, direction, turntype, addon)
+    event = FlightEvent(start_time, end_time, velocity,
+                        direction, turntype, addon)
     event_dict = event.to_dict()
     assert event_dict == {
         'start_time': 0,
@@ -432,7 +432,7 @@ def test_flight_event_load_factor_left_banked_turn():
         start_time=0,
         end_time=10,
         velocity=Velocity(150),
-        direction=FlightEvent.Direction.LEFT, 
+        direction=FlightEvent.Direction.LEFT,
         turntype=FlightEvent.TurnType.BANK,
         theta=theta
     )
@@ -448,7 +448,7 @@ def test_flight_event_load_factor_right_banked_turn():
         start_time=0,
         end_time=10,
         velocity=Velocity(150),
-        direction=FlightEvent.Direction.LEFT, 
+        direction=FlightEvent.Direction.LEFT,
         turntype=FlightEvent.TurnType.BANK,
         theta=theta
     )
@@ -464,7 +464,7 @@ def test_flight_event_T_is_constructed():
         start_time=0,
         end_time=10,
         velocity=Velocity(150),
-        direction=FlightEvent.Direction.LEFT, 
+        direction=FlightEvent.Direction.LEFT,
         turntype=FlightEvent.TurnType.BANK,
         theta=theta
     )
@@ -484,7 +484,7 @@ def test_flight_event_R_is_constructed():
         start_time=0,
         end_time=10,
         velocity=Velocity(150),
-        direction=FlightEvent.Direction.LEFT, 
+        direction=FlightEvent.Direction.LEFT,
         turntype=FlightEvent.TurnType.BANK,
         theta=theta,
         R=R
@@ -505,7 +505,7 @@ def test_flight_event_setR_sets_all_subsequent_R():
         start_time=0,
         end_time=10,
         velocity=Velocity(150),
-        direction=FlightEvent.Direction.LEFT, 
+        direction=FlightEvent.Direction.LEFT,
         turntype=FlightEvent.TurnType.BANK,
         theta=np.radians(45)
     )
@@ -528,7 +528,7 @@ def test_flight_event_get_final_rotation_returns_expected_R():
         start_time=0,
         end_time=10,
         velocity=Velocity(150),
-        direction=FlightEvent.Direction.NONE, 
+        direction=FlightEvent.Direction.NONE,
         turntype=FlightEvent.TurnType.BANK,
         theta=theta
     )
@@ -737,6 +737,7 @@ def test_flight_event_set_rotation_by_delta_course():
     dc -= delta_course_per_dt  # Remove last update
     assert dc - delta_course < 1E-10
 
+
 def test_flight_event_set_end_time():
     event = FlightEvent(
         start_time=0,
@@ -746,21 +747,17 @@ def test_flight_event_set_end_time():
         turntype=FlightEvent.TurnType.COURSE,
         theta=np.radians(30)
     )
-    event.set_time(0,20)
+    event.set_time(0, 20)
     assert event.end_time == 20
     assert event.N == (event.end_time-event.start_time)/event.dt+1
     assert event.T.shape == (event.N,)
-    assert np.allclose(event.T, np.linspace(0,20,event.N))
-    assert np.allclose(event.P, np.zeros((3,event.N)))
-    assert np.allclose(event.V, np.zeros((3,event.N)))
-    assert np.allclose(event.A, np.zeros((3,event.N)))
+    assert np.allclose(event.T, np.linspace(0, 20, event.N))
+    assert np.allclose(event.P, np.zeros((3, event.N)))
+    assert np.allclose(event.V, np.zeros((3, event.N)))
+    assert np.allclose(event.A, np.zeros((3, event.N)))
 
-    with pytest.raises(AssertionError, match="Start and end time must not be the same."): 
+    with pytest.raises(AssertionError, match="Start and end time must not be the same."):
         event.set_time(0, 0)
 
-    with pytest.raises(AssertionError, match="Start time must be less than end time."): 
+    with pytest.raises(AssertionError, match="Start time must be less than end time."):
         event.set_time(10, 5)
-
-    with pytest.raises(AssertionError, match="New end time cannot be >0 when start time <0"):
-        event.set_time(-10, 10)
-

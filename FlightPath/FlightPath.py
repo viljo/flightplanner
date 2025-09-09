@@ -197,8 +197,12 @@ class FlightPath():
             events.remove(event)
             if index < len(events):
                 for i in range(index, len(events)):
-                    events[i].start_time += duration
-                    events[i].end_time += duration
+                    ev = events[i]
+                    ev.set_time(
+                        ev.start_time + duration,
+                        ev.end_time + duration
+                    )
+                    ev.velocity = events[i-1].end_velocity()
 
         if event not in self.events():
             return False
@@ -206,7 +210,7 @@ class FlightPath():
         update_times(self.positive_flight_events, event, -event.duration())
         update_times(self.negative_flight_events, event, event.duration())
         return True
-    
+
     def add_event(self, new_event: FlightEvent):
         """
         Add FlightEvent to FlightPath.
@@ -255,9 +259,11 @@ class FlightPath():
                     f"New event (start_time={new_event.start_time},"
                     f"end_time={new_event.end_time}) is not eligiable to add to path")
                 for i in range(self.positive_flight_events.index(new_event)+1, len(self.positive_flight_events)):
-                    self.positive_flight_events[i].start_time += new_event.duration()
-                    self.positive_flight_events[i].end_time += new_event.duration()
-                    self.positive_flight_events[i].velocity = self.positive_flight_events[i-1].end_velocity()
+                    ev = self.positive_flight_events[i]
+                    ev.set_time(ev.start_time + new_event.duration(),
+                                ev.end_time + new_event.duration())
+                    ev.velocity = self.positive_flight_events[i -
+                                                              1].end_velocity()
 
         elif not new_event.isT0():  # Negative events
             # First event to be added to list
@@ -290,9 +296,13 @@ class FlightPath():
                     f"end_time={new_event.end_time}) is not eligiable to add to path")
                 for i in range(self.negative_flight_events.index(new_event)+1, len(self.negative_flight_events)):
                     # Remove duration to all remaining events
-                    self.negative_flight_events[i].start_time -= new_event.duration()
-                    self.negative_flight_events[i].end_time -= new_event.duration()
-                    self.negative_flight_events[i].velocity = self.negative_flight_events[i-1].end_velocity()
+                    ev = self.negative_flight_events[i]
+                    ev.set_time(
+                        ev.start_time - new_event.duration(),
+                        ev.end_time - new_event.duration()
+                    )
+                    ev.velocity = self.negative_flight_events[i -
+                                                              1].end_velocity()
 
         new_event.get_theta()
 
@@ -375,9 +385,9 @@ class FlightPath():
 
         return fp
 
-    def get_flight_path_from_relation(self, relation: FlightRelation|None):
+    def get_flight_path_from_relation(self, relation: FlightRelation | None):
         """ Generates a new FlightPath from a FlightRelation.
-        
+
             Computes the new position, direction and velocity of the new FlightPath.
         Returns:
             FlightPath: A new FlightPath genrated by self and the FightRelation or self if input is None
@@ -387,8 +397,9 @@ class FlightPath():
         if relation is None:
             return self
         if isinstance(relation, FlightRelation):
-    
-            initial_position = self.initial_position + self.R @ relation.translation_vector()
+
+            initial_position = self.initial_position + \
+                self.R @ relation.translation_vector()
             initial_velocity = self.initial_velocity + relation.velocity()
 
             path = FlightPath(
