@@ -24,8 +24,6 @@ from FlightPath.Track import Track
 from FlightPath.Widgets.FlightPathEditor import LayerID
 from FlightPath.FlightRelation import FlightRelation
 from FlightPath.Widgets.CoordinateDataPanel import CoordinateDataPanel
-from FlightPath.Widgets.CoordinateShortcutPanel import CoordinateShortcutPanel
-from FlightPath.Widgets.Dialogs.CoordinateShortcutsDialog import CoordinateShortcut
 
 
 class CurveDrawingTool(QgsMapTool):
@@ -57,21 +55,10 @@ class CurveDrawingTool(QgsMapTool):
         assert instance, "Project must be initialized."
         instance.projectSaved.connect(self.__save_paths_from_project)
         instance.readProject.connect(self.__load_paths_from_project)
-        instance.readProject.connect(self.__load_shortcuts_from_project)
         instance.layerWillBeRemoved.connect(self.__remove_layer)
         instance.cleared.connect(self.unload)
         self.path_relations = FlightRelationManager()
         self.coordinatePanel = None
-        self.coordinateShortcuts = None
-
-    def set_coordinate_shortcuts(self, shortcuts: list[CoordinateShortcut]):
-        """Set the coordinate shortcuts for the tool.
-
-        Args:
-            shortcuts (list[CoordinateShortcut]): The list of coordinate shortcuts.
-        """
-        if self.coordinateShortcuts is not None:
-            self.coordinateShortcuts.set_shortcuts(shortcuts)
 
     def __connect_signals(self):
         """Connect signals to event handlers."""
@@ -81,7 +68,6 @@ class CurveDrawingTool(QgsMapTool):
         assert self.path_editor is not None, "Path editor must be initialized."
         assert self.event_editor is not None, "Event editor must be initialized."
         assert self.coordinatePanel is not None, "Coordinate panel must be initialized."
-        assert self.coordinateShortcuts is not None, "Coordinate shortcuts panel must be initialized."
 
         self.timeline.eventSelectionChanged.connect(
             self.__eventSelectionChanged__)
@@ -111,16 +97,6 @@ class CurveDrawingTool(QgsMapTool):
             self.__render_path)
         self.flight_manager.event_input_failed.connect(
             self.__write_log_message__)
-
-        self.coordinateShortcuts.shortcutSelectionChanged.connect(
-            lambda point: self.iface.mapCanvas().setCenter(point)  # type: ignore
-        )
-        self.coordinateShortcuts.shortcutsChanged.connect(
-            self.__save_shortcuts
-        )
-        self.coordinateShortcuts.shortcut_input_failed.connect(
-            self.__write_log_message__
-        )
 
     def __onRelationChanged(self, relation: FlightRelation):
         """
@@ -171,11 +147,6 @@ class CurveDrawingTool(QgsMapTool):
             self.coordinatePanel = CoordinateDataPanel(crs)
             window.addDockWidget(Qt.RightDockWidgetArea, self.coordinatePanel)
 
-        if self.coordinateShortcuts is None:
-            self.coordinateShortcuts = CoordinateShortcutPanel()
-            window.addDockWidget(Qt.RightDockWidgetArea,
-                                 self.coordinateShortcuts)
-
         self.__connect_signals()
 
     def __modify_event(self, event: FlightEvent):
@@ -223,15 +194,11 @@ class CurveDrawingTool(QgsMapTool):
         if self.coordinatePanel is not None:
             self.coordinatePanel.hide()
 
-        if self.coordinateShortcuts is not None:
-            self.coordinateShortcuts.hide()
-
         self.coordinatePanel = None
         self.timeline = None
         self.event_editor = None
         self.path_editor = None
         self.flight_manager = None
-        self.coordinateShortcuts = None
 
     def __set_current_layer(self, layer: QgsMapLayer | None):
         """
@@ -247,7 +214,6 @@ class CurveDrawingTool(QgsMapTool):
         assert self.flight_manager is not None, "Flight manager must be initialized."
         assert self.path_editor is not None,  "Path editor must be initialized."
         assert self.coordinatePanel is not None, "Coordinate panel must be initialized."
-        assert self.coordinateShortcuts is not None, "Shortcut panel must be initialized."
         layer_id = layer.id()
         layers = self.flight_manager.get_layers()
         if layer_id in layers:
@@ -289,7 +255,6 @@ class CurveDrawingTool(QgsMapTool):
         )
         self.timeline.show()
         self.event_editor.show()
-        self.coordinateShortcuts.show()
 
     def __write_log_message__(self, messageLevel: Qgis.MessageLevel, error_message: str, duration: int = 5) -> None:
         """
@@ -528,58 +493,6 @@ class CurveDrawingTool(QgsMapTool):
             return QgsPoint()
         return QgsPoint(transformed_point.toMapCoordinates(e.pos()))
 
-    def __save_shortcuts(self, shortcuts: list[CoordinateShortcut]):
-        project = QgsProject.instance()
-        assert project, "We need a prject to save data to"
-        shortcuts_json = json.dumps([s.to_dict() for s in shortcuts])
-        if not project.writeEntry(f"FlightPaths", "shortcuts", shortcuts_json):
-            self.__write_log_message__(
-                Qgis.MessageLevel.Warning,
-                f"Failed to save shortcuts to project."
-            )
-            return
-
-        self.__write_log_message__(
-            Qgis.MessageLevel.Info,
-            f"Saved shortcuts to project.",
-            1
-        )
-
-    def __load_shortcuts_from_project(self):
-        self.set_coordinate_shortcuts(self.get_shortcuts_from_project())
-
-    def get_shortcuts_from_project(self) -> list[CoordinateShortcut]:
-        """Get a list of coordinate shortcuts.
-
-        Returns:
-            list[CoordinateShortcut]: The list of coordinate shortcuts.
-        """
-        project = QgsProject.instance()
-        assert project, "Cant read this project"
-
-        shortcuts_json, success = project.readEntry(
-            "FlightPaths", "shortcuts", "[]")
-        if not success:
-            self.__write_log_message__(
-                Qgis.MessageLevel.Info,
-                "Could not find any shortcuts"
-            )
-            return []
-
-        try:
-            shortcuts_list = json.loads(shortcuts_json)
-            # Convert each dict to a CoordinateShortcut instance
-            shortcuts = [CoordinateShortcut.from_dict(
-                sc) for sc in shortcuts_list]
-        except Exception as e:
-            self.__write_log_message__(
-                Qgis.MessageLevel.Warning,
-                f"Failed to parse shortcuts: {e}"
-            )
-            return []
-
-        return shortcuts
-
     def canvasMoveEvent(self, e: QgsMapMouseEvent):
         """
         Handle mouse move events.
@@ -639,7 +552,6 @@ class CurveDrawingTool(QgsMapTool):
         self.timeline.show()
         self.event_editor.show()
         self.coordinatePanel.show()
-        self.coordinateShortcuts.show()
 
     def __save_paths_from_project(self) -> None:
         """Save flight paths to current QGIS project"""
