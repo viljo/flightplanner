@@ -183,7 +183,7 @@ class FlightPlanner:
             parent=self.iface.mainWindow())
 
         self.add_action(
-            ':/icons/flightplanner.png',
+            icon_path=':/icons/flightplanner.png',
             text=self.tr('&Flight Path Creator'),
             callback=self.curve_tool_callback,
             parent=self.iface.mainWindow())
@@ -203,9 +203,6 @@ class FlightPlanner:
 
     def curve_tool_callback(self):
         """The callback function for the curve tool action."""
-        if not self.curve_tool:
-            # pylint: disable=import-outside-toplevel
-            self.curve_tool = CurveDrawingTool(self.iface)
         self.iface.mapCanvas().setMapTool(self.curve_tool)
 
     def __new_layer(self):
