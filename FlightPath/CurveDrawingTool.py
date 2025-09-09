@@ -9,7 +9,7 @@ Usage:
     This module is intended to be used as a QGIS plugin for creating and managing flight paths.
             iface (QgisInterface): The QGIS interface instance.
     """
-from FlightPath.Widgets.CoordinateDataPanel import CoordinateDataPanel
+import json
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtGui import QColor
 from qgis.gui import QgsMapTool, QgisInterface, QgsMapMouseEvent, QgsRubberBand, QgsMapCanvas
@@ -23,6 +23,7 @@ from FlightPath.FlightRelationManager import FlightRelationManager
 from FlightPath.Track import Track
 from FlightPath.Widgets.FlightPathEditor import LayerID
 from FlightPath.FlightRelation import FlightRelation
+from FlightPath.Widgets.CoordinateDataPanel import CoordinateDataPanel
 
 
 class CurveDrawingTool(QgsMapTool):
@@ -368,8 +369,8 @@ class CurveDrawingTool(QgsMapTool):
                 # current path is a child of another path
                 relation = self.path_relations[layer_id]
                 assert relation is not None
-                related_path = self.flight_manager.path(parent_id).get_flight_path_from_relation(relation)
-                #related_path = self.flight_manager.path(parent_id) - relation
+                related_path = self.flight_manager.path(
+                    parent_id).get_flight_path_from_relation(relation)
                 related_path.ptype = path.ptype
                 self.flight_manager.modify_path(relation.id, related_path)
 
