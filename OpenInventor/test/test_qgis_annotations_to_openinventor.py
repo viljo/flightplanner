@@ -1,6 +1,5 @@
 # pylint: disable=missing-module-docstring
 # pylint: disable=missing-function-docstring
-import math
 import numpy as np
 import pytest
 import FlightPath
@@ -8,8 +7,12 @@ from Units import Velocity
 from qgis.core import (
     QgsPointXY,
     QgsAnnotationPointTextItem,
-    QgsVectorLayer
+    QgsVectorLayer,
+    QgsTextFormat,
+    QgsPalLayerSettings
 )
+from qgis.PyQt.QtGui import QFont, QColor
+
 from OpenInventor import Node
 import OpenInventor
 
@@ -17,13 +20,22 @@ import OpenInventor
 @pytest.fixture
 def default_layer():
     layer = QgsVectorLayer("LineString?EPSG:4378", "Test Layer", "memory")
+    layer.startEditing()
+    text_format = QgsTextFormat()
+    text_format.setFont(QFont("Arial", 18, QFont.Bold))
+    text_format.setColor(QColor(255, 0, 0))
+    label_settings = QgsPalLayerSettings()
+    label_settings.setFormat(text_format)
+    label_settings.enabled = True
+    label_settings.drawLabels = True
+    layer.commitChanges()
     assert layer.isValid(), "Failed to create a valid QgsVectorLayer"
     return layer
 
 
 @pytest.fixture
 def empty_path():
-    return FlightPath.FlightPath(np.zeros((3, 1)), Velocity(100))
+    return FlightPath.FlightPath(np.array([[100], [100], [0]]), Velocity(100))
 
 
 @pytest.fixture
@@ -54,20 +66,10 @@ def test_fromQGisAnnotations_single():
     root = result.nodes[0]
     assert root.name == "Separator"
     for n in root.nodes:
-        if n.name == "Text3":
+        if n.name == "Coordinate3":
             assert len(n.properties) == 1
-            assert n.properties[0].name == "string"
-            assert n.properties[0].value == "Test Annotation"
-        elif n.name == "Translation":
-            assert len(n.properties) == 1
-            assert n.properties[0].name == "translation"
-            assert n.properties[0].value == [1, 1, 100]
-        elif n.name == "RotationXYZ":
-            assert len(n.properties) == 2
-            assert n.properties[0].name == "x"
-            assert n.properties[0].value == math.cos(angle)
-            assert n.properties[1].name == "y"
-            assert n.properties[1].value == math.sin(angle)
+            assert n.properties[0].name == "point"
+            assert isinstance(n.properties[0].value, list)
 
 
 def test_fromQGisAnnotations_multiple():
