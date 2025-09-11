@@ -39,6 +39,7 @@ from FlightPath.Widgets.Dialogs.NewLayerDialog import NewLayerDialog
 
 import resources
 
+from WindCorrection import WindCorrDialog
 
 class FlightPlanner:
     """QGIS Plugin Implementation."""
@@ -69,6 +70,7 @@ class FlightPlanner:
         self.dlg_export = None
         self.dlg_import = None
         self.dlg_new_layer = None
+        self.wind_corr_dialog = None
         self.curve_tool = CurveDrawingTool(self.iface)
         self.iface.mapCanvas().setMapTool(self.curve_tool)
 
@@ -201,6 +203,17 @@ class FlightPlanner:
             callback=self.__new_layer,
             parent=self.iface.mainWindow())
 
+        self.add_action(
+            "",
+            text=self.tr('Wind Correction'),
+            callback=self.wind_corr_tool_callback,
+            parent=self.iface.mainWindow())
+
+    def wind_corr_tool_callback(self):
+        if not self.wind_corr_dialog:
+            self.wind_corr_dialog = WindCorrDialog(self)
+        self.wind_corr_dialog.exec()
+        
     def curve_tool_callback(self):
         """The callback function for the curve tool action."""
         self.iface.mapCanvas().setMapTool(self.curve_tool)
