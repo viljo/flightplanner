@@ -3,6 +3,7 @@
         "FlightPath",
         "OpenInventor",
         "Units",
+        "WindCorrection",
         "--cov",
         "--cov-config=.coveragerc",
         "--cov-report=xml:cov.xml",

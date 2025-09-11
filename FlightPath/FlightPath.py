@@ -3,15 +3,16 @@ It provides methods to render, plot, and manipulate the flight path.
 Classes:
     FlightPath: Represents a flight path and provides methods to render and manipulate it."""
 import numpy as np
+import json
 from FlightPath.TrackSymbolizer import TrackSymbolizer, TrackType
 from FlightPath.TrackSymbolizer import TrackType
-from qgis.core import QgsLineString, QgsPoint
+from qgis.core import QgsLineString, QgsPoint, QgsProject
 from Units.Velocity import Velocity
+from Units.Rotation import rotation_to_azimuth_degrees
 from Units import Acceleration, Position
 from FlightPath.FlightEvent import FlightEvent
-from .curve_calculations import rotationMatrix
+from .curve_calculations import rotationMatrix, rotationMatrixAroundZaxis
 from FlightPath.FlightRelation import FlightRelation
-import math
 
 
 class FlightPath():
@@ -57,13 +58,13 @@ class FlightPath():
 
         if course is None:
             course = 0
-        added_angle = np.radians(90)
         self.R = rotationMatrix(-course + np.radians(90), inclination)
         self.positive_flight_events: list[FlightEvent] = []
         self.negative_flight_events: list[FlightEvent] = []
         self.ptype = path_type
+
         self.is_wind_corrected = False
-        self.wind_correction_vector = np.array([0, 0, 0])
+        self.wind_data = None
 
     def events(self) -> list[FlightEvent]:
         """
@@ -94,17 +95,19 @@ class FlightPath():
                 tuple contains with the position (3xN ndarray) and rotation matrix
                 (3x3 ndarray) for a flight event.
        """
-
         position_and_rotations = []
 
         previous_event_last_position = self.initial_position
         previous_event_rotation = self.R
         previous_event_velocity = self.initial_velocity
+        data_exists = self.load_wind_data()
 
         # The negative flight events are rendered from (0,0,0) with no inital rotataion so that the rotation
         # can be applied after moving the endpoint of the curve to (0,0,0). The initial point is then added to
         # translate the curve
 
+
+        # Use self.get_wind_correction() to get the wind correction vector here, somehow?
         for event in self.negative_flight_events:
             # Render all the events at (0,0) with no initial rotation
             event.set_initial_position(np.zeros((3, 1)))
@@ -121,16 +124,22 @@ class FlightPath():
                 # Add initial position
                 x[:, i] = x[:, i] + previous_event_last_position.reshape((3,))
 
-                # Update R in every step
-                event.R[i, :, :] = np.transpose(
-                    event.R[i, :, :])@previous_event_rotation
-
             # Update initial position and rotation of the event
             event.set_initial_position(x[:, 0].reshape((3, 1)))
             event.set_initial_rotation(R)
             previous_event_velocity = event.end_velocity()
+
+            # Update R in every step
+            course_change = event.get_course_change()
+            event.set_R_by_delta_course(course_change)
+
+            # Do a reverse wind correction
+            x = self.get_wind_correction(event, x, data_exists)
+            event.P = x
+
             # Add to list
             position_and_rotations.insert(0, (x, previous_event_rotation))
+
             # Update variables for next loop
             previous_event_last_position = x[:, 0].reshape((3, 1))
             previous_event_rotation = R
@@ -147,6 +156,9 @@ class FlightPath():
             event.velocity = previous_event_velocity
 
             x, R = event.render_function()
+            # Do wind correction
+            x = self.get_wind_correction(event, x, data_exists)
+            event.P = x
             # Update variables
             previous_event_rotation = R
             previous_event_last_position = x[:, -1].reshape((3, 1))
@@ -164,6 +176,90 @@ class FlightPath():
                 linestring.addVertex(QgsPoint(p[0], p[1], p[2]))
         return linestring
 
+    def load_wind_data(self):
+        """
+        Loads wind data saved fromm WindCorrDialog.
+        Returns:
+            success (bool): Indicates if data was successfully loaded or not.
+        """
+        project = QgsProject.instance()
+        data_json_str, success = project.readEntry("WindCorrection", "wind_data", "")
+        if success and data_json_str:
+            data = json.loads(data_json_str)
+            self.wind_data = np.array([list(sub_dict.values()) for sub_dict in data.values()])
+        
+        try:
+            if not self.wind_data:
+                return False
+        except ValueError:
+            pass
+        self.wind_data = self.wind_data.astype(float)
+        return success
+
+    def calculate_wind_vector(self, pos: np.array):
+        """
+        Reads wind data from table and constructed accurate vector for the height closest to input position.
+        Args:
+            pos (np.array): Position of the data point that is going to be wind corrected.
+        """
+        # Find the closest height to the input position.
+        index = np.argmin(np.abs(self.wind_data[:, 0] - pos[2]))
+
+
+        # Construct the wind velocity vector.
+        wind_direction = float(self.wind_data[index, 1])
+        wind_direction = (wind_direction + 180) % 360   #Turn wind direction 180 degrees
+        wind_speed = float(self.wind_data[index, 2])
+        self.wind_correction_vector = np.array([[wind_speed*np.sin(np.deg2rad(wind_direction))],
+                                                [wind_speed*np.cos(np.deg2rad(wind_direction))],
+                                                [0] ])
+
+    def get_wind_correction(self, event: FlightEvent, position: np.array, data_exists: bool) -> np.ndarray:
+        """
+        Get the new wind corrected positions.
+        Args:
+            event (FlightEvent): Instance of the FlightEvent class.
+            position (np.array): An array with the different positions for the event.
+        Returns:
+            position_and_rotations: describe this in a good way.
+        """
+        if not data_exists:
+            return position
+
+        #Initialize start parameters
+        if event.isInPositiveTimeDomain():
+            it_list = list(range(position.shape[1]))   #Iterate cronologically for positive events
+            dt = event.dt
+        else:
+            it_list = list(reversed(range(position.shape[1]))) #Iterate backwards for negative events
+            dt = -event.dt
+        
+        new_position = position.copy()
+        
+        #Do the correction
+        for i in it_list:
+            #Continue if first element
+            if i == it_list[0]:
+                continue
+
+            # Calculate wind and direction vector
+            self.calculate_wind_vector(position[:, i])
+            R_vec = event.R[i,:,0]
+
+            # Calculate wind pos diff
+            wind_pos_diff = self.wind_correction_vector * dt
+
+            # Project on course
+            wind_pos_diff = (np.dot(wind_pos_diff.T, R_vec)) * R_vec
+
+            index_direction = -1 if event.isInPositiveTimeDomain() else 1   # Previous index direction
+
+            # Apply wind correction
+            pos_diff = (position[:, i] - position[:, i + index_direction])
+            new_position[:, i] = new_position[:, i + index_direction] + wind_pos_diff.T + pos_diff
+                
+        return new_position
+        
     def modify_event(self, current_event: FlightEvent, new_event: FlightEvent):
         """
         Modifies an existing FlightEvent and its split parts
@@ -404,8 +500,7 @@ class FlightPath():
 
             path = FlightPath(
                 initial_position,
-                initial_velocity,
-                path_type=self.ptype,
+                initial_velocity
             )
             path.R = self.R @ relation.rotation()
             return path
