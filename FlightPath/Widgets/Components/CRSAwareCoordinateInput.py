@@ -101,7 +101,7 @@ class XYZWidget(QWidget):
     def position(self) -> QgsPoint:
         """Get the position data from the input.
         Returns:
-            PositionData: The position data, or (0, 0, 0) if the input is invalid.
+            PositionData: The position data, or QgsPoint(0, 0, 0) if the input is invalid.
         """
         if not self.isEnabled():
             return QgsPoint(0, 0, 0)
@@ -149,8 +149,8 @@ class LatLongAltWidget(QWidget):
             data (np.ndarray): The data to set.
         """
 
-        self._lat_input.setText(str(position_data[0]))
-        self._long_input.setText(str(position_data[1]))
+        self._long_input.setText(str(position_data[0]))
+        self._lat_input.setText(str(position_data[1]))
         self._alt_input.setText(str(position_data[2]))
 
     def set_enabled(self, enabled: bool):
@@ -171,7 +171,7 @@ class LatLongAltWidget(QWidget):
     def position(self) -> QgsPoint:
         """Get the position data from the input.
         Returns:
-            PositionData | None: The position data, or None if the input is invalid.
+            PositionData | None: The position data, or QgsPoint(0, 0, 0) if the input is invalid.
         """
         if not self.isEnabled():
             return QgsPoint(0, 0, 0)
@@ -203,16 +203,17 @@ class CRSAwareCoordinateInput(QWidget):
         self.setLayout(layout)
 
         self.set_crs(crs)
+        self.set_data(np.array([point.x(), point.y(), point.z()]))
 
     def __xyz_crs(self) -> bool:
-        return self.current_crs.authid() in ["EPSG:3006", "EPSG:4326", "EPSG:4258"]
+        return self._current_crs.authid() in ["EPSG:3006", "EPSG:4258"]
 
     def set_crs(self, crs: QgsCoordinateReferenceSystem):
         """Set the current CRS.
         Args:
             crs (QgsCoordinateReferenceSystem): The CRS to set.
         """
-        self.current_crs = crs
+        self._current_crs = crs
 
         self._set_current_widget()
 
@@ -249,7 +250,7 @@ class CRSAwareCoordinateInput(QWidget):
         """
         Get the position data from the input.
         Returns:
-            PositionData: The position data, or (0, 0, 0) if the input is invalid.
+            PositionData: The position data, or QgsPoint(0, 0, 0) if the input is invalid.
         """
         return self.current_widget().position()
 
