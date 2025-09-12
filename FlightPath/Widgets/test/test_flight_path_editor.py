@@ -54,9 +54,7 @@ def test_add_path_adds_path(default_flight_path_editor: FlightPathEditor, defaul
     ) == default_flight_path.initial_velocity
     # rotation is True North, but qgis uses angle fromm x-axis
     assert default_flight_path_editor.course.text() == "0.00"
-    assert default_flight_path_editor.position_input.x_input.text() == "100.00000"
-    assert default_flight_path_editor.position_input.y_input.text() == "0.00000"
-    assert default_flight_path_editor.position_input.z_input.text() == "0.00000"
+    assert default_flight_path_editor.position_input.position() == QgsPoint(100, 0, 0)
 
 
 def test_clear_resets_widget_state(default_flight_path_editor: FlightPathEditor, default_flight_path: FlightPath):
@@ -64,9 +62,7 @@ def test_clear_resets_widget_state(default_flight_path_editor: FlightPathEditor,
     default_flight_path_editor.clear()
     assert default_flight_path_editor.velocity_input.is_zero()
     assert default_flight_path_editor.course.text() == "0"
-    assert default_flight_path_editor.position_input.x_input.text() == "0.00000"
-    assert default_flight_path_editor.position_input.y_input.text() == "0.00000"
-    assert default_flight_path_editor.position_input.z_input.text() == "0.00000"
+    assert default_flight_path_editor.position_input.position() == QgsPoint(0, 0, 0)
 
 
 def test_path_changed_is_only_emitted_when_a_new_path_is_saved(default_flight_path_editor: FlightPathEditor, default_flight_path: FlightPath):
