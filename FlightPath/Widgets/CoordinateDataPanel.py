@@ -8,7 +8,7 @@ from qgis.PyQt.QtWidgets import (QFormLayout,
                                  )
 from qgis.PyQt.QtGui import QDoubleValidator
 from qgis.PyQt.QtCore import Qt
-from qgis.core import QgsCoordinateReferenceSystem
+from qgis.core import QgsCoordinateReferenceSystem, QgsPoint
 from qgis.gui import QgsDockWidget
 from Units.Rotation import rotation_to_azimuth_degrees
 from FlightPath.Widgets.Components.VelocityInput import VelocityInput
@@ -52,8 +52,7 @@ class CoordinateDataPanel(QgsDockWidget):
         pos_layout.addWidget(QLabel("T"))
         pos_layout.addWidget(self.t)
 
-        self.crs_aware_coordinate_input = CRSAwareCoordinateInput(crs)
-        self.crs_aware_coordinate_input.set_enabled(False)
+        self.crs_aware_coordinate_input = CRSAwareCoordinateInput(QgsPoint(), crs)  # nopep8
         pos_layout.addWidget(QLabel("Position"))
 
         pos_layout.addWidget(self.crs_aware_coordinate_input)
