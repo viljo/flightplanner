@@ -53,9 +53,9 @@ class XYZWidget(QWidget):
         Args:
             data (np.ndarray): The data to set.
         """
-        self._x_input.setText(str(position_data[0, 0]))
-        self._y_input.setText(str(position_data[1, 0]))
-        self._z_input.setText(str(position_data[2, 0]))
+        self._x_input.setText(str(position_data[0]))
+        self._y_input.setText(str(position_data[1]))
+        self._z_input.setText(str(position_data[2]))
 
     def clear(self):
         """Clear the widget."""
@@ -110,9 +110,9 @@ class LatLongAltWidget(QWidget):
             data (np.ndarray): The data to set.
         """
 
-        self._lat_input.setText(str(position_data[0, 0]))
-        self._long_input.setText(str(position_data[1, 0]))
-        self._alt_input.setText(str(position_data[2, 0]))
+        self._lat_input.setText(str(position_data[0]))
+        self._long_input.setText(str(position_data[1]))
+        self._alt_input.setText(str(position_data[2]))
 
     def set_enabled(self, enabled: bool):
         self._lat_input.setEnabled(enabled)
@@ -171,14 +171,16 @@ class CRSAwareCoordinateInput(QWidget):
 
         self._set_current_widget()
 
+        position_data = position_data.reshape((3, ))
+
         if self.__xyz_crs():
-            if np.isnan(position_data[2, 0]):
-                position_data[2, 0] = float(self._xyz_widget._z_input.text())
+            if np.isnan(position_data[2]):
+                position_data[2] = float(self._xyz_widget._z_input.text())
             self._xyz_widget.set_data(position_data)
         else:
             # translate to lat long altitude
-            if np.isnan(position_data[2, 0]):
-                position_data[2, 0] = float(
+            if np.isnan(position_data[2]):
+                position_data[2] = float(
                     self._lat_long_alt_widget._alt_input.text()
                 )
             self._lat_long_alt_widget.set_data(position_data)
