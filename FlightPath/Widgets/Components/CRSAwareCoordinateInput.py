@@ -181,17 +181,20 @@ class LatLongAltWidget(QWidget):
 class CRSAwareCoordinateInput(QWidget):
     """A panel for displaying coordinate data."""
 
-    def __init__(self, point: QgsPoint, crs: QgsCoordinateReferenceSystem = QgsCoordinateReferenceSystem("EPSG:3006"), parent=None):
+    def __init__(self, point: QgsPoint, crs: QgsCoordinateReferenceSystem = QgsCoordinateReferenceSystem("EPSG:3006"),
+                 xyz_widget: XYZWidget | None = None,
+                 lat_long_alt_widget: LatLongAltWidget | None = None,
+                 parent=None):
         """Initialize the CRSAwareCoordinateInput.
         Args:
             parent (QWidget, optional): The parent widget. Defaults to None.
         """
         super().__init__(parent)
-        self.current_crs = crs
+        self._current_crs = crs
 
         self._stacked = QStackedWidget()
-        self._xyz_widget = XYZWidget()
-        self._lat_long_alt_widget = LatLongAltWidget()
+        self._xyz_widget = XYZWidget() if xyz_widget is None else xyz_widget
+        self._lat_long_alt_widget = LatLongAltWidget() if lat_long_alt_widget is None else lat_long_alt_widget  # nopep8
         self._stacked.addWidget(self._xyz_widget)
         self._stacked.addWidget(self._lat_long_alt_widget)
 
