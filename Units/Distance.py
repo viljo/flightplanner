@@ -22,6 +22,23 @@ class Distance:
         self.value = value
         self.unit = unit
 
+    def as_unit(self, distance_unit: Unit):
+        """
+        Converts distance to different unit.
+        Args:
+            distance_instance: Instance of the Distance class.
+            new_distance_unit: New unit for distance.
+        Returns:
+            Distance
+        """
+        match distance_unit:
+            case Distance.Unit.FT:
+                return self.as_feet()
+            case Distance.Unit.M:
+                return self.as_meters()
+            case Distance.Unit.MI:
+                return self.as_miles()
+
     def as_feet(self) -> float:
         """
         Convert the distance to feet.

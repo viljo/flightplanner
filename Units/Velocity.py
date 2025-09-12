@@ -72,6 +72,24 @@ class Velocity():
                 case self.MPH: return "mph"
                 case self.MACH: return "mach"
 
+        @classmethod
+        def from_string(cls, string_value):
+            """Convert a string to the corresponding Unit Enum value."""
+            string_to_unit = {
+                "m/s": cls.MS,
+                "ft/s": cls.FS,
+                "kph": cls.KPH,
+                "kn": cls.KNOTS,
+                "mph": cls.MPH,
+                "mach": cls.MACH,
+            }
+
+            try:
+                return string_to_unit[string_value]
+            except KeyError:
+                raise ValueError(f"'{string_value}' is not a valid Unit.")
+
+
     MS_TO_FS = 0.3048
     MS_TO_KPH = 1/3.6
     MS_TO_KNOTS = 1.852/3.6
@@ -90,6 +108,27 @@ class Velocity():
         self.unit = unit
         self.value = velocity
         self.altitude = altitude
+
+    def as_unit(self, speed_unit: Unit):
+        """
+        Takes a Velocity instance and returns the speed in the input unit.
+        Args:
+            velocity_instance: Instance of the Velocity class.
+            speed_unit (Velocity.Unit): Unit for input speed.
+        Returns:
+            Speed.
+        """
+        match speed_unit:
+            case Velocity.Unit.MS:
+                return self.as_meters_per_second()
+            case Velocity.Unit.FS:
+                return self.as_feet_per_second()
+            case Velocity.Unit.KPH:
+                return self.as_kilometers_per_hour()
+            case Velocity.Unit.KNOTS:
+                return self.as_knots()
+            case Velocity.Unit.MPH:
+                return self.as_miles_per_hour()
 
     def as_meters_per_second(self) -> float:
         """

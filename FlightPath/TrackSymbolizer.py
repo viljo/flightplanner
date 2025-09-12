@@ -18,6 +18,7 @@ from qgis.core import (
     QgsTextFormat,
     QgsRuleBasedLabeling,
     QgsPropertyCollection,
+    QgsExpression
 )
 
 

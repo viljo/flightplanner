@@ -1,3 +1,7 @@
+from datetime import date
+import numpy as np
+from matplotlib.font_manager import FontProperties
+from matplotlib.textpath import TextPath
 from collections.abc import Sequence
 import math
 from FlightPath.TrackSymbolizer import TrackSymbolizer
@@ -23,6 +27,63 @@ from .lexer import lexer
 from .parser import parser
 
 Value = str | int | float | list[float] | list[int]
+
+
+def text_to_segments(text: str, font: QFont, size=1.0, steps=2) -> list[tuple[tuple[float, float], tuple[float, float]]]:
+    """
+    Convert text into line segments using matplotlib's TextPath.
+    Works for multi-character strings.
+
+    Args:
+        text (str): The text to convert.
+        font (QFont): The font family to use.
+        size (float, optional): The font size. Defaults to 1.0.
+        steps (int, optional): Number of segments to approximate curves. Defaults to 2.
+
+    Returns:
+        list: A list of line segments, each represented as a tuple of two points ((x1, y1), (x2, y2)).
+    """
+    style = "normal"
+    if font.italic():
+        style = "italic"
+    weight = "normal"
+    if font.bold():
+        weight = "bold"
+    fp = FontProperties(family=font.family(),
+                        style=style,
+                        weight=weight,
+                        size=font.pointSizeF())
+    tp = TextPath((0, 0), text, prop=fp, size=size)
+
+    vertices = tp.vertices
+    codes = tp.codes
+
+    segments = []
+    last_point = None
+
+    for (v, c) in zip(vertices, codes):
+        if c == 1:  # MOVETO
+            last_point = tuple(v)
+        elif c == 2:  # LINETO
+            new_point = tuple(v)
+            segments.append((last_point, new_point))
+            last_point = new_point
+        elif c == 79:  # CLOSEPOLY
+            pass
+        else:
+            # Approximate curves (CURVE3 / CURVE4) with straight segments
+            new_point = tuple(v)
+            if last_point is not None:
+                for t in np.linspace(0, 1, steps):
+                    p = (
+                        (1 - t) * last_point[0] + t * new_point[0],
+                        (1 - t) * last_point[1] + t * new_point[1],
+                    )
+                    if t > 0:
+                        segments.append((prev, p))
+                    prev = p
+                last_point = new_point
+    return segments
 
 
 def get_labels(layer: QgsVectorLayer) -> list[QgsAnnotationPointTextItem]:
@@ -240,7 +301,7 @@ class Property:
             valuestr = "[\n"
             if not isinstance(self.value, list):
                 return "invalid"
-            for i, v in enumerate(self. value):
+            for i, v in enumerate(self.value):
                 if i % 3 == 0 and i != 0:
                     valuestr += f",\n\t{indents}{str(v)}"
                 elif i == 0:
@@ -252,7 +313,16 @@ class Property:
         elif self.name == "coordIndex":
             if not isinstance(self.value, list):
                 return f"{indents}{self.name} [\n{indents} invalid\n{indents}]\n"
-            values = f"\n{indents}\t".join([str(v) for v in self.value])
+            values = ""
+            at_line_end = False
+            for i, v in enumerate(self.value):
+                at_line_end = v == -1
+                if i == len(self.value) - 1:
+                    values += f"{v}"
+                else:
+                    values += f"{v}, "
+                if at_line_end:
+                    values += f"\n{indents}\t"
             return f"{indents}{self.name} [\n\t{indents}{values}\n{indents}]"
         return f"{indents}{self.name} {self.value}" if isinstance(self.value, (
             int, float, str)) else f"{indents}{self.name} {' '.join(map(str, self.value))}"
@@ -274,6 +344,7 @@ class Node():
         else:
             self.nodes = []
         self.properties = []
+        self.comment = ""
 
     def __eq__(self, other: object) -> bool:
         """
@@ -324,7 +395,7 @@ class Node():
         else:
             propstr = "\n".join([p.__repr__(level+1) for p in self.properties])
             ret = f"{indent}{self.name} {{\n{propstr}\n{nodestr}{indent}}}\n"
-        return ret
+        return f"{self.comment}{ret}"
 
     @staticmethod
     def fromQGisLayer(layer: QgsMapLayer):
@@ -338,29 +409,91 @@ class Node():
             geometries are invalid
         """
         if isinstance(layer, QgsVectorLayer):
-            coords, coord_index = get_vertices(layer)
-            if len(coords) == 0:
-                return None
-            if len(coord_index) == 0:
-                return None
-
             renderer = layer.renderer()
             if renderer is None:
                 return None
 
-            color, line_width = get_symbols(renderer)
-            root = Node.fromQGis(coords, coord_index,
-                                 color=color, linewidth=line_width)
+            root = Node.fromQGis(*get_vertices(layer),
+                                 *get_symbols(renderer)
+                                 )
+            if root is None:
+                return None
             root.add_node(Node.fromQGisAnnotations(get_labels(layer)))
             return root
 
     @staticmethod
-    def fromQGisAnnotations(annotations: list[QgsAnnotationPointTextItem], height: float = 100000):
+    def fromQgisAnnotation(annotation: QgsAnnotationPointTextItem,
+                           height: float = 100000,
+                           sx: float = 10,
+                           sy: float = 10,
+                           sz: float = 10
+                           ) -> 'Node | None':
+        """
+        Create Node data from a single annotation.
+
+        Args:
+            annotation (QgsAnnotationPointTextItem): The annotation to convert.
+            height (float, optional): The height at which to place the annotation. Defaults to 100000.
+            sx (float, optional): Scale in x direction. Defaults to 10.
+            sy (float, optional): Scale in y direction. Defaults to 10.
+            sz (float, optional): Scale in z direction. Defaults to 10.
+
+        Returns None if annotation is invalid.
+
+        Note: Annotations are exported using the Open Inventor format.
+        url: https://mevislabdownloads.mevis.de/docs/current/////MeVis/ThirdParty/Documentation/Publish/OpenInventorReference
+        """
+        if annotation.point().isEmpty():
+            return None
+
+        text = annotation.text()
+        angle = math.radians(annotation.angle())
+        font = annotation.format().font()
+        size = font.pointSizeF()
+        color = annotation.format().color()
+        tx = annotation.point().x()
+        ty = annotation.point().y()
+        tz = height
+        segments = text_to_segments(text, font=font, size=size)
+
+        points = []
+        coord_index = []
+        idx = 0
+
+        for (x1, y1), (x2, y2) in segments:
+            points.extend(
+                [
+                    QgsPoint(
+                        x1 * sx * math.cos(angle) - y1 *
+                        sy * math.sin(angle) + tx,
+                        x1 * sx * math.sin(angle) + y1 *
+                        sy * math.cos(angle) + ty,
+                        tz
+                    ),
+                    QgsPoint(
+                        x2 * sx * math.cos(angle) - y2 *
+                        sy * math.sin(angle) + tx,
+                        x2 * sx * math.sin(angle) + y2 *
+                        sy * math.cos(angle) + ty,
+                        tz
+                    )
+                ]
+            )
+            coord_index.extend([idx, idx+1, -1])
+            idx += 2
+
+        inventor = Node.fromQGis(
+            points, coord_index, color=color, linewidth=2.0)
+
+        return inventor
+
+    @staticmethod
+    def fromQGisAnnotations(annotations: list[QgsAnnotationPointTextItem], height: float = 0) -> 'Node | None':
         # pylint: disable=line-too-long
         """
         Create Node data from a list of annotations.
 
-        Returns None if annotations are invalid.
+        Returns None if any annotation is invalid.
 
         Note: Annotations are exported using the Open Inventor format.
         url: https://mevislabdownloads.mevis.de/docs/current/////MeVis/ThirdParty/Documentation/Publish/OpenInventorReference
@@ -372,64 +505,26 @@ class Node():
         for t in annotations:
             if t.point().isEmpty():
                 return None
-            root = Node("Separator")
-            f = t.format()
-            color: QColor = f.color()
-            font: QFont = f.font()
-            isBold: bool = font.bold()
-            isItalic: bool = font.italic()
-            style = "NONE"
-            if isBold:
-                style = "BOLD"
-            if isItalic:
-                style = "ITALIC"
-            fontSize = font.pointSize()
 
-            fontStyle = Node("FontStyle")
-            fontStyle.add_property(Property("name", "defaultFont"))
-            fontStyle.add_property(Property("size", fontSize))
-            fontStyle.add_property(Property("style", style))
-
-            root.add_node(fontStyle)
-
-            rotation = Node("Rotation")
-            rotation.add_property(
-                Property("rotation", [math.cos(t.angle()), math.sin(t.angle()), 1, 0]))
-
-            root.add_node(rotation)
-
-            colorNode = Node("Material")
-            colorNode.add_property(
-                Property("emissiveColor", [color.redF(), color.greenF(), color.blueF()]))
-
-            root.add_node(colorNode)
-
-            position = Node("Translation")
-            position.add_property(
-                Property("translation", [t.point().x(), t.point().y(), height]))
-
-            root.add_node(position)
-
-            textNode = Node("Text3")
-            textNode.add_property(Property("string", t.text()))
-            root.add_node(textNode)
-            textNodes.add_node(root)
+            textNodes.add_node(Node.fromQgisAnnotation(t, height=height))
 
         return textNodes
 
     @staticmethod
-    def fromQGis(coords: list[QgsPoint], coord_index: list[int], color: QColor = QColor("red"), linewidth: float = 1.0):
+    def fromQGis(coords: list[QgsPoint], coord_index: list[int], color: QColor = QColor("red"), linewidth: float = 5.0):
         """
         Create Node data from a geometry collection.
 
         Returns None if collection is invalid.
         """
-        assert len(coords) > 0
-        assert len(coord_index) > 0
+        if len(coords) == 0:
+            return None
+        if len(coord_index) == 0:
+            return None
         root = Node("Separator")
 
         drawstyle = Node("DrawStyle")
-        drawstyle.add_property(Property("linewidth", linewidth))
+        drawstyle.add_property(Property("lineWidth", linewidth))
 
         colorNode = Node("Material")
         colorNode.add_property(
@@ -452,14 +547,14 @@ class Node():
             coordList.extend(
                 [
                     round(c.y(), 5),
-                    round(c.x(), 5),
-                    round(c.z(), 5)
+                    round(c.z() if c.is3D() else 0, 5),
+                    round(c.x(), 5)
                 ]
             )
         coordNode.add_property(Property("point", coordList))
         root.add_node(coordNode)
 
-        indexLineSet = Node("IndexLineSet")
+        indexLineSet = Node("IndexedLineSet")
         indexLineSet.add_property(Property("coordIndex", coord_index))
 
         root.add_node(indexLineSet)
@@ -591,6 +686,24 @@ class OpenInventor():
         Will only use vector layers.
         Returns None if no vector layers are found.
         """
+
+        def add_meta_data(n: Node | None, layer: QgsMapLayer):
+            """Add metadata to the node from the layer."""
+            if n is None:
+                return
+            project = layer.project()
+            if project is not None:
+                creation_date = project.metadata(
+                ).creationDateTime().toString("dd-MMM-yyyy")
+            else:
+                creation_date = date.today().strftime("%d-%b-%Y")
+            latest_change = date.today().strftime("%d-%b-%Y")
+            n.comment = f"""#Inventor V2.1 ascii
+            #type:Mission
+#name:{layer.name()}
+#design date: {creation_date}
+#date of latest change: {latest_change}
+"""
         layertypes = [QgsMapLayerType.VectorLayer]
         vector_layers = [
             layer for layer in layers if layer.type() in layertypes]
@@ -604,6 +717,7 @@ class OpenInventor():
                     n = Node.fromQGisLayer(layer)
                     if n is not None:
                         root.add_node(n)
+        add_meta_data(root, vector_layers[0])
         return oi
 
     def __repr__(self) -> str:
