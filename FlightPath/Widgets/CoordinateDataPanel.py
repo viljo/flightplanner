@@ -91,6 +91,7 @@ class CoordinateDataPanel(QgsDockWidget):
         """Set the coordinate reference system."""
         self.crs = crs
         self.crs_aware_coordinate_input.set_crs(crs)
+        self.crs_aware_coordinate_input.set_enabled(False)
 
     def set_input(self, position_data: PositionData | None = None):
         """Set the input values for the panel."""
