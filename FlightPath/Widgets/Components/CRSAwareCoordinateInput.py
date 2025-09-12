@@ -224,19 +224,19 @@ class CRSAwareCoordinateInput(QWidget):
 
         self._set_current_widget()
 
-        position_data = position_data.reshape((3, ))
+        if len(position_data) != 3:
+            position_data = np.append(position_data, 0.0)
 
-        if self.__xyz_crs():
-            if np.isnan(position_data[2]):
-                position_data[2] = float(self._xyz_widget._z_input.text())
-            self._xyz_widget.set_data(position_data)
-        else:
-            # translate to lat long altitude
-            if np.isnan(position_data[2]):
-                position_data[2] = float(
-                    self._lat_long_alt_widget._alt_input.text()
-                )
-            self._lat_long_alt_widget.set_data(position_data)
+        widget = self.current_widget()
+        p = widget.position()  # to trigger validation
+        if np.isnan(position_data[0]):
+            position_data[0] = p.x()
+        if np.isnan(position_data[1]):
+            position_data[1] = p.y()
+        if np.isnan(position_data[2]):
+            position_data[2] = p.z()
+
+        widget.set_data(position_data)
 
     def set_enabled(self, enabled: bool):
         self._lat_long_alt_widget.set_enabled(enabled)
