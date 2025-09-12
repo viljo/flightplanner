@@ -1,0 +1,226 @@
+import numpy as np
+from FlightPath.Widgets.Components.DistanceInput import DistanceInput
+from Units.Distance import Distance
+from qgis.PyQt.QtWidgets import (
+    QHBoxLayout,
+    QVBoxLayout,
+    QLabel,
+    QLineEdit,
+    QWidget,
+    QStackedWidget
+)
+from qgis.PyQt.QtGui import QDoubleValidator
+from qgis.core import QgsCoordinateReferenceSystem, QgsPoint
+
+
+class XYZWidget(QWidget):
+    """A widget for displaying XYZ coordinates."""
+
+    def __init__(self, parent=None):
+        """Initialize the XYZWidget.
+        Args:s
+            label (str): The label for the widget.
+            parent (QWidget, optional): The parent widget. Defaults to None.
+        """
+        super().__init__(parent)
+        self._layout = QHBoxLayout()
+        self.setLayout(self._layout)
+        self._x_input = QLineEdit()
+        self._x_input.setMaxLength(10)
+        self._x_input.setValidator(QDoubleValidator(-1000, 1000, 10))
+        self._x_input.setText(str(0))
+        self._layout.addWidget(QLabel("X"))
+        self._layout.addWidget(self._x_input)
+
+        self._y_input = QLineEdit()
+        self._y_input.setMaxLength(10)
+        self._y_input.setValidator(QDoubleValidator(-1000, 1000, 10))
+        self._y_input.setText(str(0))
+
+        self._layout.addWidget(QLabel("Y"))
+        self._layout.addWidget(self._y_input)
+
+        self._z_input = QLineEdit()
+        self._z_input.setMaxLength(10)
+        self._z_input.setValidator(QDoubleValidator(-1000, 1000, 10))
+        self._z_input.setText(str(0))
+
+        self._layout.addWidget(QLabel("Z"))
+        self._layout.addWidget(self._z_input)
+
+    def set_data(self, position_data: np.ndarray):
+        """Set the data for the widget.
+        Args:
+            data (np.ndarray): The data to set.
+        """
+        self._x_input.setText(str(position_data[0, 0]))
+        self._y_input.setText(str(position_data[1, 0]))
+        self._z_input.setText(str(position_data[2, 0]))
+
+    def clear(self):
+        """Clear the widget."""
+        self._x_input.setText(str(0))
+        self._y_input.setText(str(0))
+        self._z_input.setText(str(0))
+
+    def set_enabled(self, enabled: bool):
+        self._x_input.setEnabled(enabled)
+        self._y_input.setEnabled(enabled)
+        self._z_input.setEnabled(enabled)
+
+
+class LatLongAltWidget(QWidget):
+    """A widget for displaying latitude, longitude, and altitude."""
+
+    def __init__(self, parent=None):
+        """Initialize the LatLongAltWidget.
+        Args:
+            parent (QWidget, optional): The parent widget. Defaults to None.
+        """
+        super().__init__(parent)
+        self._layout = QHBoxLayout()
+        self.setLayout(self._layout)
+        self._long_input = QLineEdit()
+        self._long_input.setMaxLength(10)
+        self._long_input.setValidator(QDoubleValidator(-1000, 1000, 10))
+        self._long_input.setText(str(0))
+        self._long_input.setEnabled(False)
+        self._layout.addWidget(QLabel("Long"))
+        self._layout.addWidget(self._long_input)
+
+        self._lat_input = QLineEdit()
+        self._lat_input.setMaxLength(10)
+        self._lat_input.setValidator(QDoubleValidator(-1000, 1000, 10))
+        self._lat_input.setText(str(0))
+        self._lat_input.setEnabled(False)
+        self._layout.addWidget(QLabel("Lat"))
+        self._layout.addWidget(self._lat_input)
+
+        self._alt_input = QLineEdit()
+        self._alt_input.setMaxLength(10)
+        self._alt_input.setValidator(QDoubleValidator(-1000, 1000, 10))
+        self._alt_input.setText(str(0))
+        self._alt_input.setEnabled(False)
+        self._layout.addWidget(QLabel("Alt"))
+        self._layout.addWidget(self._alt_input)
+
+    def set_data(self, position_data: np.ndarray):
+        """Set the data for the widget.
+        Args:
+            data (np.ndarray): The data to set.
+        """
+
+        self._lat_input.setText(str(position_data[0, 0]))
+        self._long_input.setText(str(position_data[1, 0]))
+        self._alt_input.setText(str(position_data[2, 0]))
+
+    def set_enabled(self, enabled: bool):
+        self._lat_input.setEnabled(enabled)
+        self._long_input.setEnabled(enabled)
+        self._alt_input.setEnabled(enabled)
+
+    def clear(self):
+        self._lat_input.setText(str(0))
+        self._long_input.setText(str(0))
+        self._alt_input.setText(str(0))
+
+
+class CRSAwareCoordinateInput(QWidget):
+    """A panel for displaying coordinate data."""
+
+    def __init__(self, point: QgsPoint, crs: QgsCoordinateReferenceSystem = QgsCoordinateReferenceSystem("EPSG:3006"), parent=None):
+        """Initialize the CRSAwareCoordinateInput.
+        Args:
+            parent (QWidget, optional): The parent widget. Defaults to None.
+        """
+        super().__init__(parent)
+        self.current_crs = crs
+
+        self._stacked = QStackedWidget()
+        self._xyz_widget = XYZWidget()
+        self._lat_long_alt_widget = LatLongAltWidget()
+        self._stacked.addWidget(self._xyz_widget)
+        self._stacked.addWidget(self._lat_long_alt_widget)
+
+        layout = QVBoxLayout(self)
+        layout.addWidget(self._stacked)
+        self.setLayout(layout)
+
+        self.set_crs(crs)
+
+    def __xyz_crs(self) -> bool:
+        return self.current_crs.authid() in ["EPSG:3006", "EPSG:4326", "EPSG:4258"]
+
+    def set_crs(self, crs: QgsCoordinateReferenceSystem):
+        """Set the current CRS.
+        Args:
+            crs (QgsCoordinateReferenceSystem): The CRS to set.
+        """
+        self.current_crs = crs
+
+        self._set_current_widget()
+
+    def set_data(self, position_data: np.ndarray | None):
+        """Set the input values for the panel.
+        Args:
+            position_data (PositionData | None, optional): The position data to set. Defaults to None.
+        """
+        if position_data is None:
+            self.clear()
+            return
+
+        self._set_current_widget()
+
+        if self.__xyz_crs():
+            if np.isnan(position_data[2, 0]):
+                position_data[2, 0] = float(self._xyz_widget._z_input.text())
+            self._xyz_widget.set_data(position_data)
+        else:
+            # translate to lat long altitude
+            if np.isnan(position_data[2, 0]):
+                position_data[2, 0] = float(
+                    self._lat_long_alt_widget._alt_input.text()
+                )
+            self._lat_long_alt_widget.set_data(position_data)
+
+    def set_enabled(self, enabled: bool):
+        self._lat_long_alt_widget.set_enabled(enabled)
+        self._xyz_widget.set_enabled(enabled)
+
+    def position(self) -> QgsPoint:
+        """Get the position data from the input.
+        Returns:
+            PositionData | None: The position data, or None if the input is invalid.
+    """
+        if self.__xyz_crs():
+            x_text = self._xyz_widget._x_input.text()
+            y_text = self._xyz_widget._y_input.text()
+            z_text = self._xyz_widget._z_input.text()
+        else:
+            x_text = self._lat_long_alt_widget._lat_input.text()
+            y_text = self._lat_long_alt_widget._long_input.text()
+            z_text = self._lat_long_alt_widget._alt_input.get_distance().as_meters()
+
+        if x_text == "":
+            x_text = "0"
+        if y_text == "":
+            y_text = "0"
+        if z_text == "":
+            z_text = "0"
+
+        return QgsPoint(
+            float(x_text),
+            float(y_text),
+            float(z_text),
+        )
+
+    def clear(self):
+        """Clear the input."""
+        self._lat_long_alt_widget.clear()
+        self._xyz_widget.clear()
+
+    def _set_current_widget(self):
+        if self.__xyz_crs():
+            self._stacked.setCurrentWidget(self._xyz_widget)
+        else:
+            self._stacked.setCurrentWidget(self._lat_long_alt_widget)
