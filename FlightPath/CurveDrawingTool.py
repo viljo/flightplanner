@@ -230,7 +230,14 @@ class CurveDrawingTool(QgsMapTool):
             )]
         )
 
+        self.path_editor.set_crs(layer.crs())
+        layer.crsChanged.connect(
+            lambda: self.path_editor.set_crs(layer.crs())  # type: ignore
+        )
         self.coordinatePanel.set_crs(layer.crs())
+        layer.crsChanged.connect(
+            lambda: self.coordinatePanel.set_crs(layer.crs())  # type: ignore
+        )
 
         if layer_id not in self.flight_manager:
             self.event_editor.hide()
