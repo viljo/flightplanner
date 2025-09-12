@@ -30,7 +30,6 @@ class FlightPathHandler(QObject):
         """Initialize the FlightPathHandler."""
         super().__init__(parent)
         self.flight_paths: dict[str, list[FlightPath]] = {}
-        #self.event_input_failed = pyqtSignal(Qgis.MessageLevel, str)
 
     def add_path(self, path_id: str, path: FlightPath):
         """Add `path` to the current layer."""
@@ -119,7 +118,7 @@ class FlightPathHandler(QObject):
                 return layer_id
         return None
 
-    def get_point_data(self, point: QgsPoint) -> tuple[FlightEvent | None, PositionData | None]:
+    def get_point_data(self, point: QgsPoint) -> tuple[FlightEvent, PositionData] | tuple[None, None]:
         """
         Get the FlightEvent and PositionData for the given point.
         """

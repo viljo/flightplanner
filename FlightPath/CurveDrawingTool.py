@@ -139,8 +139,10 @@ class CurveDrawingTool(QgsMapTool):
             self.timeline.hide()
 
         if self.coordinatePanel is None:
-            crs = canvas.currentLayer().crs() if canvas.currentLayer() else None    # type: ignore
-            if crs is None:
+            current_layer = canvas.currentLayer()
+            if current_layer is not None:
+                crs = current_layer.crs()
+            else:
                 instance = QgsProject.instance()
                 assert instance is not None, "Project must be initialized."
                 crs = instance.crs()
@@ -513,8 +515,9 @@ class CurveDrawingTool(QgsMapTool):
 
         point = self.__get_map_coordinate(e)
         ev, point_data = self.flight_manager.get_point_data(point)
-        self.timeline.select_event(ev)
-        self.coordinatePanel.set_input(point_data)
+        if ev is not None or point_data is not None:
+            self.timeline.select_event(ev)
+            self.coordinatePanel.set_input(point_data)
 
     def __load_paths_from_project(self) -> None:
         """Load paths from a QGIS project.
@@ -556,9 +559,9 @@ class CurveDrawingTool(QgsMapTool):
                 canvas, self.flight_manager.get_layers()[0]
             )
         )
-        self.timeline.show()
-        self.event_editor.show()
-        self.coordinatePanel.show()
+        self.timeline.show()  # type: ignore
+        self.event_editor.show()  # type: ignore
+        self.coordinatePanel.show()  # type: ignore
 
     def __save_paths_from_project(self) -> None:
         """Save flight paths to current QGIS project"""
