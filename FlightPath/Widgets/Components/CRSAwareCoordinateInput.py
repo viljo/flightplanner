@@ -95,11 +95,16 @@ class XYZWidget(QWidget):
         self._y_input.setEnabled(enabled)
         self._z_input.setEnabled(enabled)
 
+    def isEnabled(self) -> bool:
+        return self._x_input.isEnabled() and self._y_input.isEnabled() and self._z_input.isEnabled()
+
     def position(self) -> QgsPoint:
         """Get the position data from the input.
         Returns:
-            PositionData | None: The position data, or None if the input is invalid.
+            PositionData: The position data, or (0, 0, 0) if the input is invalid.
         """
+        if not self.isEnabled():
+            return QgsPoint(0, 0, 0)
         return _input_fields_to_qgs_point(self._x_input, self._y_input, self._z_input)
 
 
@@ -149,9 +154,14 @@ class LatLongAltWidget(QWidget):
         self._alt_input.setText(str(position_data[2]))
 
     def set_enabled(self, enabled: bool):
-        self._lat_input.setEnabled(enabled)
+        """Set the enabled state of the widget."""
         self._long_input.setEnabled(enabled)
+        self._lat_input.setEnabled(enabled)
         self._alt_input.setEnabled(enabled)
+
+    def isEnabled(self) -> bool:
+        """Check if the widget is enabled."""
+        return self._lat_input.isEnabled() and self._long_input.isEnabled() and self._alt_input.isEnabled()
 
     def clear(self):
         self._lat_input.setText(str(0))
@@ -163,7 +173,9 @@ class LatLongAltWidget(QWidget):
         Returns:
             PositionData | None: The position data, or None if the input is invalid.
         """
-        return _input_fields_to_qgs_point(self._lat_input, self._long_input, self._alt_input)
+        if not self.isEnabled():
+            return QgsPoint(0, 0, 0)
+        return _input_fields_to_qgs_point(self._long_input, self._lat_input, self._alt_input)
 
 
 class CRSAwareCoordinateInput(QWidget):
@@ -231,11 +243,12 @@ class CRSAwareCoordinateInput(QWidget):
         self._xyz_widget.set_enabled(enabled)
 
     def position(self) -> QgsPoint:
-        """Get the position data from the input.
+        """
+        Get the position data from the input.
         Returns:
-            PositionData | None: The position data, or None if the input is invalid.
-    """
-        return self._stacked.currentWidget().position()
+            PositionData: The position data, or (0, 0, 0) if the input is invalid.
+        """
+        return self.current_widget().position()
 
     def clear(self):
         """Clear the input."""
@@ -245,5 +258,23 @@ class CRSAwareCoordinateInput(QWidget):
     def _set_current_widget(self):
         if self.__xyz_crs():
             self._stacked.setCurrentWidget(self._xyz_widget)
+            self._xyz_widget.set_enabled(True)
+            self._lat_long_alt_widget.set_enabled(False)
         else:
             self._stacked.setCurrentWidget(self._lat_long_alt_widget)
+            self._lat_long_alt_widget.set_enabled(True)
+            self._xyz_widget.set_enabled(False)
+
+    def current_widget(self) -> QWidget:
+        """Get the current widget.
+        Returns:
+            QWidget: The current widget.
+        """
+        return self._stacked.currentWidget()
+
+    def current_crs(self) -> QgsCoordinateReferenceSystem:
+        """Get the current CRS.
+        Returns:
+            QgsCoordinateReferenceSystem: The current CRS.
+        """
+        return self._current_crs
