@@ -6,6 +6,7 @@ and editing the FlightPath properties.
 """
 from dataclasses import dataclass
 import numpy as np
+from FlightPath.Widgets.Components.CRSAwareCoordinateInput import CRSAwareCoordinateInput
 from FlightPath.Widgets.Components.DistanceInput import DistanceInput
 from FlightPath.TrackSymbolizer import TrackType
 from Units.Position import Position
@@ -18,7 +19,7 @@ from qgis.PyQt.QtWidgets import (QWidget,
                                  QDockWidget,
                                  QFormLayout,
                                  QLineEdit,
-                                 QComboBox
+                                 QComboBox,
                                  )
 
 from qgis.gui import QgsDockWidget
@@ -38,7 +39,7 @@ class LayerID():
     layer_name: str
 
 
-class RelationWidget(QWidget): 
+class RelationWidget(QWidget):
     """A widget for editing a FlightRelation."""
 
     def __init__(self, parent=None):
@@ -85,7 +86,7 @@ class RelationWidget(QWidget):
             Returns:
                 relation (FlightRelation): Flight relation from RelationWidget input fields
             Raises:
-                ValueError|AssertionError: If a FlightRelation could not be made. 
+                ValueError|AssertionError: If a FlightRelation could not be made.
 
         """
         def widget_to_float(lineEdit) -> float:
@@ -93,19 +94,19 @@ class RelationWidget(QWidget):
                 return 0.0
             else:
                 return float(lineEdit.text().replace(",", "."))
-            
+
         try:
             relation = FlightRelation(
-                    "",
-                    {
-                        FlightRelation.Type.BY_SPEED: self.veloctiy_input.velocity(),
-                        FlightRelation.Type.BY_DISTANCE: self.distance_input.get_distance(),
-                        FlightRelation.Type.BY_DELTA_HEIGHT: self.delta_height_input.get_distance(),
-                        FlightRelation.Type.BY_SIDE_ANGLE: widget_to_float(
-                            self.side_angle_input),
-                        FlightRelation.Type.BY_COURSE_DIFFERENCE: self.course_difference_input.get_course_difference()
-                    }
-                )
+                "",
+                {
+                    FlightRelation.Type.BY_SPEED: self.veloctiy_input.velocity(),
+                    FlightRelation.Type.BY_DISTANCE: self.distance_input.get_distance(),
+                    FlightRelation.Type.BY_DELTA_HEIGHT: self.delta_height_input.get_distance(),
+                    FlightRelation.Type.BY_SIDE_ANGLE: widget_to_float(
+                        self.side_angle_input),
+                    FlightRelation.Type.BY_COURSE_DIFFERENCE: self.course_difference_input.get_course_difference()
+                }
+            )
         except (AssertionError, ValueError) as e:
             raise e
 
@@ -141,8 +142,8 @@ class FlightPathEditor(QgsDockWidget):
     """A widget for adding the first flight path to the flight manager."""
 
     path_changed = pyqtSignal(FlightPath)
-    path_input_failed = pyqtSignal(int, str) # int is Qgis.MessageLevel
-    relation_input_failed = pyqtSignal(int, str) # int is Qgis.MessageLevel
+    path_input_failed = pyqtSignal(int, str)  # int is Qgis.MessageLevel
+    relation_input_failed = pyqtSignal(int, str)  # int is Qgis.MessageLevel
     relatedPathChanged = pyqtSignal(FlightRelation)
 
     def __init__(self, point: QgsPoint, parent=None):
@@ -162,7 +163,6 @@ class FlightPathEditor(QgsDockWidget):
         layout = QFormLayout()
         self.main_widget.setLayout(layout)
 
-        self.position_input = PositionInput(point)
         self.velocity_input = VelocityInput()
         layout.addRow("Velocity", self.velocity_input)
 
@@ -171,7 +171,8 @@ class FlightPathEditor(QgsDockWidget):
         self.course.setValidator(QIntValidator(0, 360))
         layout.addRow("Course [deg]", self.course)
 
-        layout.addRow(self.position_input)
+        self.position_input = CRSAwareCoordinateInput(point)
+        layout.addRow("Position", self.position_input)
 
         self.track_type = QComboBox()
         self.track_type.addItems([str(t) for t in TrackType])
@@ -220,7 +221,8 @@ class FlightPathEditor(QgsDockWidget):
             try:
                 self.relation = self.related_widget.get_relation()
             except (AssertionError, ValueError) as e:
-                self.relation_input_failed.emit(Qgis.MessageLevel.Warning, str(e))
+                self.relation_input_failed.emit(
+                    Qgis.MessageLevel.Warning, str(e))
                 return
         else:
             if self.relation:
@@ -241,11 +243,13 @@ class FlightPathEditor(QgsDockWidget):
     def set_availiable_layer_names(self, layerIDs: list[LayerID]):
         layerIDs.insert(0, LayerID("None", "None"))
         self.related_layer_input.clear()
-        self.related_layer_input.addItems([name.layer_name for name in layerIDs])
+        self.related_layer_input.addItems(
+            [name.layer_name for name in layerIDs])
 
     def set_point(self, point: QgsPoint):
         """Set the starting point of the flight path."""
-        self.position_input.set_position(point)
+        self.position_input.set_data(
+            np.array([[point.x()], [point.y()], [point.z()]]))
 
     def set_path(self, path: FlightPath, relation: FlightRelation | None = None, related_layer_name: str | None = None):
         """Set the flight path to edit."""
@@ -257,8 +261,7 @@ class FlightPathEditor(QgsDockWidget):
         self.course.setText(f"{rotation:.2f}")
         self.course.setEnabled(relation is None)
 
-        self.set_point(Position.from_ndarray(path.initial_position).to_qgis_point())
-        self.related_widget.set_relation(relation)
+        self.position_input.set_data(path.initial_position)
         self.course.setEnabled(relation is None)
         self.position_input.set_enabled(relation is None)
         self.related_widget.setVisible(relation is not None)
@@ -271,6 +274,10 @@ class FlightPathEditor(QgsDockWidget):
         self.related_widget.set_relation(relation)
         self.related_widget.setVisible(relation is not None)
         self.panel_buttons.set_update_text()
+
+    def set_crs(self, crs):
+        """Set the coordinate reference system."""
+        self.position_input.set_crs(crs)
 
     def __cancel_path(self):
         """Cancel adding the flight path."""
