@@ -1,16 +1,19 @@
 
 from qgis.PyQt.QtGui import QValidator
-from qgis.PyQt.QtWidgets import QLineEdit, QHBoxLayout, QComboBox
+from qgis.PyQt.QtWidgets import QLineEdit, QWidget, QComboBox, QHBoxLayout
 from Units.Distance import Distance
 
 
-class DistanceInput(QHBoxLayout):
+class DistanceInput(QWidget):
     """
     A widget that allows the user to input a distance value.
     """
 
     def __init__(self, validator: QValidator, parent=None):
         super().__init__(parent)
+        layout = QHBoxLayout()
+        self.setLayout(layout)
+        self.setContentsMargins(0, 0, 0, 0)
         self.distance_input = QLineEdit()
         self.distance_input.setValidator(validator)
         self.distance_input.setText("0")
@@ -18,8 +21,8 @@ class DistanceInput(QHBoxLayout):
         self.unit_input = QComboBox()
         self.unit_input.addItems([str(u) for u in Distance.Unit])
 
-        self.addWidget(self.distance_input)
-        self.addWidget(self.unit_input)
+        layout.addWidget(self.distance_input)
+        layout.addWidget(self.unit_input)
 
     def clear(self):
         """Clear the input."""
