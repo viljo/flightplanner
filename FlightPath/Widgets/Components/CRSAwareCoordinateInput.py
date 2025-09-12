@@ -13,6 +13,33 @@ from qgis.PyQt.QtGui import QDoubleValidator
 from qgis.core import QgsCoordinateReferenceSystem, QgsPoint
 
 
+def _input_fields_to_qgs_point(x_input: QLineEdit, y_input: QLineEdit, z_input: QLineEdit) -> QgsPoint:
+    """Convert input fields to a QgsPoint.
+    Args:
+        x_input (QLineEdit): The input field for the x coordinate.
+        y_input (QLineEdit): The input field for the y coordinate.
+        z_input (QLineEdit): The input field for the z coordinate.
+    Returns:
+        QgsPoint: The point represented by the input fields.
+    """
+    x_text = x_input.text()
+    y_text = y_input.text()
+    z_text = z_input.text()
+
+    if x_text == "":
+        x_text = "0"
+    if y_text == "":
+        y_text = "0"
+    if z_text == "":
+        z_text = "0"
+
+    return QgsPoint(
+        float(x_text),
+        float(y_text),
+        float(z_text),
+    )
+
+
 class XYZWidget(QWidget):
     """A widget for displaying XYZ coordinates."""
 
@@ -67,6 +94,13 @@ class XYZWidget(QWidget):
         self._x_input.setEnabled(enabled)
         self._y_input.setEnabled(enabled)
         self._z_input.setEnabled(enabled)
+
+    def position(self) -> QgsPoint:
+        """Get the position data from the input.
+        Returns:
+            PositionData | None: The position data, or None if the input is invalid.
+        """
+        return _input_fields_to_qgs_point(self._x_input, self._y_input, self._z_input)
 
 
 class LatLongAltWidget(QWidget):
@@ -123,6 +157,13 @@ class LatLongAltWidget(QWidget):
         self._lat_input.setText(str(0))
         self._long_input.setText(str(0))
         self._alt_input.setText(str(0))
+
+    def position(self) -> QgsPoint:
+        """Get the position data from the input.
+        Returns:
+            PositionData | None: The position data, or None if the input is invalid.
+        """
+        return _input_fields_to_qgs_point(self._lat_input, self._long_input, self._alt_input)
 
 
 class CRSAwareCoordinateInput(QWidget):
@@ -194,27 +235,7 @@ class CRSAwareCoordinateInput(QWidget):
         Returns:
             PositionData | None: The position data, or None if the input is invalid.
     """
-        if self.__xyz_crs():
-            x_text = self._xyz_widget._x_input.text()
-            y_text = self._xyz_widget._y_input.text()
-            z_text = self._xyz_widget._z_input.text()
-        else:
-            x_text = self._lat_long_alt_widget._lat_input.text()
-            y_text = self._lat_long_alt_widget._long_input.text()
-            z_text = self._lat_long_alt_widget._alt_input.get_distance().as_meters()
-
-        if x_text == "":
-            x_text = "0"
-        if y_text == "":
-            y_text = "0"
-        if z_text == "":
-            z_text = "0"
-
-        return QgsPoint(
-            float(x_text),
-            float(y_text),
-            float(z_text),
-        )
+        return self._stacked.currentWidget().position()
 
     def clear(self):
         """Clear the input."""
