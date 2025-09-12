@@ -248,8 +248,7 @@ class FlightPathEditor(QgsDockWidget):
 
     def set_point(self, point: QgsPoint):
         """Set the starting point of the flight path."""
-        self.position_input.set_data(
-            np.array([[point.x()], [point.y()], [point.z()]]))
+        self.position_input.set_data(np.array([point.x(), point.y(), point.z()]))  # nopep8
 
     def set_path(self, path: FlightPath, relation: FlightRelation | None = None, related_layer_name: str | None = None):
         """Set the flight path to edit."""
@@ -261,7 +260,7 @@ class FlightPathEditor(QgsDockWidget):
         self.course.setText(f"{rotation:.2f}")
         self.course.setEnabled(relation is None)
 
-        self.position_input.set_data(path.initial_position)
+        self.position_input.set_data(path.initial_position.reshape(3,))
         self.course.setEnabled(relation is None)
         self.position_input.set_enabled(relation is None)
         self.related_widget.setVisible(relation is not None)
