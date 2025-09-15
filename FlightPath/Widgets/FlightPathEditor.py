@@ -52,8 +52,8 @@ class RelationWidget(QWidget):
         self.layout.setSpacing(5)
         self.setLayout(self.layout)
 
-        self.veloctiy_input = VelocityInput(0)
-        self.layout.addRow("Velocity", self.veloctiy_input)
+        self.velocity_input = VelocityInput(0)
+        self.layout.addRow("Velocity", self.velocity_input)
 
         self.course_difference_input = CourseDifferenceInput()
         self.layout.addRow(self.course_difference_input)
@@ -99,7 +99,7 @@ class RelationWidget(QWidget):
             relation = FlightRelation(
                 "",
                 {
-                    FlightRelation.Type.BY_SPEED: self.veloctiy_input.velocity(),
+                    FlightRelation.Type.BY_SPEED: self.velocity_input.velocity(),
                     FlightRelation.Type.BY_DISTANCE: self.distance_input.get_distance(),
                     FlightRelation.Type.BY_DELTA_HEIGHT: self.delta_height_input.get_distance(),
                     FlightRelation.Type.BY_SIDE_ANGLE: widget_to_float(
@@ -114,7 +114,7 @@ class RelationWidget(QWidget):
 
     def clear(self):
         """Clear the widget."""
-        self.veloctiy_input.clear()
+        self.velocity_input.clear()
         self.course_difference_input.clear()
         self.inclination_input.setText("0")
         self.distance_input.clear()
@@ -127,7 +127,7 @@ class RelationWidget(QWidget):
         """
         if relation is None:
             return
-        self.veloctiy_input.set_input(relation.velocity())
+        self.velocity_input.set_input(relation.velocity())
         self.course_difference_input.set_input(
             relation.course_difference(), relation.side_angle())    # type: ignore
         self.inclination_input.setText(
