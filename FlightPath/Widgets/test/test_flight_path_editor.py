@@ -11,17 +11,21 @@ from FlightPath.Widgets.Components.CourseDifferenceInput import CourseDifference
 from unittest.mock import MagicMock
 from qgis.PyQt.QtCore import Qt  # Add this import for Qt
 
+
 @pytest.fixture
 def default_flight_path_editor(qapp) -> FlightPathEditor:
     return FlightPathEditor(QgsPoint(0, 0))
+
 
 @pytest.fixture
 def default_flight_path() -> FlightPath:
     return FlightPath(Position.from_qgis_point(QgsPoint(100, 0)).to_ndarray(), Velocity(100, Velocity.Unit.KPH))
 
+
 @pytest.fixture
 def default_relation_widget(qapp) -> RelationWidget:
     return RelationWidget()
+
 
 @pytest.fixture
 def default_flight_relation() -> FlightRelation:
@@ -32,16 +36,18 @@ def default_flight_relation() -> FlightRelation:
             FlightRelation.Type.BY_DISTANCE: Distance(10, Distance.Unit.M),
             FlightRelation.Type.BY_TIME: 10,
             FlightRelation.Type.BY_SIDE_ANGLE: np.radians(45),
-            FlightRelation.Type.BY_COURSE_DIFFERENCE: CourseDifference(35, AngleType.ASPECT_ANGLE)
+            FlightRelation.Type.BY_COURSE_DIFFERENCE: CourseDifference(
+                35, AngleType.ASPECT_ANGLE)
         }
     )
+
 
 def widget_to_float(lineEdit) -> float:
     if lineEdit.text() == "":
         return 0.0
     else:
         return float(lineEdit.text().replace(",", "."))
-    
+
 
 def test_setPoint_sets_point(default_flight_path_editor: FlightPathEditor):
     default_flight_path_editor.set_point(QgsPoint(100, 0))
@@ -56,6 +62,17 @@ def test_add_path_adds_path(default_flight_path_editor: FlightPathEditor, defaul
     assert default_flight_path_editor.course.text() == "0.00"
     assert default_flight_path_editor.position_input.position() == QgsPoint(100, 0, 0)
 
+    assert default_flight_path_editor.position_input.current_widget() is default_flight_path_editor.position_input._xyz_widget
+
+    assert default_flight_path_editor.position_input.current_widget().position() == QgsPoint(100, 0, 0)
+    assert float(default_flight_path_editor.position_input._xyz_widget._x_input.text()) == 100.0
+    assert float(default_flight_path_editor.position_input._xyz_widget._y_input.text()) == 0.0
+    assert float(default_flight_path_editor.position_input._xyz_widget._z_input.text()) == 0.0
+
+    assert float(default_flight_path_editor.position_input._lat_long_alt_widget._long_input.text()) == 0.0
+    assert float(default_flight_path_editor.position_input._lat_long_alt_widget._lat_input.text()) == 0.0
+    assert float(default_flight_path_editor.position_input._lat_long_alt_widget._alt_input.text()) == 0.0
+
 
 def test_clear_resets_widget_state(default_flight_path_editor: FlightPathEditor, default_flight_path: FlightPath):
     default_flight_path_editor.set_path(default_flight_path)
@@ -63,6 +80,8 @@ def test_clear_resets_widget_state(default_flight_path_editor: FlightPathEditor,
     assert default_flight_path_editor.velocity_input.is_zero()
     assert default_flight_path_editor.course.text() == "0"
     assert default_flight_path_editor.position_input.position() == QgsPoint(0, 0, 0)
+    assert default_flight_path_editor.related_layer_input.currentText() == "None"
+    assert default_flight_path_editor.position_input.current_widget().position() == QgsPoint(0, 0, 0)
 
 
 def test_path_changed_is_only_emitted_when_a_new_path_is_saved(default_flight_path_editor: FlightPathEditor, default_flight_path: FlightPath):
@@ -86,12 +105,14 @@ def test_path_changed_is_only_emitted_when_a_new_path_is_saved(default_flight_pa
 
 
 def test_flight_path_editor_currentIndexChanged_signal(default_flight_path_editor: FlightPathEditor):
-    visibility_spy = QSignalSpy(default_flight_path_editor.related_layer_input.currentIndexChanged)
+    visibility_spy = QSignalSpy(default_flight_path_editor.related_layer_input.currentIndexChanged)  # nopep8
     assert len(visibility_spy) == 0
-    default_flight_path_editor.set_availiable_layer_names([
-        LayerID("none", "None"),
-        LayerID("layer1", "Layer 1")
-    ])
+    default_flight_path_editor.set_availiable_layer_names(
+        [
+            LayerID("none", "None"),
+            LayerID("layer1", "Layer 1")
+        ]
+    )
 
     assert len(visibility_spy) == 2
     default_flight_path_editor.related_layer_input.setCurrentIndex(1)  # Change to 'Layer 1'
@@ -100,6 +121,7 @@ def test_flight_path_editor_currentIndexChanged_signal(default_flight_path_edito
     assert len(visibility_spy) == 4
 
 # ########################## RelationWidget testing ###############################
+
 
 def test_relation_widget_visibility_logic(default_flight_path_editor: FlightPathEditor):
     # Mock the setVisible method
@@ -112,13 +134,13 @@ def test_relation_widget_visibility_logic(default_flight_path_editor: FlightPath
 
     # Simulate selecting a layer with a relation in the dropdown menu
     default_flight_path_editor.related_layer_input.setCurrentIndex(1)  # Change to 'Layer 1'
-    
+
     # Verify that setVisible was called with True
     default_flight_path_editor.related_widget.setVisible.assert_called_with(True)
 
     # Simulate changing the dropdown to 'None'
     default_flight_path_editor.related_layer_input.setCurrentIndex(0)  # Change to 'None'
-    
+
     # Verify that setVisible was called with False
     default_flight_path_editor.related_widget.setVisible.assert_called_with(False)
 
@@ -126,10 +148,12 @@ def test_relation_widget_visibility_logic(default_flight_path_editor: FlightPath
 def test_relation_widget_visibility_disables_path_editor_fields(default_flight_path_editor: FlightPathEditor):
     default_flight_path_editor.set_enabled = MagicMock()
 
-    default_flight_path_editor.set_availiable_layer_names([
-        LayerID("none", "None"),
-        LayerID("layer1", "Layer 1")
-    ])
+    default_flight_path_editor.set_availiable_layer_names(
+        [
+            LayerID("none", "None"),
+            LayerID("layer1", "Layer 1")
+        ]
+    )
     default_flight_path_editor.set_enabled.assert_called_with(True)
 
     # Simulate selecting a layer with a relation in the dropdown menu
@@ -142,8 +166,8 @@ def test_relation_widget_visibility_disables_path_editor_fields(default_flight_p
 
 
 def test_relation_widget_initialization(default_relation_widget: RelationWidget):
-    assert default_relation_widget.veloctiy_input.velocity() == 0
-    assert default_relation_widget.course_difference_input.get_course_difference() == CourseDifference(0,AngleType.COURSE_DIFFERENCE)
+    assert default_relation_widget.velocity_input.velocity() == 0
+    assert default_relation_widget.course_difference_input.get_course_difference() == CourseDifference(0, AngleType.COURSE_DIFFERENCE)
     assert default_relation_widget.inclination_input.text() == ""
     assert default_relation_widget.side_angle_input.text() == "90"
     assert default_relation_widget.distance_input.get_distance().as_meters() == 0
@@ -161,7 +185,7 @@ def test_clear_resets_inputs(default_relation_widget: RelationWidget):
 
 def test_set_relation_updates_inputs(default_relation_widget: RelationWidget, default_flight_relation: FlightRelation):
     default_relation_widget.set_relation(default_flight_relation)
-    assert default_relation_widget.veloctiy_input.velocity() == default_flight_relation.velocity()
+    assert default_relation_widget.velocity_input.velocity() == default_flight_relation.velocity()
     assert default_relation_widget.distance_input.get_distance() == default_flight_relation.distance()
     assert default_relation_widget.delta_height_input.get_distance() == default_flight_relation.delta_height()
 
@@ -171,36 +195,36 @@ def test_relation_widget_get_relation(default_relation_widget: RelationWidget, d
     relation = default_relation_widget.get_relation()
 
     assert relation == FlightRelation(
-                    "",
-                    {
-                        FlightRelation.Type.BY_SPEED: default_relation_widget.veloctiy_input.velocity(),
-                        FlightRelation.Type.BY_DISTANCE: default_relation_widget.distance_input.get_distance(),
-                        FlightRelation.Type.BY_DELTA_HEIGHT: default_relation_widget.delta_height_input.get_distance(),
-                        FlightRelation.Type.BY_SIDE_ANGLE: widget_to_float(
-                            default_relation_widget.side_angle_input),
-                        FlightRelation.Type.BY_COURSE_DIFFERENCE: default_relation_widget.course_difference_input.get_course_difference()
-                    }
-                )
+        "",
+        {
+            FlightRelation.Type.BY_SPEED: default_relation_widget.velocity_input.velocity(),
+            FlightRelation.Type.BY_DISTANCE: default_relation_widget.distance_input.get_distance(),
+            FlightRelation.Type.BY_DELTA_HEIGHT: default_relation_widget.delta_height_input.get_distance(),
+            FlightRelation.Type.BY_SIDE_ANGLE: widget_to_float(
+                default_relation_widget.side_angle_input),
+            FlightRelation.Type.BY_COURSE_DIFFERENCE: default_relation_widget.course_difference_input.get_course_difference()
+        }
+    )
 
 
 def test_relation_widget_set_relation_does_not_emit_path_changed(default_flight_path_editor: FlightPathEditor, default_flight_relation: FlightRelation):
     default_flight_path_editor.related_widget.set_relation(default_flight_relation)
-    
+
     path_changed_spy = QSignalSpy(default_flight_path_editor.path_changed)
-    
+
     assert len(path_changed_spy) == 0, "path_changed signal was emitted"
-    
-    # Only save button triggers path_changed 
+
+    # Only save button triggers path_changed
     default_flight_path_editor.panel_buttons.save_button.click()
 
     assert len(path_changed_spy) == 1, "path_changed signal was not emitted"
 
 
-def test_faulty_flight_relation_raises_error(default_relation_widget: RelationWidget):    
+def test_faulty_flight_relation_raises_error(default_relation_widget: RelationWidget):
     default_relation_widget.side_angle_input.setText("0")
     default_relation_widget.distance_input.set_distance(Distance(50, Distance.Unit.M))
-    default_relation_widget.delta_height_input.set_distance(Distance(100, Distance.Unit.M)) 
-    
+    default_relation_widget.delta_height_input.set_distance(Distance(100, Distance.Unit.M))
+
     try:
         _ = default_relation_widget.get_relation()
     except (ValueError) as e:
