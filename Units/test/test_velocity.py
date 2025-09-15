@@ -1,7 +1,19 @@
 # pylint disable=missing-function-docstring
 # pylint disable=missing-module-docstring
 import numpy as np
-from Units.Velocity import Velocity, speed_of_sound_at_altitude
+from Units.Velocity import Velocity, speed_of_sound_at_altitude, velocity_to_mach_with_altitude
+
+#Values taken from baps design
+height = [700, 1000, 2000, 3000, 6000, 9000, 12000]
+mach = [0.29619, 0.29722, 0.30071, 0.30432, 0.31601, 0.32915, 0.33888]
+
+
+def test_velocity_100_ms_to_mach_alt_700_m():
+    assert np.isclose(velocity_to_mach_with_altitude(100, 1380), 0.29619)   #Should be an altitude of 700m
+
+
+def test_velocity_100_ms_to_mach_alt_1000_m():
+    assert np.isclose(velocity_to_mach_with_altitude(100, 1680), 0.29722)
 
 
 def test_velocity_ms_to_fs():
