@@ -5,28 +5,33 @@ from matplotlib.textpath import TextPath
 from collections.abc import Sequence
 import math
 from FlightPath.TrackSymbolizer import TrackSymbolizer
-from qgis.core import (QgsTextFormat,
-                       QgsAnnotationPointTextItem,
-                       QgsGeometryCollection,
-                       QgsMapLayer,
-                       QgsVectorLayer,
-                       QgsRenderContext,
-                       QgsLineSymbolLayer,
-                       QgsWkbTypes,
-                       QgsLineString,
-                       QgsPointXY,
-                       QgsPoint,
-                       QgsFeature,
-                       QgsGeometry,
-                       QgsLineSymbol,
-                       QgsSingleSymbolRenderer,
-                       QgsMapLayerType
-                       )
+from qgis.core import (
+    QgsTextFormat,
+    QgsAnnotationPointTextItem,
+    QgsGeometryCollection,
+    QgsMapLayer,
+    QgsVectorLayer,
+    QgsRenderContext,
+    QgsLineSymbolLayer,
+    QgsWkbTypes,
+    QgsLineString,
+    QgsPointXY,
+    QgsPoint,
+    QgsFeature,
+    QgsGeometry,
+    QgsLineSymbol,
+    QgsSingleSymbolRenderer,
+    QgsMapLayerType,
+    QgsCoordinateReferenceSystem,
+)
+from pyproj import CRS, Transformer
 from qgis.PyQt.QtGui import QColor, QFont, QPainter, QPen
 from .lexer import lexer
 from .parser import parser
 
 Value = str | int | float | list[float] | list[int]
+
+SWEREF99_GEO = QgsCoordinateReferenceSystem("EPSG:4378")
 
 
 def text_to_segments(text: str, font: QFont, size=1.0, steps=2) -> list[tuple[tuple[float, float], tuple[float, float]]]:
@@ -376,6 +381,24 @@ class Node():
             return NotImplemented
         return self.name < other.name
 
+    def transform_coordinates(self, transformer: Transformer) -> None:
+        """Transform all coordinates in this node and its children using the provided Transformer."""
+        for prop in self.properties:
+            if prop.name == "point" and isinstance(prop.value, list) and len(prop.value) % 3 == 0:
+                # transformer = Transformer.from_crs("EPSG:3006", "EPSG:4326", always_xy=True)
+                transformed_points = []
+                arr = np.array(prop.value).reshape(-1, 3)  # shape (N, 3)
+                x_list = arr[:, 0].tolist()
+                y_list = arr[:, 1].tolist()
+                z_list = arr[:, 2].tolist()
+                for x, y, z in zip(x_list, y_list, z_list):
+                    x_t, y_t, z_t = transformer.transform(x, y, z)
+                    transformed_points.extend(
+                        [round(x_t, 5), round(y_t, 5), round(z_t, 5)])
+                prop.value = transformed_points
+        for node in self.nodes:
+            node.transform_coordinates(transformer)
+
     def add_node(self, node: "Node | None") -> None:
         """Add a node to this node."""
         if node is None:
@@ -419,6 +442,10 @@ class Node():
             if root is None:
                 return None
             root.add_node(Node.fromQGisAnnotations(get_labels(layer)))
+            transformer = Transformer.from_crs(
+                layer.crs().authid(), SWEREF99_GEO.authid(), always_xy=True)
+
+            root.transform_coordinates(transformer)
             return root
 
     @staticmethod
@@ -511,11 +538,18 @@ class Node():
         return textNodes
 
     @staticmethod
-    def fromQGis(coords: list[QgsPoint], coord_index: list[int], color: QColor = QColor("red"), linewidth: float = 5.0):
+    def fromQGis(coords: list[QgsPoint], coord_index: list[int], color: QColor = QColor("red"), linewidth: float = 5.0) -> 'Node | None':
         """
         Create Node data from a geometry collection.
 
-        Returns None if collection is invalid.
+        Arguments:
+            coords (list[QgsPoint]): List of coordinates.
+            coord_index (list[int]): List of coordinate indices.
+            color (QColor, optional): Color of the lines. Defaults to red.
+            linewidth (float, optional): Width of the lines. Defaults to 5.0.
+
+        Returns:
+            Node | None: The created Node or None if collection is invalid.
         """
         if len(coords) == 0:
             return None
@@ -543,6 +577,7 @@ class Node():
 
         coordNode = Node("Coordinate3")
         coordList = []
+
         for c in coords:
             coordList.extend(
                 [
@@ -718,6 +753,7 @@ class OpenInventor():
                     if n is not None:
                         root.add_node(n)
         add_meta_data(root, vector_layers[0])
+        assert oi.root is not None
         return oi
 
     def __repr__(self) -> str:
