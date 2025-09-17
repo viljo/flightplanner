@@ -89,12 +89,10 @@ class Velocity():
             except KeyError:
                 raise ValueError(f"'{string_value}' is not a valid Unit.")
 
-
     MS_TO_FS = 0.3048
     MS_TO_KPH = 1/3.6
     MS_TO_KNOTS = 1.852/3.6
     MS_TO_MPH = 0.44704
-
 
     def __init__(self, velocity: float, unit: Unit = Unit.MS, altitude: float = 0):
         """
@@ -202,6 +200,8 @@ class Velocity():
 
     def __eq__(self, other: object) -> bool:
         if isinstance(other, Velocity):
+            print(f"Comparing {self} to {other}")
+            print(f"  as_meters_per_second: {self.as_meters_per_second()} vs {other.as_meters_per_second()}")
             return math.isclose(self.as_meters_per_second(), other.as_meters_per_second())
         if isinstance(other, (int, float)):
             return math.isclose(self.value, other)

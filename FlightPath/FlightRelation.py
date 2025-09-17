@@ -27,7 +27,7 @@ class FlightRelation:
     id: str
     value: dict[Type, QgsPoint | float | int |
                 Velocity | Distance | CourseDifference] = field(default_factory=dict)
-    
+
     def __post_init__(self):
         if self.delta_height().as_meters() > self.distance().as_meters():
             raise ValueError(
@@ -37,7 +37,7 @@ class FlightRelation:
         """Get the delta position vector based on 3D distance, delta height, and side angle."""
         distance_3d = self.distance().as_meters()
         delta_h = self.delta_height().as_meters()
-        sa = self.side_angle()%360
+        sa = self.side_angle() % 360
         sa = -np.radians(sa)
         distance_2d = np.sqrt(distance_3d**2 - delta_h**2)
         return np.array(

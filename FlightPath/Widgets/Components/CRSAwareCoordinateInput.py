@@ -181,7 +181,7 @@ class LatLongAltWidget(QWidget):
 class CRSAwareCoordinateInput(QWidget):
     """A panel for displaying coordinate data."""
 
-    def __init__(self, point: QgsPoint, crs: QgsCoordinateReferenceSystem = QgsCoordinateReferenceSystem("EPSG:3006"),
+    def __init__(self, point: QgsPoint | None, crs: QgsCoordinateReferenceSystem = QgsCoordinateReferenceSystem("EPSG:3006"),
                  xyz_widget: XYZWidget | None = None,
                  lat_long_alt_widget: LatLongAltWidget | None = None,
                  parent=None):
@@ -203,7 +203,10 @@ class CRSAwareCoordinateInput(QWidget):
         self.setLayout(layout)
 
         self.set_crs(crs)
-        self.set_data(np.array([point.x(), point.y(), point.z()]))
+        if point is not None:
+            self.set_data(np.array([point.x(), point.y(), point.z()]))
+        else:
+            self.clear()
 
     def __xyz_crs(self) -> bool:
         return self._current_crs.authid() in ["EPSG:3006", "EPSG:4258"]

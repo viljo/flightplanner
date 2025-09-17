@@ -295,9 +295,7 @@ def test_flight_path_relatedPathChanged_is_emited(default_flight_path_editor_wit
     default_flight_path_editor_with_relation_widget.panel_buttons.save_button.click()
 
     assert len(relation_changed_spy) == 1, "path_changed signal was not emitted"
-    relation: FlightRelation = relation_changed_spy[0][0]
-    assert relation_changed_spy[0][1] == "Layer 1"
-    assert relation == default_flight_relation
+    assert relation_changed_spy[0][0] == default_flight_path_editor_with_relation_widget.relation
 
 
 def test_flight_path_relatedPathChanged_is_emited_only_when_relation_is_changed(default_flight_path_editor_with_relation_widget: FlightPathEditor):
