@@ -4,11 +4,33 @@ import numpy as np
 from qgis.PyQt.QtWidgets import QDialog, QTableWidgetItem
 from qgis.core import QgsProject
 import json
+from unittest.mock import MagicMock, patch
 
 
 @pytest.fixture
 def wind_corr_dialog(qapp):
     return WindCorrDialog(QDialog)
+
+
+@pytest.fixture(autouse=True)
+def mock_qgsproject_instance():
+    storage = {}
+
+    def writeEntry(group, key, value):
+        storage[(group, key)] = value
+        return True
+
+    def readEntry(group, key, default=None):
+        value = storage.get((group, key), default)
+        success = (group, key) in storage
+        return value, success
+
+    mock_project = MagicMock()
+    mock_project.writeEntry.side_effect = writeEntry
+    mock_project.readEntry.side_effect = readEntry
+
+    with patch("qgis.core.QgsProject.instance", MagicMock(return_value=mock_project)):
+        yield
 
 
 def test_add_row_method(wind_corr_dialog):

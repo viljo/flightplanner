@@ -21,3 +21,7 @@ class NewLayerDialog(QgsDialog):
     def get_layer_name(self) -> str:
         """Get the layer name."""
         return self.layer_name_input.text()
+
+    def set_focus(self) -> None:
+        """Set focus to the layer name input."""
+        self.layer_name_input.setFocus()
