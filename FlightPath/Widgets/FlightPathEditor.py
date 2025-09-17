@@ -29,6 +29,7 @@ from FlightPath.Widgets.Components.VelocityInput import VelocityInput
 from FlightPath.Widgets.Components.PositionInput import PositionInput
 from FlightPath.Widgets.Components.CourseDifferenceInput import CourseDifferenceInput
 from FlightPath.FlightRelation import FlightRelation
+from FlightPath.FlightRelationManager import FlightRelationManager
 
 
 @dataclass(frozen=True)
@@ -38,7 +39,7 @@ class LayerID():
     layer_name: str
 
 
-class RelationWidget(QWidget): 
+class RelationWidget(QWidget):
     """A widget for editing a FlightRelation."""
 
     def __init__(self, parent=None):
@@ -85,7 +86,7 @@ class RelationWidget(QWidget):
             Returns:
                 relation (FlightRelation): Flight relation from RelationWidget input fields
             Raises:
-                ValueError|AssertionError: If a FlightRelation could not be made. 
+                ValueError|AssertionError: If a FlightRelation could not be made.
 
         """
         def widget_to_float(lineEdit) -> float:
@@ -93,19 +94,19 @@ class RelationWidget(QWidget):
                 return 0.0
             else:
                 return float(lineEdit.text().replace(",", "."))
-            
+
         try:
             relation = FlightRelation(
-                    "",
-                    {
-                        FlightRelation.Type.BY_SPEED: self.veloctiy_input.velocity(),
-                        FlightRelation.Type.BY_DISTANCE: self.distance_input.get_distance(),
-                        FlightRelation.Type.BY_DELTA_HEIGHT: self.delta_height_input.get_distance(),
-                        FlightRelation.Type.BY_SIDE_ANGLE: widget_to_float(
-                            self.side_angle_input),
-                        FlightRelation.Type.BY_COURSE_DIFFERENCE: self.course_difference_input.get_course_difference()
-                    }
-                )
+                "",
+                {
+                    FlightRelation.Type.BY_SPEED: self.veloctiy_input.velocity(),
+                    FlightRelation.Type.BY_DISTANCE: self.distance_input.get_distance(),
+                    FlightRelation.Type.BY_DELTA_HEIGHT: self.delta_height_input.get_distance(),
+                    FlightRelation.Type.BY_SIDE_ANGLE: widget_to_float(
+                        self.side_angle_input),
+                    FlightRelation.Type.BY_COURSE_DIFFERENCE: self.course_difference_input.get_course_difference()
+                }
+            )
         except (AssertionError, ValueError) as e:
             raise e
 
@@ -141,9 +142,10 @@ class FlightPathEditor(QgsDockWidget):
     """A widget for adding the first flight path to the flight manager."""
 
     path_changed = pyqtSignal(FlightPath)
-    path_input_failed = pyqtSignal(int, str) # int is Qgis.MessageLevel
-    relation_input_failed = pyqtSignal(int, str) # int is Qgis.MessageLevel
-    relatedPathChanged = pyqtSignal(FlightRelation)
+    path_input_failed = pyqtSignal(int, str)  # int is Qgis.MessageLevel
+    relation_input_failed = pyqtSignal(int, str)  # int is Qgis.MessageLevel
+    relatedPathChanged = pyqtSignal(FlightRelation, str)
+    relatedPathRemove = pyqtSignal(FlightRelation)
 
     def __init__(self, point: QgsPoint, parent=None):
         """
@@ -195,6 +197,7 @@ class FlightPathEditor(QgsDockWidget):
 
         self.current_path: FlightPath = None
         self.relation: FlightRelation = None
+        self.parent_layer_name = ""
 
     def __add_path(self):
         """Add the flight path to the flight manager."""
@@ -216,32 +219,50 @@ class FlightPathEditor(QgsDockWidget):
             self.path_input_failed.emit(Qgis.MessageLevel.Warning, str(e))
             return
 
-        if not self.related_widget.isHidden():
-            try:
-                self.relation = self.related_widget.get_relation()
-            except (AssertionError, ValueError) as e:
-                self.relation_input_failed.emit(Qgis.MessageLevel.Warning, str(e))
-                return
-        else:
-            if self.relation:
-                self.relation.id = "None"
+        new_relation = self._get_new_relation()
+        relation_changed = (new_relation and self.relation != new_relation)
+        relation_removed = (not new_relation and self.relation)
+        path_changed = (self.current_path != new_path)
 
-        if self.relation and new_path.get_flight_path_from_relation(self.relation) != self.current_path:
-            self.relation.id = self.related_layer_input.currentText()
-            self.relatedPathChanged.emit(self.relation)
+        if relation_changed:
+            self.parent_layer_name = self.related_layer_input.currentText()
+            self.relatedPathChanged.emit(new_relation, self.parent_layer_name)
+            self.relation = new_relation
+
+        elif relation_removed:
+            self.relatedPathChanged.emit(self.relation, self.parent_layer_name)
             self.relation = None
+            self.parent_layer_name = ""
 
-        if not self.current_path or self.current_path != new_path:
+        if relation_changed or relation_removed or path_changed:
             self.path_changed.emit(new_path)
             self.current_path = new_path
 
         self.panel_buttons.set_update_text()
+        # TrackType is always disabled after first run
         self.track_type.setEnabled(False)
+
+    def _get_new_relation(self):
+        """Retrieve the new relation from the related widget if visible."""
+        try:
+            relation = self.related_widget.get_relation()
+        except (AssertionError, ValueError) as e:
+            self.relation_input_failed.emit(
+                Qgis.MessageLevel.Warning, str(e))
+            return None
+
+        if not self.related_widget.isHidden():
+            return relation
+        elif self.relation:
+            self.relation = relation
+            self.relation.id = FlightRelationManager.NO_RELATION  # Mark for removal
+        return None
 
     def set_availiable_layer_names(self, layerIDs: list[LayerID]):
         layerIDs.insert(0, LayerID("None", "None"))
         self.related_layer_input.clear()
-        self.related_layer_input.addItems([name.layer_name for name in layerIDs])
+        self.related_layer_input.addItems(
+            [name.layer_name for name in layerIDs])
 
     def set_point(self, point: QgsPoint):
         """Set the starting point of the flight path."""
@@ -257,7 +278,8 @@ class FlightPathEditor(QgsDockWidget):
         self.course.setText(f"{rotation:.2f}")
         self.course.setEnabled(relation is None)
 
-        self.set_point(Position.from_ndarray(path.initial_position).to_qgis_point())
+        self.set_point(Position.from_ndarray(
+            path.initial_position).to_qgis_point())
         self.related_widget.set_relation(relation)
         self.course.setEnabled(relation is None)
         self.position_input.set_enabled(relation is None)
@@ -266,6 +288,11 @@ class FlightPathEditor(QgsDockWidget):
             index = self.related_layer_input.findText(related_layer_name)
             if index != -1:
                 self.related_layer_input.setCurrentIndex(index)
+
+        # Load variables
+        self.relation = relation
+        self.parent_layer_name = related_layer_name
+        self.current_path = path
 
         self.track_type.setCurrentText(path.ptype)
         self.related_widget.set_relation(relation)
@@ -291,6 +318,11 @@ class FlightPathEditor(QgsDockWidget):
         self.track_type.setEnabled(clear_track_type)
         self.track_type.setCurrentIndex(0)
         self.set_enabled(True)
+
+        # Reset internal variables
+        self.current_path: FlightPath = None
+        self.relation: FlightRelation = None
+        self.parent_layer_name = ""
 
     def __onCurrentIndexChanged(self, index: int):
         """Update the related layer input when the current text changes."""
