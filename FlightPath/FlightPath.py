@@ -402,6 +402,10 @@ class FlightPath():
 
         new_event.get_theta()
 
+    def is_empty(self):
+        """Return True if the FlightPath is not empty, False otherwise."""
+        return not bool(self.events())
+
     def to_dict(self) -> dict:
         """
         Converts the FlightPath to a JSON dictionary.
@@ -423,10 +427,6 @@ class FlightPath():
     def __len__(self):
         """Return the number of flight events in the flight path."""
         return len(self.events())
-
-    def __bool__(self):
-        """Return True if the FlightPath is not empty, False otherwise."""
-        return bool(self.events())
 
     def __getitem__(self, index):
         """Return the flight event at the specified index."""

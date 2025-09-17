@@ -35,6 +35,19 @@ def test_flight_path_constructor_course_is_none_rotation_matrix_is_identity_matr
                            np.eye(3), rtol=1e-10, atol=1e-10)
 
 
+def test_flight_path_is_empty(FP: FlightPath):
+    assert FP.is_empty()
+
+    # add events
+    FE1 = FlightEvent(start_time=0, end_time=10)
+    FP.add_event(FE1)
+    assert not FP.is_empty()
+
+    # Remove event
+    FP.remove_event(FE1)
+    assert FP.is_empty()
+
+
 def test_flight_path_add_noncontiguous_event_is_invalid(FP: FlightPath):
 
     FE1 = FlightEvent(start_time=0, end_time=10)
