@@ -50,7 +50,8 @@ class CurveDrawingTool(QgsMapTool):
         # Change to green for clicked highlight
         self.highlight_band.setColor(QColor("green"))
         self.highlight_band.setWidth(5)
-        canvas.currentLayerChanged.connect(self.__set_current_layer)
+        canvas.currentLayerChanged.connect(
+            self.__set_current_layer)
         instance = QgsProject.instance()
         assert instance, "Project must be initialized."
         instance.projectSaved.connect(self.__save_paths_from_project)
@@ -59,38 +60,39 @@ class CurveDrawingTool(QgsMapTool):
         instance.cleared.connect(self.unload)
         self.path_relations = FlightRelationManager()
         self.coordinatePanel = None
+        self.is_signals_connected = False
 
     def __connect_signals(self):
-        """Connect signals to event handlers."""
+        """Connect signals to event handlers.
 
+            Sets self.is_signals_connected to True
+        """
         assert self.timeline is not None, "Timeline must be initialized."
         assert self.flight_manager is not None, "Flight manager must be initialized."
         assert self.path_editor is not None, "Path editor must be initialized."
         assert self.event_editor is not None, "Event editor must be initialized."
         assert self.coordinatePanel is not None, "Coordinate panel must be initialized."
 
-        self.timeline.eventSelectionChanged.connect(
-            self.__eventSelectionChanged__)
         self.event_editor.event_saved.connect(self.__add_new_event)
-
         self.event_editor.event_modified.connect(
             self.__modify_event)
         self.event_editor.event_removed.connect(self.__remove_event)
-
-        self.timeline.log_message.connect(self.__write_log_message__)
         self.event_editor.event_input_failed.connect(
             self.__write_log_message__)
+
+        self.timeline.eventSelectionChanged.connect(
+            self.__eventSelectionChanged__)
         self.timeline.eventAddEventBefore.connect(
             self.event_editor.prefill_event_time_before)
         self.timeline.eventAddEventAfter.connect(
             self.event_editor.prefill_event_time_after)
+        self.timeline.log_message.connect(self.__write_log_message__)
 
         self.path_editor.path_changed.connect(self.__modify_path)
         self.path_editor.path_input_failed.connect(
             self.__write_log_message__)
         self.path_editor.relation_input_failed.connect(
             self.__write_log_message__)
-
         self.path_editor.relatedPathChanged.connect(self.__onRelationChanged)
 
         self.flight_manager.flight_path_changed.connect(
@@ -98,7 +100,9 @@ class CurveDrawingTool(QgsMapTool):
         self.flight_manager.event_input_failed.connect(
             self.__write_log_message__)
 
-    def __onRelationChanged(self, relation: FlightRelation):
+        self.is_signals_connected = True
+
+    def __onRelationChanged(self, relation: FlightRelation, parent_layer_name: str):
         """
         Handle the event when the relation between two paths is changed.
         Args:
@@ -107,11 +111,14 @@ class CurveDrawingTool(QgsMapTool):
         canvas = self.canvas()
         assert canvas, "Canvas must be initialized."
         assert self.flight_manager, "Flight manager must be initialized."
-        id = get_layer_id_from_name(canvas, relation.id)
-        if id is None:
+
+        parent_layer_id = get_layer_id_from_name(canvas, parent_layer_name)
+        if parent_layer_id is None:
             return
-        relation.id = canvas.currentLayer().id()  # type: ignore
-        self.path_relations.add_relation(id, new_relation=relation)
+        if relation.id == '':
+            relation.id = canvas.currentLayer().id()
+        self.path_relations.add_relation(
+            parent_layer_id, new_relation=relation)
 
     def __lazy_load_objects(self, point: QgsPoint | None = None):
         """Connect signals to event handlers."""
@@ -147,7 +154,9 @@ class CurveDrawingTool(QgsMapTool):
             self.coordinatePanel = CoordinateDataPanel(crs)
             window.addDockWidget(Qt.RightDockWidgetArea, self.coordinatePanel)
 
-        self.__connect_signals()
+        if not self.is_signals_connected:
+            # Connect signals one time
+            self.__connect_signals()
 
     def __modify_event(self, event: FlightEvent):
         """Modify the selected event."""
@@ -297,7 +306,14 @@ class CurveDrawingTool(QgsMapTool):
         )
 
     def __modify_path(self, path: FlightPath) -> None:
-        """Add a new FlightPath to the Gantt chart.
+        """ Creation and modification of a FightPath.
+
+            This functions can take new FlightPath and add it to the FlightManager, 
+            or update an already existing FlightPath in the manager. If the 
+            FlightPath has a relation to another FlightPath, found via the FlightManager, 
+            the relations are also modified recusivly in a depth fist editing.
+            It calls the nessesary functions for triggering a rerendering of the 
+            given FlightPath, and of its children.
 
         Note:
             This method is called when the user has finished modifying a path.
@@ -305,48 +321,19 @@ class CurveDrawingTool(QgsMapTool):
             path (FlightPath): A modified or a new FlightPath to add.
         """
 
-        def modify_child(parent_path: FlightPath, relation: FlightRelation):
-            """
-            Modify a path using  a relation.
-
-            Args:
-                path (FlightPath): The `FlightPath` to modify.
-                relation (FlightRelation): The relation used to modify the `path`.
-            Note:
-                Will modify the `path` in the `flight_manager`.
-            """
-            child_path = parent_path.get_flight_path_from_relation(relation)
-            child_id = relation.id
-            assert self.flight_manager is not None, "Flight manager must be initialized."
-            if child_path == self.flight_manager.path(child_id):
-                return
-
-            related_layer = get_layer_from_id(canvas, child_id)
-            if not related_layer:
-                return
-
-            self.flight_manager.modify_path(
-                related_layer.id(), child_path)
-            modify_descendants(child_id, child_path)
-
-        def modify_descendants(parent_id: str, parent_path: FlightPath):
-            """
-            Recursively modify all descendants of a path.
-
-            Args:
-                parent_id (str): The ID of the parent layer.
-                parent_path (FlightPath): The parent path that was modified.
-            """
-            # Get all direct children of this parent
+        def modify_descendants(parent_path: FlightPath, parent_id: str) -> None:
+            """Recursively modify all descendants of a path."""
             children = self.path_relations.get_children(parent_id)
-
-            # Process each child
             for relation in children:
-                # Calculate the modified child path based on the relation
-                modify_child(parent_path, relation)
-
-        def is_path_changed(layer_id: str, path: FlightPath) -> bool:
-            return path != self.flight_manager.path(layer_id)  # type: ignore
+                child_path = parent_path.get_flight_path_from_relation(
+                    relation)
+                child_id = relation.id
+                if child_path != self.flight_manager.path(child_id):
+                    related_layer = get_layer_from_id(canvas, child_id)
+                    if related_layer:
+                        self.flight_manager.modify_path(
+                            related_layer.id(), child_path)
+                        modify_descendants(child_path, child_id)
 
         canvas = self.iface.mapCanvas()
         assert canvas, "Canvas must be initialized."
@@ -356,27 +343,28 @@ class CurveDrawingTool(QgsMapTool):
         assert self.flight_manager is not None, "Flight manager must be initialized."
         assert self.timeline is not None, "Timeline must be initialized."
         assert self.event_editor is not None, "Event editor must be initialized."
+
         parent_id = self.path_relations.get_parent(layer_id)
-        if layer_id in self.flight_manager:
-            if not parent_id:
-                if is_path_changed(layer_id, path):
-                    self.flight_manager.modify_path(layer_id, path)
+        layer_in_manager = layer_id in self.flight_manager
 
-                    # if path has children, modify them as well
-                    modify_descendants(layer_id, path)
-
+        if not parent_id:
+            if not layer_in_manager:
+                self.flight_manager.add_path(layer_id, path)
+                self.__render_path()
             else:
-                # current path is a child of another path
-                relation = self.path_relations[layer_id]
-                assert relation is not None
-                related_path = self.flight_manager.path(
-                    parent_id).get_flight_path_from_relation(relation)
-                related_path.ptype = path.ptype
-                self.flight_manager.modify_path(relation.id, related_path)
-
+                self.flight_manager.modify_path(layer_id, path)
+                modify_descendants(path, layer_id)
         else:
-            self.flight_manager.add_path(layer_id, path)
-            self.__render_path()
+            if not layer_in_manager:
+                self.flight_manager.add_path(layer_id, path)
+
+            relation = self.path_relations[layer_id]
+            assert relation is not None
+            related_path = self.flight_manager.path(
+                parent_id).get_flight_path_from_relation(relation)
+            related_path.ptype = path.ptype
+            self.flight_manager.modify_path(relation.id, related_path)
+            modify_descendants(related_path, relation.id)
 
         self.timeline.render(
             current_layer.name(),

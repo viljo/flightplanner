@@ -41,6 +41,7 @@ import resources
 
 from WindCorrection import WindCorrDialog
 
+
 class FlightPlanner:
     """QGIS Plugin Implementation."""
 
@@ -213,7 +214,7 @@ class FlightPlanner:
         if not self.wind_corr_dialog:
             self.wind_corr_dialog = WindCorrDialog(self)
         self.wind_corr_dialog.exec()
-        
+
     def curve_tool_callback(self):
         """The callback function for the curve tool action."""
         self.iface.mapCanvas().setMapTool(self.curve_tool)
@@ -223,6 +224,7 @@ class FlightPlanner:
         # Create a new layer
         if not self.dlg_new_layer:
             self.dlg_new_layer = NewLayerDialog()
+        self.dlg_new_layer.set_focus()
         self.dlg_new_layer.exec_()
         if self.dlg_new_layer.result() == QDialog.Accepted:
             layer_name = self.dlg_new_layer.get_layer_name()
@@ -239,6 +241,7 @@ class FlightPlanner:
                         "Failed to create a new layer.")
                     return
                 self.iface.mapCanvas().setCurrentLayer(layer)
+        self.dlg_new_layer.layer_name_input.clear()
 
     def unload(self):
         """Remove the plugin menu item and icon from QGIS GUI."""
