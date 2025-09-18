@@ -8,8 +8,9 @@ from FlightPath.TrackSymbolizer import TrackSymbolizer, TrackType
 from FlightPath.TrackSymbolizer import TrackType
 from qgis.core import QgsLineString, QgsPoint, QgsProject
 from Units.Velocity import Velocity
+from Units.Distance import Distance
 from Units.Rotation import rotation_to_azimuth_degrees
-from Units import Acceleration, Position
+from Units import Position
 from FlightPath.FlightEvent import FlightEvent
 from .curve_calculations import rotationMatrix, rotationMatrixAroundZaxis
 from FlightPath.FlightRelation import FlightRelation
@@ -187,6 +188,7 @@ class FlightPath():
         if success and data_json_str:
             data = json.loads(data_json_str)
             self.wind_data = np.array([list(sub_dict.values()) for sub_dict in data.values()])
+            self._set_wind_data_unit()
         
         try:
             if not self.wind_data:
@@ -195,6 +197,34 @@ class FlightPath():
             pass
         self.wind_data = self.wind_data.astype(float)
         return success
+    
+    def _set_wind_data_unit(self):
+        """
+        Load wind data units for conversion.
+        """
+        columns = len(self.wind_data[0,:])
+        rows = len(self.wind_data[:,0])
+        project = QgsProject.instance()
+        units_json_str, units_data_exists = project.readEntry("WindCorrection", "wind_units")
+        units = json.loads(units_json_str) if units_data_exists else {"alt_unit": str(Distance.Unit.M), "speed_unit": str(Velocity.Unit.MS)}
+
+        for row in range(rows):
+            for column in range(columns):
+                self._do_unit_conversion(units, row, column)
+
+    def _do_unit_conversion(self, units: dict, row: int, column: int):
+        """
+        Converts values to SI units for consistency in calculations. SI means that altitudes are in meters and speed are in m/s.
+        """
+        if column == 0:
+            unit_type = "alt_unit"
+        elif column == 2:
+            unit_type = "speed_unit"
+        else:
+            return
+        unit = Distance.Unit(units[unit_type]) if unit_type == "alt_unit" else Velocity.Unit.from_string(units[unit_type])
+        instance = Distance(float(self.wind_data[row, column]), unit) if unit_type == "alt_unit" else Velocity(float(self.wind_data[row, column]), unit)
+        self.wind_data[row, column] = instance.as_meters() if unit_type == "alt_unit" else instance.as_meters_per_second()
 
     def calculate_wind_vector(self, pos: np.array):
         """
