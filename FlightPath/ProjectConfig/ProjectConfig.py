@@ -2,7 +2,7 @@ import numpy as np
 
 class ProjectConfig:
     """
-    Have not tested but should work by just doing:
+    Don't know how to test this but should work by just doing:
 
         pc = ProjectConfig.instance()
 
@@ -10,16 +10,17 @@ class ProjectConfig:
         pc.save_wind_data(wind_data)
     """
     _instance = None
+
+    @classmethod
+    def instance(cls, wind_data=None):
+        if cls._instance is None:  # Check if an instance already exists
+            cls._instance = cls(wind_data)
+        return cls._instance  # Return the single instance
     
-    def __init__(self):
+    def __init__(self, wind_data = None):
         if not hasattr(self, "initialized"):
-            self.wind_data = None
+            self.wind_data = wind_data
             self.initialized = True
-    
-    def instance(cls, *args, **kwargs):
-        if cls._instance is None:
-            cls._instance = super(ProjectConfig, cls).__new__(cls)  # Create the instance once
-        return cls._instance
 
     def save_wind_data(self, wind_data: np.array):
         """
