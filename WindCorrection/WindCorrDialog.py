@@ -1,4 +1,5 @@
-from qgis.PyQt.QtWidgets import QLabel, QDialog, QVBoxLayout, QHBoxLayout, QTableWidget, QTableWidgetItem, QPushButton, QMessageBox, QComboBox
+from qgis.PyQt.QtWidgets import QLabel, QDialog, QVBoxLayout, QHBoxLayout, QTableWidget, QTableWidgetItem, QPushButton, QMessageBox, QComboBox, QLineEdit, QStyledItemDelegate
+from qgis.PyQt.QtGui import QDoubleValidator
 from qgis.core import QgsProject
 from Units.Velocity import Velocity
 from Units.Distance import Distance
@@ -6,6 +7,22 @@ from FlightPath.Widgets.Components.VelocityInput import VelocityInput
 import json
 import numpy as np
 from enum import Enum
+
+
+class TableNumericDelegate(QStyledItemDelegate):
+    """Delegate to make QTableWidget cells accept only numeric input."""
+
+    def createEditor(self, parent, option, index):
+        """
+        Create a numeric editor for table cells.
+        """
+        editor = QLineEdit(parent)
+        # Setting up a validator to only allow numbers (decimals allowed)
+        validator = QDoubleValidator()  # For integers, change to QIntValidator()
+        validator.setNotation(QDoubleValidator.StandardNotation)
+        editor.setValidator(validator)
+        return editor
+
 
 class WindCorrDialog(QDialog):
     """
@@ -63,10 +80,11 @@ class WindCorrDialog(QDialog):
         """
         self.table = QTableWidget()
         if data_exists:     #Table if no previous data
-            self._populate_table_with_data(data_json_str, units_json_str)
+            self._populate_table_with_data(data_json_str)
         else:   #Table if previous data exist
             self._initialize_empty_table()
         self._set_table_header()
+        self.table.setItemDelegate(TableNumericDelegate())
         #Add table to layout
         self._add_table_to_layout()
 
@@ -78,7 +96,7 @@ class WindCorrDialog(QDialog):
         self.table.setRowCount(1)
 
 
-    def _populate_table_with_data(self, data_json_str: str, units_json_str: str):
+    def _populate_table_with_data(self, data_json_str: str):
         """
         Fills the table with saved data and performs unit conversions if needed.
 
@@ -88,7 +106,6 @@ class WindCorrDialog(QDialog):
         """
 
         data = json.loads(data_json_str)
-        units = json.loads(units_json_str)
 
         # Convert data to numpy array for manipulation
         data_arr = np.array([list(sub_dict.values()) for sub_dict in data.values()])
@@ -100,34 +117,8 @@ class WindCorrDialog(QDialog):
         #Loop through table and fill in values
         for row in range(rows):
             for column in range(columns):
-                value = data_arr[row, column]
-                item = self._handle_unit_conversion(value, column, units)
+                item = QTableWidgetItem(data_arr[row, column])
                 self.table.setItem(row, column, item)
-
-    def _handle_unit_conversion(self, value: float, column: int, units: dict) -> QTableWidgetItem:
-        """
-        Performs unit conversion for specific columns.
-
-        Args:
-            item (QTableWidgetItem): The cell item containing the data.
-            column (int): The column index of the cell.
-            units (dict): A dictionary of unit types for conversion.
-
-        Returns:
-            QTableWidgetItem: The updated cell item with converted data.
-        """
-
-        if column == 0: #Height input
-            alt_unit = self.__get_new_altitude_unit(units["alt_unit"])
-            altitude_instance = Distance(value)
-            new_altitude = altitude_instance.as_unit(alt_unit)
-            item = QTableWidgetItem(str(new_altitude))
-        elif column == 2: #Windspeed input
-            speed_unit = Velocity.Unit.from_string(units["speed_unit"])
-            velocity_instance = Velocity(value, Velocity.Unit.MS)
-            new_velocity = velocity_instance.as_unit(speed_unit)
-            item = QTableWidgetItem(str(new_velocity))
-        return item
     
     def _set_table_header(self):
         """
@@ -259,7 +250,6 @@ class WindCorrDialog(QDialog):
         #Insert a new row at the end
         self.table.insertRow(row_count)
 
-
     def delete_row(self):
         """
         Deletes the currently selected row.
@@ -273,6 +263,19 @@ class WindCorrDialog(QDialog):
 
         for index in sorted(selected_rows, reverse=True):  # Reverse the list to avoid shifting issues
             self.table.removeRow(index.row())  # Remove the row at the index
+
+    def clear(self):
+        """
+        Deletes all rows and inserts a new empty row.
+        """
+        rows = self.table.rowCount()
+
+        #Remove all rows
+        for row in reversed(range(rows)):
+            self.table.removeRow(row)
+
+        #Insert new empty row
+        self.table.insertRow(0)
 
     def save_data(self):
         """
@@ -292,19 +295,10 @@ class WindCorrDialog(QDialog):
                 if item is None:
                     data[row][column] = 0
                     continue
+                data[row][column] = item.text()
 
-                if column == 0:
-                    altitude_instance = Distance(float(item.text()), self.old_altitude_unit)
-                    altitude = altitude_instance.as_meters()
-                    data[row][column] = altitude
-                    units["alt_unit"] = self.altitude_unit_combobox.currentText()
-                elif column == 2:
-                    speed_instance = Velocity(float(item.text()), self.old_speed_unit)
-                    speed = speed_instance.as_meters_per_second()
-                    data[row][column] = speed
-                    units["speed_unit"] = self.speed_unit_combobox.currentText()
-                else:
-                    data[row][column] = item.text()
+        units["alt_unit"] = self.altitude_unit_combobox.currentText()
+        units["speed_unit"] = self.speed_unit_combobox.currentText()
 
         #Convert data to json string
         data_json_str = json.dumps(data, indent=4)

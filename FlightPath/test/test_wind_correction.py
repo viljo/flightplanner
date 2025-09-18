@@ -3,6 +3,7 @@ import pytest
 from FlightPath import FlightPath, FlightEvent
 import numpy as np
 from Units.Velocity import Velocity
+from Units.Distance import Distance
 import json
 from unittest.mock import MagicMock, patch
 
@@ -177,6 +178,11 @@ def test_load_wind_data():
 
     assert np.allclose(FP.wind_data, FP2.wind_data)
 
+
+def test_straight_path_with_tailwind():
+    final_pos, expected_pos = straight_path_test(0, np.array([[0, 180, 100]]), 0, 100)
+
+    assert np.allclose(final_pos, expected_pos)
 
 def test_straight_path_with_tailwind():
     final_pos, expected_pos = straight_path_test(0, np.array([[0, 180, 100]]), 0, 100)
