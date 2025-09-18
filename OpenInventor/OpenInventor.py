@@ -394,7 +394,7 @@ class Node():
                 for x, y, z in zip(x_list, y_list, z_list):
                     x_t, y_t, z_t = transformer.transform(x, y, z)
                     transformed_points.extend(
-                        [round(x_t, 5), round(y_t, 5), round(z_t, 5)])
+                        [y_t, z_t, x_t])
                 prop.value = transformed_points
         for node in self.nodes:
             node.transform_coordinates(transformer)
@@ -442,8 +442,12 @@ class Node():
             if root is None:
                 return None
             root.add_node(Node.fromQGisAnnotations(get_labels(layer)))
+            from_crs = layer.crs()
+            to_crs = SWEREF99_GEO
+            if from_crs == to_crs:
+                return root
             transformer = Transformer.from_crs(
-                layer.crs().authid(), SWEREF99_GEO.authid(), always_xy=True)
+                from_crs.authid(), to_crs.authid(), always_xy=True)
 
             root.transform_coordinates(transformer)
             return root
@@ -581,9 +585,9 @@ class Node():
         for c in coords:
             coordList.extend(
                 [
-                    round(c.y(), 5),
-                    round(c.z() if c.is3D() else 0, 5),
-                    round(c.x(), 5)
+                    c.x(),
+                    c.y(),
+                    c.z() if c.is3D() else 0,
                 ]
             )
         coordNode.add_property(Property("point", coordList))
