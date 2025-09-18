@@ -64,3 +64,36 @@ PYTHONUNBUFFERED=1;PYTHONPATH=/Applications/MacPorts/QGIS3.app/Contents/Resource
    See the License for the specific language governing permissions and
    limitations under the License.
 
+## pb_tool
+
+PB tool is use in ci to compile/build the plugin zip.
+It can optionally be used locally during development.
+
+Install according to [plugin_build_tool](https://g-sherman.github.io/plugin_build_tool/.)
+Or use uv to simplify setup.
+
+Note that for modern python version pb_tool is dependent on setuptools.
+
+### Examples
+```
+pb_tool version
+pb_tool validate
+pb_tool compile
+pb_tool translate
+pb_tool zip
+
+Using uv:
+uvx --with setuptools pb_tool version
+uvx --with setuptools pb_tool validate
+uvx --with setuptools pb_tool compile
+uvx --with setuptools pb_tool translate
+uvx --with setuptools pb_tool zip
+```
+
+### Deploy to local QGIS
+Hint! You can use pb_tool to deploy to local qgis plugin directory.
+I.e.:
+```
+pb_tool deploy -p "/path/to/plugindir/"
+```
+

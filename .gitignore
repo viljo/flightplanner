@@ -2,3 +2,7 @@
 **.pyproject.user
 **cov.xml
 **.coverage
+.venv
+venv
+zip_build
+gen

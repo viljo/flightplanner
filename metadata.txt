@@ -6,7 +6,7 @@
 name=Impex
 qgisMinimumVersion=3.0
 description=Import and export open inventor vector data
-version=0.1
+version=dev
 author=FMV
 email=andreas.elfving@combitech.com
 
@@ -44,4 +44,3 @@ Category of the plugin: Raster, Vector, Database or Web
 
 # If the plugin can run on QGIS Server.
 server=False
-

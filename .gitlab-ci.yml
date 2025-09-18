@@ -16,3 +16,11 @@ trigger_test:
         strategy: depend  # Fails parent if child pipeline fails
     rules:
         - if: $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "dev"
+
+trigger_dev_snapshot:
+    stage: triggers
+    trigger:
+        include: ci/dev_snapshot.yml
+        strategy: depend  # Fails parent if child pipeline fails
+    rules:
+        - if: $CI_COMMIT_BRANCH == "dev"
