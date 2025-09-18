@@ -7,6 +7,7 @@ from FlightPath.Widgets.Components.VelocityInput import VelocityInput
 import json
 import numpy as np
 from enum import Enum
+from ProjectConfig import ProjectConfig
 
 
 class TableNumericDelegate(QStyledItemDelegate):
