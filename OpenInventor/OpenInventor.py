@@ -385,7 +385,6 @@ class Node():
         """Transform all coordinates in this node and its children using the provided Transformer."""
         for prop in self.properties:
             if prop.name == "point" and isinstance(prop.value, list) and len(prop.value) % 3 == 0:
-                # transformer = Transformer.from_crs("EPSG:3006", "EPSG:4326", always_xy=True)
                 transformed_points = []
                 arr = np.array(prop.value).reshape(-1, 3)  # shape (N, 3)
                 x_list = arr[:, 0].tolist()
