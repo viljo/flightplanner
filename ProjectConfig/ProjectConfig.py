@@ -12,14 +12,15 @@ class ProjectConfig:
     _instance = None
 
     @classmethod
-    def instance(cls, wind_data=np.nan):
+    def instance(cls, wind_data=np.nan, wind_units = np.nan):
         if cls._instance is None:  # Check if an instance already exists
-            cls._instance = cls(wind_data)
+            cls._instance = cls(wind_data, wind_units)
         return cls._instance  # Return the single instance
     
-    def __init__(self, wind_data = np.nan):
+    def __init__(self, wind_data = np.nan, wind_units = np.nan):
         if not hasattr(self, "initialized"):
             self.wind_data = wind_data
+            self.wind_units = wind_units
             self.initialized = True
 
     def save_wind_data(self, wind_data: np.array):
@@ -30,6 +31,14 @@ class ProjectConfig:
         """
         self.wind_data = wind_data
 
+    def save_wind_units(self, wind_units: dict):
+        """
+        Saves wind units in singleton
+        Args:
+            wind_units (dict): A dictionary with the units in a string
+        """
+        self.wind_units = wind_units
+
     def read_wind_data(self):
         """
         Read the saved wind data.
@@ -39,4 +48,15 @@ class ProjectConfig:
         if np.isnan(self.wind_data).any():
             return False, self.wind_data
         else:
+            print("Variable is NaN")
             return True, self.wind_data
+        
+    def read_wind_units(self):
+        if isinstance(self.wind_units, dict):
+            return True, self.wind_units
+        elif isinstance(self.wind_units, (int, float)) and np.isnan(self.wind_units):
+            print("Variable is NaN")
+            return True, self.wind_units
+        else:
+            print("Variable is neither a dictionary nor NaN")
+            return False, self.wind_units
