@@ -80,11 +80,15 @@ class WindCorrDialog(QDialog):
         """
         self.table = QTableWidget()
         if data_exists:     #Table if no previous data
-            self._populate_table_with_data(data_json_str)
+            self._populate_table_with_data(data_json_str, units_json_str)
+            self._set_table_header(json.loads(units_json_str)["alt_unit"], json.loads(units_json_str)["speed_unit"])
         else:   #Table if previous data exist
             self._initialize_empty_table()
-        self._set_table_header()
-        self.table.setItemDelegate(TableNumericDelegate())
+            self._set_table_header()
+
+        for col in range(self.table.columnCount()):
+            self.table.setColumnWidth(col, 120)
+
         #Add table to layout
         self._add_table_to_layout()
 
@@ -119,13 +123,41 @@ class WindCorrDialog(QDialog):
             for column in range(columns):
                 item = QTableWidgetItem(data_arr[row, column])
                 self.table.setItem(row, column, item)
-    
-    def _set_table_header(self):
+
+    def _handle_unit_conversion(self, value: float, column: int, units: dict) -> QTableWidgetItem:
         """
-        Sets the headers for the table.
+        Performs unit conversion for specific columns.
+
+        Args:
+            item (QTableWidgetItem): The cell item containing the data.
+            column (int): The column index of the cell.
+            units (dict): A dictionary of unit types for conversion.
+
+        Returns:
+            QTableWidgetItem: The updated cell item with converted data.
         """
 
-        columns = ['Altitude', 'Wind Direction', 'Wind Speed']
+        if column == 0: #Height input
+            alt_unit = self.__get_new_altitude_unit(units["alt_unit"])
+            altitude_instance = Distance(value)
+            new_altitude = altitude_instance.as_unit(alt_unit)
+            item = QTableWidgetItem(str(new_altitude))
+        elif column == 2: #Windspeed input
+            speed_unit = Velocity.Unit.from_string(units["speed_unit"])
+            velocity_instance = Velocity(value, Velocity.Unit.MS)
+            new_velocity = velocity_instance.as_unit(speed_unit)
+            item = QTableWidgetItem(str(new_velocity))
+        return item
+
+    def _set_table_header(self, alt_unit: str = str(Distance.Unit.M), speed_unit: str = str(Velocity.Unit.MS)):
+        """
+        Sets the headers for the table.
+        Args:
+            alt_unit (str): The unit for altitude. Defaults to meters.
+            speed_unit (str): The unit for speed. Defaults to meters per second.
+        """
+
+        columns = ['Altitude (' + alt_unit + ')', 'Wind Direction (deg)', 'Wind Speed (' + speed_unit + ')']
         self.table.setHorizontalHeaderLabels(columns)
 
     def _add_table_to_layout(self):
@@ -193,7 +225,7 @@ class WindCorrDialog(QDialog):
         # Speed unit controls
         self.speed_unit_combobox, self.old_speed_unit = self._add_label_and_combobox(
             "Speed unit:",
-            [str(u) for u in Velocity.Unit],
+            [str(u) for u in Velocity.Unit if u != Velocity.Unit.MACH],
             self.velocity_unit_changed,
             self.speed_layout,
             "speed_unit",
@@ -264,7 +296,7 @@ class WindCorrDialog(QDialog):
         for index in sorted(selected_rows, reverse=True):  # Reverse the list to avoid shifting issues
             self.table.removeRow(index.row())  # Remove the row at the index
 
-    def clear(self):
+    def clear_contents(self):
         """
         Deletes all rows and inserts a new empty row.
         """
@@ -332,6 +364,7 @@ class WindCorrDialog(QDialog):
             old_velocity_item.setText(str(new_velocity))
 
         self.old_speed_unit = new_speed_unit
+        self._set_table_header(alt_unit=self.altitude_unit_combobox.currentText(), speed_unit=str(new_speed_unit))
 
     def altitude_unit_changed(self, new_index: int):
         """
@@ -352,6 +385,7 @@ class WindCorrDialog(QDialog):
             old_altitude_item.setText(str(new_altitude))
 
         self.old_altitude_unit = new_altitude_unit
+        self._set_table_header(alt_unit=str(new_altitude_unit), speed_unit=self.speed_unit_combobox.currentText())
 
     def __get_new_altitude_unit(self, altitude_unit):
         """
