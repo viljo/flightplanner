@@ -32,6 +32,8 @@ class ProjectConfig:
             wind_data (np.array): Wind data from the WindCorrDialog table widget.
         """
         self.wind_data = wind_data
+        wind_data_dict = self._wind_data_array_to_dict()
+        self._dict_to_qgsproject("WindCorrection", "wind_data", wind_data_dict)
 
     def save_wind_units(self, wind_units: dict):
         """
@@ -40,9 +42,24 @@ class ProjectConfig:
             wind_units (dict): A dictionary with the units in a string
         """
         self.wind_units = wind_units
-        wind_units_json_str = json.dumps(wind_units, indent=4)
+        self._dict_to_qgsproject("WindCorrection", "wind_units", wind_units)
+
+    def _dict_to_qgsproject(self, scope: str, key: str, dict: dict):
+        dict_json_str = json.dumps(dict, indent=4)
         project = QgsProject.instance()
-        project.writeEntry("WindCorrection", "wind_units", wind_units_json_str)
+        project.writeEntry(scope, key, dict_json_str)
+
+    def _wind_data_array_to_dict(self):
+        data_dict = {}
+        rows = len(self.wind_data[:,0])
+        columns = len(self.wind_data[0,:])
+
+        for row in range(rows):
+            data_dict[str(row)] = {}
+            for column in range(columns):
+                data_dict[str(row)][str(column)] = self.wind_data[row, column]
+
+        return data_dict
 
     def read_wind_data(self):
         """
