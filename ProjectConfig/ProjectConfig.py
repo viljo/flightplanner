@@ -1,4 +1,6 @@
 import numpy as np
+import json
+from qgis.core import QgsProject
 
 class ProjectConfig:
     """
@@ -38,6 +40,9 @@ class ProjectConfig:
             wind_units (dict): A dictionary with the units in a string
         """
         self.wind_units = wind_units
+        wind_units_json_str = json.dumps(wind_units, indent=4)
+        project = QgsProject.instance()
+        project.writeEntry("WindCorrection", "wind_units", wind_units_json_str)
 
     def read_wind_data(self):
         """
