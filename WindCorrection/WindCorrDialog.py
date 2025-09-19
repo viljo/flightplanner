@@ -296,7 +296,7 @@ class WindCorrDialog(QDialog):
         for index in sorted(selected_rows, reverse=True):  # Reverse the list to avoid shifting issues
             self.table.removeRow(index.row())  # Remove the row at the index
 
-    def clear(self):
+    def clear_contents(self):
         """
         Deletes all rows and inserts a new empty row.
         """
