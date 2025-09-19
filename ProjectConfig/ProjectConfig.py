@@ -47,9 +47,9 @@ class ProjectConfig:
             wind_data (np.array): Wind data in the same form as in the WindCorrDialog table widget.
         """
         if np.isnan(self.wind_data).any():
+            print("Variable is NaN")
             return False, self.wind_data
         else:
-            print("Variable is NaN")
             return True, self.wind_data
         
     def read_wind_units(self):
@@ -67,3 +67,16 @@ class ProjectConfig:
         else:
             print("Variable is neither a dictionary nor NaN")
             return False, self.wind_units
+        
+    def load_wind_data(self):
+        """
+        Loads both wind data and its units.
+        Return:
+            data_exists (bool): Bool indicating if data exists or not.
+            data (np.array): Wind data in the same form as in the WindCorrDialog table widget.
+            units_exists (bool): Bool indicating if units exists or not.
+            units (dict): Dict containing the units.
+        """
+        data_exists, data = self.read_wind_data()
+        units_exists, units = self.read_wind_units()
+        return data_exists, data, units_exists, units
