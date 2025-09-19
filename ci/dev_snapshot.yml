@@ -16,14 +16,8 @@ build-zip:
   rules:
     - if: $CI_COMMIT_REF_NAME == "dev"
   script:
-    - TIME=`date +%FT%R`
-    - sed -i -E "s/(^version=).*$/\1latest-$TIME/" metadata.txt
-    - pb_tool version
-    - echo "Note! About to run pb_tool validate. Reported issue 'Unable to determine location of your QGIS Plugin directory.' can be ignored in CI build chain"
-    - pb_tool validate
-    - pb_tool compile
-    - pb_tool translate
-    - pb_tool zip
+    - chmod +x scripts/build_pbtool-buildchain.sh
+    - scripts/build_pbtool-buildchain.sh --version dev --add_timestamp
   artifacts:
     paths:
       - zip_build/*.zip

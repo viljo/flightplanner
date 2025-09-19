@@ -6,7 +6,7 @@
 name=Impex
 qgisMinimumVersion=3.0
 description=Import and export open inventor vector data
-version=dev
+version=localdev
 author=FMV
 email=andreas.elfving@combitech.com
 
