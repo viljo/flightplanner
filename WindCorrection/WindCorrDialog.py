@@ -43,10 +43,11 @@ class WindCorrDialog(QDialog):
         self.main_layout = QVBoxLayout()
 
         #Load wind data
-        data_json_str, units, data_exists = self._load_wind_data()
+        self.pc = ProjectConfig.instance()
+        data_exists, data, units_exists, units = self.pc.load_wind_data()
         
         #Create table
-        self._create_table_widget(data_exists, data_json_str, json.dumps(units))
+        self._create_table_widget(data_exists, data, units)
 
         self._create_buttons()
 
@@ -71,7 +72,7 @@ class WindCorrDialog(QDialog):
         units = json.loads(units_json_str) if units_data_exists else {"alt_unit": "meters", "speed_unit": "m/s"}
         return data_json_str, units, data_exist
     
-    def _create_table_widget(self, data_exists: bool, data_json_str: str, units_json_str: str):
+    def _create_table_widget(self, data_exists: bool, data: np.array, units: str):
         """
         Creates a table widget where user can put in wind data.
         Args:
@@ -81,8 +82,8 @@ class WindCorrDialog(QDialog):
         """
         self.table = QTableWidget()
         if data_exists:     #Table if no previous data
-            self._populate_table_with_data(data_json_str, units_json_str)
-            self._set_table_header(json.loads(units_json_str)["alt_unit"], json.loads(units_json_str)["speed_unit"])
+            self._populate_table_with_data(data, units)
+            self._set_table_header(units["alt_unit"], units["speed_unit"])
         else:   #Table if previous data exist
             self._initialize_empty_table()
             self._set_table_header()
@@ -101,7 +102,7 @@ class WindCorrDialog(QDialog):
         self.table.setRowCount(1)
 
 
-    def _populate_table_with_data(self, data_json_str: str):
+    def _populate_table_with_data(self, data: str):
         """
         Fills the table with saved data and performs unit conversions if needed.
 
@@ -110,11 +111,8 @@ class WindCorrDialog(QDialog):
             units_json_str (str): JSON string containing units for the data.
         """
 
-        data = json.loads(data_json_str)
-
         # Convert data to numpy array for manipulation
-        data_arr = np.array([list(sub_dict.values()) for sub_dict in data.values()])
-        rows, columns = data_arr.shape
+        rows, columns = data.shape
 
         self.table.setRowCount(rows)
         self.table.setColumnCount(columns)
@@ -122,7 +120,7 @@ class WindCorrDialog(QDialog):
         #Loop through table and fill in values
         for row in range(rows):
             for column in range(columns):
-                item = QTableWidgetItem(data_arr[row, column])
+                item = QTableWidgetItem(data[row, column])
                 self.table.setItem(row, column, item)
 
     def _handle_unit_conversion(self, value: float, column: int, units: dict) -> QTableWidgetItem:
@@ -317,30 +315,25 @@ class WindCorrDialog(QDialog):
         #Get the number of rows and columns
         rows = self.table.rowCount()
         columns = self.table.columnCount()
-        data = {}
-        units = {}
         
-        #Loop to get the items
+        # Create an empty numpy array with the same shape as the table
+        data = np.zeros((rows, columns))  # Use dtype=object for mixed types
+
+        # Loop through the table, fetching each cell's data
         for row in range(rows):
-            data[row] = {}
             for column in range(columns):
                 item = self.table.item(row, column)
-                if item is None:
-                    data[row][column] = 0
-                    continue
-                data[row][column] = item.text()
+                if item is not None:
+                    data[row, column] = float(item.text())  # Store the text value of the cell
+                else:
+                    data[row, column] = None  # Handle empty cells
 
+        units = {}
         units["alt_unit"] = self.altitude_unit_combobox.currentText()
         units["speed_unit"] = self.speed_unit_combobox.currentText()
 
-        #Convert data to json string
-        data_json_str = json.dumps(data, indent=4)
-        units_json_str = json.dumps(units, indent=4)
-
-        #Call on QgsProject singleton instance and save data
-        project = QgsProject.instance()
-        project.writeEntry("WindCorrection", "wind_data", data_json_str)
-        project.writeEntry("WindCorrection", "wind_units", units_json_str)
+        self.pc.save_wind_data(data)
+        self.pc.save_wind_units(units)
 
         #Close the window
         self.close()

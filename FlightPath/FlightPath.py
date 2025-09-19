@@ -14,6 +14,7 @@ from Units import Position
 from FlightPath.FlightEvent import FlightEvent
 from .curve_calculations import rotationMatrix, rotationMatrixAroundZaxis
 from FlightPath.FlightRelation import FlightRelation
+from ProjectConfig import ProjectConfig
 
 
 class FlightPath():
@@ -101,7 +102,10 @@ class FlightPath():
         previous_event_last_position = self.initial_position
         previous_event_rotation = self.R
         previous_event_velocity = self.initial_velocity
-        data_exists = self.load_wind_data()
+
+        pc = ProjectConfig.instance()
+        data_exists, self.wind_data, units_exists, units = pc.load_wind_data()
+        self._set_wind_data_unit(units)
 
         # The negative flight events are rendered from (0,0,0) with no inital rotataion so that the rotation
         # can be applied after moving the endpoint of the curve to (0,0,0). The initial point is then added to
@@ -176,37 +180,13 @@ class FlightPath():
             for p in x.T:
                 linestring.addVertex(QgsPoint(p[0], p[1], p[2]))
         return linestring
-
-    def load_wind_data(self):
-        """
-        Loads wind data saved fromm WindCorrDialog.
-        Returns:
-            success (bool): Indicates if data was successfully loaded or not.
-        """
-        project = QgsProject.instance()
-        data_json_str, success = project.readEntry("WindCorrection", "wind_data", "")
-        if success and data_json_str:
-            data = json.loads(data_json_str)
-            self.wind_data = np.array([list(sub_dict.values()) for sub_dict in data.values()])
-            self._set_wind_data_unit()
-        
-        try:
-            if not self.wind_data:
-                return False
-        except ValueError:
-            pass
-        self.wind_data = self.wind_data.astype(float)
-        return success
     
-    def _set_wind_data_unit(self):
+    def _set_wind_data_unit(self, units):
         """
         Load wind data units for conversion.
         """
         columns = len(self.wind_data[0,:])
         rows = len(self.wind_data[:,0])
-        project = QgsProject.instance()
-        units_json_str, units_data_exists = project.readEntry("WindCorrection", "wind_units")
-        units = json.loads(units_json_str) if units_data_exists else {"alt_unit": str(Distance.Unit.M), "speed_unit": str(Velocity.Unit.MS)}
 
         for row in range(rows):
             for column in range(columns):
