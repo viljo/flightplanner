@@ -12,12 +12,12 @@ class ProjectConfig:
     _instance = None
 
     @classmethod
-    def instance(cls, wind_data=None):
+    def instance(cls, wind_data=np.nan):
         if cls._instance is None:  # Check if an instance already exists
             cls._instance = cls(wind_data)
         return cls._instance  # Return the single instance
     
-    def __init__(self, wind_data = None):
+    def __init__(self, wind_data = np.nan):
         if not hasattr(self, "initialized"):
             self.wind_data = wind_data
             self.initialized = True
@@ -36,4 +36,7 @@ class ProjectConfig:
         Return:
             self.wind_data (np.array): Wind data in the same form as in the WindCorrDialog table widget.
         """
-        return self.wind_data
+        if np.isnan(self.wind_data).any():
+            return False, self.wind_data
+        else:
+            return True, self.wind_data
