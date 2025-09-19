@@ -203,6 +203,7 @@ class CoordinateDataPanel(QgsDockWidget):
         self.heading_input.setText(str(0))
         self.heading_input.setEnabled(False)
         angle_layout.addWidget(QLabel("Heading"))
+        self.heading_input.setText(" - ")
         angle_layout.addWidget(self.heading_input)
 
         self.pitch_input = QLineEdit()
@@ -212,6 +213,7 @@ class CoordinateDataPanel(QgsDockWidget):
         self.pitch_input.setText(str(0))
         self.pitch_input.setEnabled(False)
         angle_layout.addWidget(QLabel("Pitch"))
+        self.pitch_input.setText(" - ")
         angle_layout.addWidget(self.pitch_input)
         layout.addRow(angle_layout)
 
@@ -243,12 +245,6 @@ class CoordinateDataPanel(QgsDockWidget):
         self.acceleration_input.set_input(position_data.acceleration)
         self.course_input.setText(
             f"{rotation_to_azimuth_degrees(position_data.rotation):.1f}")
-
-        self.heading_input.setText(
-            f"{rotation_to_azimuth_degrees(position_data.rotation):.1f}")
-
-        self.pitch_input.setText(
-            f"{rotation_around_y_degrees(position_data.rotation):.1f}")
 
     def clear(self):
         self.t.setText("0")
