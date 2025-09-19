@@ -43,7 +43,8 @@ class ProjectConfig:
         """
         Read the saved wind data.
         Return:
-            self.wind_data (np.array): Wind data in the same form as in the WindCorrDialog table widget.
+            data_exists (bool): Bool indicating if data exists or not.
+            wind_data (np.array): Wind data in the same form as in the WindCorrDialog table widget.
         """
         if np.isnan(self.wind_data).any():
             return False, self.wind_data
@@ -52,6 +53,12 @@ class ProjectConfig:
             return True, self.wind_data
         
     def read_wind_units(self):
+        """
+        Read the saved wind data units.
+        Return:
+            units_exists (bool): Bool indicating if units exists or not.
+            wind_units (dict): Dict containing the units.
+        """
         if isinstance(self.wind_units, dict):
             return True, self.wind_units
         elif isinstance(self.wind_units, (int, float)) and np.isnan(self.wind_units):
