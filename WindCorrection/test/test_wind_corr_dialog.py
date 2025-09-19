@@ -3,6 +3,9 @@ from WindCorrection import WindCorrDialog
 import numpy as np
 from qgis.PyQt.QtWidgets import QDialog, QTableWidgetItem
 from qgis.core import QgsProject
+from Units.Velocity import Velocity
+from Units.Distance import Distance
+from typing import Union
 import json
 from unittest.mock import MagicMock, patch
 
@@ -33,46 +36,44 @@ def mock_qgsproject_instance():
         yield
 
 
-def speed_unit_conversion_test(start_index: int, end_index: int, expected_value: float, wind_corr_dialog_instance: WindCorrDialog):
-    wind_corr_dialog_instance.clear()
+def conversion_test(wind_corr_dialog: WindCorrDialog, start_unit: Union[Velocity.Unit, Distance.Unit], end_unit: Union[Velocity.Unit, Distance.Unit], expected_value: float):
+    """
+    Base for unit conversion tests.
+    Args:
+        wind_corr_dialog (WindCorrDialog): An instance of WindCorrDialog.
+        start_unit (Union[Velocity.Unit, Distance.Unit]): Unit before conversion.
+        end unit (Union[Velocity.Unit, Distance.Unit]): Unit after conversion.
+        expected_value (float): Expected value after conversion.
+    """
+    assert type(start_unit) == type(end_unit)
+    if isinstance(start_unit, Velocity.Unit):
+        column = 2
+        combo_box = wind_corr_dialog.speed_unit_combobox
+    elif isinstance(start_unit, Distance.Unit):
+        column = 0
+        combo_box = wind_corr_dialog.altitude_unit_combobox
+    else:
+        raise ValueError("Value must be of type Velocity or Distance")
 
     #Change unit to ft/s
-    wind_corr_dialog_instance.speed_unit_combobox.setCurrentIndex(start_index)
+    combo_box.setCurrentText(str(start_unit))
 
     # Set the item in the table's third column (index 2) with a value
-    wind_corr_dialog_instance.table.setItem(0, 2, QTableWidgetItem("100"))
+    wind_corr_dialog.table.setItem(0, column, QTableWidgetItem("100"))
 
     # Change the speed unit using the combobox
-    wind_corr_dialog_instance.speed_unit_combobox.setCurrentIndex(end_index)  # Change to ms
+    combo_box.setCurrentText(str(end_unit))  # Change to ms
 
     # Fetch the new speed value from the table after conversion
-    new_speed_item = wind_corr_dialog_instance.table.item(0, 2)
+    new_speed_item = wind_corr_dialog.table.item(0, column)
     new_speed_value = float(new_speed_item.text())
 
     # Assert that the conversion is as expected
     assert np.allclose(new_speed_value, expected_value)  # Allow for small numerical imprecisions
 
 
-def distance_unit_conversion_test(start_index: int, end_index: int, expected_value: float, wind_corr_dialog_instance: WindCorrDialog):
-    # Start with "meters"
-    wind_corr_dialog_instance.altitude_unit_combobox.setCurrentIndex(start_index)
-
-    # Input 100 meters in the altitude column
-    wind_corr_dialog_instance.table.setItem(0, 0, QTableWidgetItem("100"))
-
-    # Change to "feet"
-    wind_corr_dialog_instance.altitude_unit_combobox.setCurrentIndex(end_index)  # feet
-
-    # Verify the converted value
-    converted_item = wind_corr_dialog_instance.table.item(0, 0)
-    converted_value = float(converted_item.text())
-    assert np.allclose(converted_value, expected_value, rtol=1e-5)  # 100 meters -> feet
-
-
 def test_add_row_method(wind_corr_dialog):
     wind_corr_dialog_instance = wind_corr_dialog
-
-    wind_corr_dialog_instance.clear()
 
     wind_corr_dialog_instance.add_row()
     
@@ -83,8 +84,6 @@ def test_add_row_method(wind_corr_dialog):
 
 def test_delete_row_method(wind_corr_dialog):
     wind_corr_dialog_instance = wind_corr_dialog
-
-    wind_corr_dialog_instance.clear()
 
     wind_corr_dialog_instance.table.selectRow(0)
 
@@ -99,8 +98,6 @@ def test_save_data(wind_corr_dialog):
     project = QgsProject.instance()
 
     wind_corr_dialog_instance = wind_corr_dialog
-
-    wind_corr_dialog_instance.clear()
 
     wind_corr_dialog_instance.table.setItem(0, 0, QTableWidgetItem("100"))
     wind_corr_dialog_instance.table.setItem(0, 1, QTableWidgetItem("100"))
@@ -121,156 +118,104 @@ def test_save_data(wind_corr_dialog):
 
 
 def test_100_ms_to_fts(wind_corr_dialog):
-    # Access the fixture, which provides a working dialog instance
-    wind_corr_dialog_instance = wind_corr_dialog
-    speed_unit_conversion_test(0, 1, 328.08399, wind_corr_dialog_instance)
+    conversion_test(wind_corr_dialog, Velocity.Unit.MS, Velocity.Unit.FS, 328.08399)
 
 
 def test_100_ms_to_kph(wind_corr_dialog):
-    # Access the fixture, which provides a working dialog instance
-    wind_corr_dialog_instance = wind_corr_dialog
-
-    speed_unit_conversion_test(0, 2, 360.0, wind_corr_dialog_instance)
+    conversion_test(wind_corr_dialog, Velocity.Unit.MS, Velocity.Unit.KPH, 360.0)
 
 
 def test_100_ms_to_kn(wind_corr_dialog):
-    # Access the fixture, which provides a working dialog instance
-    wind_corr_dialog_instance = wind_corr_dialog
-
-    speed_unit_conversion_test(0, 3, 194.384449, wind_corr_dialog_instance)
+    conversion_test(wind_corr_dialog, Velocity.Unit.MS, Velocity.Unit.KNOTS, 194.384449)
 
 
 def test_100_ms_to_mph(wind_corr_dialog):
-    # Access the fixture, which provides a working dialog instance
-    wind_corr_dialog_instance = wind_corr_dialog
-
-    speed_unit_conversion_test(0, 4, 223.693629, wind_corr_dialog_instance)
+    conversion_test(wind_corr_dialog, Velocity.Unit.MS, Velocity.Unit.MPH, 223.693629)
 
 
 def test_100_fts_to_ms(wind_corr_dialog):
-    # Access the fixture, which provides a working dialog instance
-    wind_corr_dialog_instance = wind_corr_dialog
-
-    speed_unit_conversion_test(1, 0, 30.48, wind_corr_dialog_instance)
+    conversion_test(wind_corr_dialog, Velocity.Unit.FS, Velocity.Unit.MS, 30.48)
 
 
 def test_100_fts_to_kph(wind_corr_dialog):
-    # Access the fixture, which provides a working dialog instance
-    wind_corr_dialog_instance = wind_corr_dialog
+    conversion_test(wind_corr_dialog, Velocity.Unit.FS, Velocity.Unit.KPH, 109.72800)
 
-    speed_unit_conversion_test(1, 2, 109.72800, wind_corr_dialog_instance)
 
 def test_100_fts_to_kn(wind_corr_dialog):
-    # Access the fixture, which provides a working dialog instance
-    wind_corr_dialog_instance = wind_corr_dialog
-
-    speed_unit_conversion_test(1, 3, 59.2483801, wind_corr_dialog_instance)
+    conversion_test(wind_corr_dialog, Velocity.Unit.FS, Velocity.Unit.KNOTS, 59.2483801)
 
 
 def test_100_fts_to_mph(wind_corr_dialog):
-    # Access the fixture, which provides a working dialog instance
-    wind_corr_dialog_instance = wind_corr_dialog
-
-    speed_unit_conversion_test(1, 4, 68.1818182, wind_corr_dialog_instance)
+    conversion_test(wind_corr_dialog, Velocity.Unit.FS, Velocity.Unit.MPH, 68.1818182)
 
 
 def test_100_kph_to_ms(wind_corr_dialog):
-    wind_corr_dialog_instance = wind_corr_dialog
-
-    speed_unit_conversion_test(2, 0, 27.7777778, wind_corr_dialog_instance)
+    conversion_test(wind_corr_dialog, Velocity.Unit.KPH, Velocity.Unit.MS, 27.7777778)
 
 
 def test_100_kph_to_fts(wind_corr_dialog):
-    wind_corr_dialog_instance = wind_corr_dialog
-
-    speed_unit_conversion_test(2, 1, 91.1344415, wind_corr_dialog_instance)
+    conversion_test(wind_corr_dialog, Velocity.Unit.KPH, Velocity.Unit.FS, 91.1344415)
 
 
 def test_100_kph_to_kn(wind_corr_dialog):
-    wind_corr_dialog_instance = wind_corr_dialog
-
-    speed_unit_conversion_test(2, 3, 53.9956803, wind_corr_dialog_instance)
+    conversion_test(wind_corr_dialog, Velocity.Unit.KPH, Velocity.Unit.KNOTS, 53.9956803)
 
 
 def test_100_kph_to_mph(wind_corr_dialog):
-    wind_corr_dialog_instance = wind_corr_dialog
-
-    speed_unit_conversion_test(2, 4, 62.1371192, wind_corr_dialog_instance)
+    conversion_test(wind_corr_dialog, Velocity.Unit.KPH, Velocity.Unit.MPH, 62.1371192)
 
 
 def test_100_kn_to_ms(wind_corr_dialog):
-    wind_corr_dialog_instance = wind_corr_dialog
-
-    speed_unit_conversion_test(3, 0, 51.4444444, wind_corr_dialog_instance)
+    conversion_test(wind_corr_dialog, Velocity.Unit.KNOTS, Velocity.Unit.MS, 51.4444444)
 
 
 def test_100_kn_to_fts(wind_corr_dialog):
-    wind_corr_dialog_instance = wind_corr_dialog
-
-    speed_unit_conversion_test(3, 1, 168.780986, wind_corr_dialog_instance)
+    conversion_test(wind_corr_dialog, Velocity.Unit.KNOTS, Velocity.Unit.FS, 168.780986)
 
 
 def test_100_kn_to_kph(wind_corr_dialog):
-    wind_corr_dialog_instance = wind_corr_dialog
-
-    speed_unit_conversion_test(3, 2, 185.2, wind_corr_dialog_instance)
+    conversion_test(wind_corr_dialog, Velocity.Unit.KNOTS, Velocity.Unit.KPH, 185.2)
 
 
 def test_100_kn_to_mph(wind_corr_dialog):
-    wind_corr_dialog_instance = wind_corr_dialog
-
-    speed_unit_conversion_test(3, 4, 115.077945, wind_corr_dialog_instance)
+    conversion_test(wind_corr_dialog, Velocity.Unit.KNOTS, Velocity.Unit.MPH, 115.077945)
 
 
 def test_100_mph_to_ms(wind_corr_dialog):
-    wind_corr_dialog_instance = wind_corr_dialog
-
-    speed_unit_conversion_test(4, 0, 44.70400, wind_corr_dialog_instance)
+    conversion_test(wind_corr_dialog, Velocity.Unit.MPH, Velocity.Unit.MS, 44.70400)
 
 
 def test_100_mph_to_fts(wind_corr_dialog):
-    wind_corr_dialog_instance = wind_corr_dialog
-
-    speed_unit_conversion_test(4, 1, 146.666667, wind_corr_dialog_instance)
+    conversion_test(wind_corr_dialog, Velocity.Unit.MPH, Velocity.Unit.FS, 146.666667)
 
 
 def test_100_mph_to_kph(wind_corr_dialog):
-    wind_corr_dialog_instance = wind_corr_dialog
-
-    speed_unit_conversion_test(4, 2, 160.9344, wind_corr_dialog_instance)
+    conversion_test(wind_corr_dialog, Velocity.Unit.MPH, Velocity.Unit.KPH, 160.9344)
 
 
 def test_100_mph_to_kn(wind_corr_dialog):
-    wind_corr_dialog_instance = wind_corr_dialog
-
-    speed_unit_conversion_test(4, 3, 86.8976242, wind_corr_dialog_instance)
+    conversion_test(wind_corr_dialog, Velocity.Unit.MPH, Velocity.Unit.KNOTS, 86.8976242)
 
 
 def test_100_meters_to_feet(wind_corr_dialog):
-    wind_corr_dialog_instance = wind_corr_dialog
-    distance_unit_conversion_test(0, 1, 328.084, wind_corr_dialog_instance)
+    conversion_test(wind_corr_dialog, Distance.Unit.M, Distance.Unit.FT, 328.084)
 
 
 def test_100_meters_to_miles(wind_corr_dialog):
-    wind_corr_dialog_instance = wind_corr_dialog
-    distance_unit_conversion_test(0, 2, 0.0621371, wind_corr_dialog_instance)
+    conversion_test(wind_corr_dialog, Distance.Unit.M, Distance.Unit.MI, 0.0621371)
 
 
 def test_100_feet_to_meters(wind_corr_dialog):
-    wind_corr_dialog_instance = wind_corr_dialog
-    distance_unit_conversion_test(1, 0, 30.48, wind_corr_dialog_instance)
+    conversion_test(wind_corr_dialog, Distance.Unit.FT, Distance.Unit.M, 30.48)
 
 
 def test_100_feet_to_miles(wind_corr_dialog):
-    wind_corr_dialog_instance = wind_corr_dialog
-    distance_unit_conversion_test(1, 2, 0.0189394, wind_corr_dialog_instance)
+    conversion_test(wind_corr_dialog, Distance.Unit.FT, Distance.Unit.MI, 0.0189394)
 
 
 def test_100_miles_to_meters(wind_corr_dialog):
-    wind_corr_dialog_instance = wind_corr_dialog
-    distance_unit_conversion_test(2, 0, 160934.0, wind_corr_dialog_instance)
+    conversion_test(wind_corr_dialog, Distance.Unit.MI, Distance.Unit.M, 160934.0)
 
 
 def test_100_miles_to_feet(wind_corr_dialog):
-    wind_corr_dialog_instance = wind_corr_dialog
-    distance_unit_conversion_test(2, 1, 528000.0, wind_corr_dialog_instance)
+    conversion_test(wind_corr_dialog, Distance.Unit.MI, Distance.Unit.FT, 528000.0)
