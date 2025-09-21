@@ -1,13 +1,20 @@
-## Name
-qgis flightpaths 
-qgis openinventor export
+## Project artifacts
+QGIS FlightPlanner plugin
+QGIS Baps Legacy Import plugin
+QGIS OpenInventor Export plugin
 
-## Description flightpaths
-QGIS plugin for creating flightpaths. 
-A flightpath consists of N legs that together forms a full flightpath.
+## Description – QGIS FlightPlanner
+Provide an English-language QGIS plugin for mission commanders to design multi-asset, time-synchronised operations and export artefacts for downstream systems (simulators, navigation gear, briefing tools). Manoeuvres must be articulated in tactical command language (e.g., “30° bank turn,” “increase speed to …,” “dive at X g / X °”).
 
-## Description openinventor export
-QGIS plugin for exporting vectors and text from QGIS to the openinventor format (.iv ASCII)
+## Description – QGIS Baps Legacy Import
+Standalone importer for converting legacy Baps Design projects into QGIS layers and metadata.
+
+## Description – QGIS OpenInventor Export
+Companion plugin for exporting vector geometry from QGIS to the OpenInventor format (`.iv` ASCII).
+
+## Documentation
+* [FlightPlanner Specification](docs/wiki/Specification.md)
+* [FlightPlanner Roadmap](docs/wiki/Roadmap.md)
 
 ## Using the "flight path" plugin in QGIS
 * Add your preferred map layer (for example open street map)
@@ -63,4 +70,3 @@ PYTHONUNBUFFERED=1;PYTHONPATH=/Applications/MacPorts/QGIS3.app/Contents/Resource
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
-
