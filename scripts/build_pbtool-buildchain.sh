@@ -3,12 +3,12 @@
 # Builds the directory using the pb_tool.
 # Requires pb_tool and zip to be installed.
 #
-# --version: Specifies the version set in metadata.txt. If not provided, defaults to 'localbuild'.
+# --version: Specifies the version set in metadata.txt. If not provided, defaults to 'localdev '.
 #            Example: --version 1.2.3
 #
 # --add_timestamp: If present, adds a timestamp to the end of the version.
 
-DEAFULT_VERSION=localbuild
+DEAFULT_VERSION=localdev
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
