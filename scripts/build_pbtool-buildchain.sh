@@ -40,7 +40,7 @@ fi
 
 sed -i -E "s/(^version=).*$/\1$VERSION/" metadata.txt
 pb_tool version
-echo "Note! About to run pb_tool validate. Reported issue 'Unable to determine location of your QGIS Plugin directory.' can be ignored
+echo "Note! About to run pb_tool validate. Reported issue 'Unable to determine location of your QGIS Plugin directory.' can be ignored"
 pb_tool validate
 pb_tool compile
 pb_tool translate
