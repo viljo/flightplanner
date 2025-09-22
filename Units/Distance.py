@@ -1,8 +1,7 @@
-from enum import StrEnum
-import math
+from Units.UnitBase import DisplayEnum, UnitConvertible
 
 
-class Distance:
+class Distance(UnitConvertible):
     """
     A class for measuring distances.
     """
@@ -10,17 +9,27 @@ class Distance:
     M_PER_MI = 1609.344
     FT_PER_MI = 5280
 
-    class Unit(StrEnum):
+    class Unit(DisplayEnum):
         """
         The type of distance input.
         """
         M = "m"
-        FT = "ft"   
+        FT = "ft"
         MI = "mi"
 
-    def __init__(self, value: float, unit: Unit = Unit.M):
-        self.value = value
-        self.unit = unit
+    # convert any unit to meters (base unit)
+    _to_base = {
+        Unit.M: lambda v, ctx: v,
+        Unit.FT: lambda v, ctx: v * Distance.M_PER_FT,
+        Unit.MI: lambda v, ctx: v * Distance.M_PER_MI,
+    }
+
+    # convert meters (base unit) to target unit
+    _from_base = {
+        Unit.M: lambda v, ctx: v,
+        Unit.FT: lambda v, ctx: v / Distance.M_PER_FT,
+        Unit.MI: lambda v, ctx: v / Distance.M_PER_MI,
+    }
 
     def as_unit(self, distance_unit: Unit):
         """
@@ -43,89 +52,16 @@ class Distance:
         """
         Convert the distance to feet.
         """
-        if self.unit == self.Unit.M:
-            return self.value /self.M_PER_FT
-        if self.unit == self.Unit.FT:
-            return self.value
-        if self.unit == self.Unit.MI:
-            return self.value * self.FT_PER_MI
-        raise ValueError(f"Unknown unit: {self.unit}")
+        return self.to(Distance.Unit.FT).value
 
     def as_meters(self) -> float:
         """
         Convert the distance to meters.
-        """        
-        if self.unit == self.Unit.M:
-            return self.value
-        if self.unit == self.Unit.FT:
-            return self.value * self.M_PER_FT
-        if self.unit == self.Unit.MI:
-            return self.value * self.M_PER_MI
-        raise ValueError(f"Unknown unit: {self.unit}")
+        """
+        return self.to(Distance.Unit.M).value
 
     def as_miles(self) -> float:
         """
         Convert the distance to miles.
-        """        
-        if self.unit == self.Unit.M:
-            return self.value / self.M_PER_MI
-        if self.unit == self.Unit.FT:
-            return self.value / self.FT_PER_MI
-        if self.unit == self.Unit.MI:
-            return self.value
-        raise ValueError(f"Unknown unit: {self.unit}")
-
-    def __eq__(self, value: object) -> bool:
         """
-        Check if the distance is equal to another distance.
-        """
-        if isinstance(value, Distance):
-            return math.isclose(self.as_meters(), value.as_meters())
-        if isinstance(value, (float, int)):
-            return math.isclose(self.value, value)
-        return False
-
-    def __sub__(self, value: object) -> 'Distance':
-        """
-        Subtract a distance from another distance.
-        """
-        if not isinstance(value, Distance):
-            return self
-        match self.unit:
-            case self.Unit.M:
-                return Distance(self.value - value.as_meters(), self.unit)
-            case self.Unit.FT:
-                return Distance(self.value - value.as_feet(), self.unit)
-            case self.Unit.MI:
-                return Distance(self.value - value.as_miles(), self.unit)
-
-    def __add__(self, value: object) -> 'Distance':
-        """
-        Add a distance to another distance.
-        """
-        if not isinstance(value, Distance):
-            return self
-        match self.unit:            
-            case self.Unit.M:
-                return Distance(self.value + value.as_meters(), self.unit)
-            case self.Unit.FT:
-                return Distance(self.value + value.as_feet(), self.unit)
-            case self.Unit.MI:
-                return Distance(self.value + value.as_miles(), self.unit)
-
-    @classmethod
-    def from_dict(cls, data: dict) -> 'Distance':
-        """
-        Create a distance from a dictionary.
-        """
-        assert all(key in data for key in ["value", "unit"])
-        return cls(data["value"], cls.Unit(data["unit"]))
-
-    def to_dict(self) -> dict:
-        """
-        Convert the distance to a dictionary.
-        """
-        return {
-            "value": self.value,
-            "unit": self.unit
-        }
+        return self.to(Distance.Unit.MI).value

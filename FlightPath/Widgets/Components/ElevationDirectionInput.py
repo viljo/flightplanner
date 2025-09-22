@@ -3,7 +3,7 @@ from qgis.PyQt.QtCore import (pyqtSignal)
 from qgis.PyQt.QtWidgets import (QHBoxLayout, QRadioButton, QFormLayout,
                                  QButtonGroup)
 from FlightPath import FlightEvent
-from FlightPath.Widgets.Components.DistanceInput import DistanceInput
+from FlightPath.Widgets.Components.ComboInputs.DistanceInput import DistanceInput
 from Units.Distance import Distance
 
 
@@ -31,8 +31,7 @@ class ElevationDirectionInput(QFormLayout):
         self.button_group.addButton(self.no_turn)
         self.button_group.addButton(self.down_turn)
 
-        self.elevation_change_input = DistanceInput(
-            QIntValidator(-10000, 10000))
+        self.elevation_change_input = DistanceInput()
 
         self.radio_button_layout = QHBoxLayout()
         self.radio_button_layout.addWidget(self.up_turn)

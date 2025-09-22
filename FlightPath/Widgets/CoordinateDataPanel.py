@@ -12,8 +12,8 @@ from qgis.PyQt.QtCore import Qt
 from qgis.core import QgsCoordinateReferenceSystem
 from qgis.gui import QgsDockWidget
 from Units.Rotation import rotation_to_azimuth_degrees
-from FlightPath.Widgets.Components.VelocityInput import VelocityInput
-from FlightPath.Widgets.Components.AccelerationInput import AccelerationInput
+from FlightPath.Widgets.Components.ComboInputs.VelocityInput import VelocityInput
+from FlightPath.Widgets.Components.ComboInputs.AccelerationInput import AccelerationInput
 from FlightPath.PositionData import PositionData
 
 
@@ -241,8 +241,8 @@ class CoordinateDataPanel(QgsDockWidget):
             self.xyz_widget.setVisible(True)
             self.lat_long_alt_widget.setVisible(False)
 
-        self.velocity_input.set_input(position_data.velocity)
-        self.acceleration_input.set_input(position_data.acceleration)
+        self.velocity_input.set_velocity(position_data.velocity)
+        self.acceleration_input.set_acceleration(position_data.acceleration)
         self.course_input.setText(
             f"{rotation_to_azimuth_degrees(position_data.rotation):.1f}")
 

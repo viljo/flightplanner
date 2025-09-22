@@ -1,7 +1,8 @@
 # pylint disable=missing-function-docstring
 # pylint disable=missing-module-docstring
+import math
 import numpy as np
-from Units.Velocity import Velocity, speed_of_sound_at_altitude
+from Units.Velocity import Velocity, speed_of_sound
 
 
 def test_velocity_ms_to_fs():
@@ -31,21 +32,18 @@ def test_velocity_mph_to_ms():
 
 def test_velocity_mach_to_ms():
     v = Velocity(1, Velocity.Unit.MACH)
-    MS_TO_MACH_AT_SEA_LEVEL = 343.0
-    assert v.as_meters_per_second() == MS_TO_MACH_AT_SEA_LEVEL
+    assert v.as_meters_per_second() == speed_of_sound(0)
 
 
 def test_velocity_mach_to_ms_altitude():
-    v = Velocity(100, Velocity.Unit.MACH, 1000)
-    expected = v.value * \
-        speed_of_sound_at_altitude(v.altitude)
+    v = Velocity(1, Velocity.Unit.MACH, context={"altitude_m": 1000})
+    expected = v.value * speed_of_sound(v.context["altitude_m"])  # nopep8
     assert v.as_meters_per_second() == expected
 
 
 def test_velocity_as_mach_at_altitude():
-    v = Velocity(100, Velocity.Unit.FS, 1000)
-    assert v.as_mach() == v.as_meters_per_second() / \
-        speed_of_sound_at_altitude(v.altitude)
+    v = Velocity(100, Velocity.Unit.FS, context={"altitude_m": 1000})
+    assert v.as_mach() == v.as_meters_per_second() / speed_of_sound(v.context["altitude_m"])  # nopep8
 
 
 def test_velocity_as_miles_per_hour():
@@ -59,7 +57,7 @@ def test_velocity_as_kilometers_per_hour():
 
 
 def test_velocity_mach_as_knots_with_altitude():
-    v = Velocity(100, Velocity.Unit.MACH, 1000)
+    v = Velocity(1, Velocity.Unit.MACH, context={"altitude_m": 1000})
     assert v.as_knots() == v.as_meters_per_second() / Velocity.MS_TO_KNOTS
 
 
@@ -105,7 +103,10 @@ def test_velocity_add_kph_and_ms_returns_kph():
     v1 = Velocity(10, Velocity.Unit.KPH)
     v2 = Velocity(100, Velocity.Unit.MS)
     result = v1 + v2
-    assert result.value == v1.as_kilometers_per_hour() + v2.as_kilometers_per_hour()
+    assert math.isclose(
+        result.value,
+        v1.as_kilometers_per_hour() + v2.as_kilometers_per_hour()
+    )
     assert result.unit == Velocity.Unit.KPH
 
 
@@ -113,7 +114,7 @@ def test_velocity_add_knots_and_fts_returns_knots():
     v1 = Velocity(10, Velocity.Unit.KNOTS)
     v2 = Velocity(100, Velocity.Unit.FS)
     result = v1 + v2
-    assert result.value == v1.as_knots() + v2.as_knots()
+    assert math.isclose(result.value, v1.as_knots() + v2.as_knots())
     assert result.unit == Velocity.Unit.KNOTS
 
 
@@ -196,7 +197,7 @@ def test_to_dict():
     v = Velocity(100, Velocity.Unit.MS)
     d = v.to_dict()
     assert d["value"] == 100
-    assert d["unit"] == Velocity.Unit.MS
+    assert d["unit"] == str(Velocity.Unit.MS)
 
 
 def test_velocity_ms_as_vector():
@@ -240,6 +241,4 @@ def test_velocity_addition():
     v2 = Velocity(90, Velocity.Unit.KPH)
 
     v3 = v1 + v2
-    print(v3.as_meters_per_second())
-    print(v3.unit)
     assert v3 == Velocity(125, Velocity.Unit.MS)
