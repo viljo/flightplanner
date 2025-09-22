@@ -6,12 +6,12 @@ and editing the FlightPath properties.
 """
 from dataclasses import dataclass
 import numpy as np
-from FlightPath.Widgets.Components.DistanceInput import DistanceInput
+from FlightPath.Widgets.Components.ComboInputs.DistanceInput import DistanceInput
 from FlightPath.TrackSymbolizer import TrackType
 from Units.Position import Position
 from Units import Rotation
 from qgis.PyQt.QtCore import pyqtSignal, Qt
-from qgis.PyQt.QtGui import (QIntValidator, QDoubleValidator
+from qgis.PyQt.QtGui import (QIntValidator
                              )
 
 from qgis.PyQt.QtWidgets import (QWidget,
@@ -25,7 +25,7 @@ from qgis.gui import QgsDockWidget
 from qgis.core import Qgis, QgsPoint
 from FlightPath import FlightPath
 from FlightPath.Widgets.Components.PanelButtons import PanelButtons
-from FlightPath.Widgets.Components.VelocityInput import VelocityInput
+from FlightPath.Widgets.Components.ComboInputs.VelocityInput import VelocityInput
 from FlightPath.Widgets.Components.PositionInput import PositionInput
 from FlightPath.Widgets.Components.CourseDifferenceInput import CourseDifferenceInput
 from FlightPath.FlightRelation import FlightRelation
@@ -68,10 +68,10 @@ class RelationWidget(QWidget):
         self.layout.addRow("Side Angle [deg]", self.side_angle_input)
         self.side_angle_input.setText("90")
 
-        self.distance_input = DistanceInput(QDoubleValidator())
+        self.distance_input = DistanceInput()
         self.layout.addRow("Distance", self.distance_input)
 
-        self.delta_height_input = DistanceInput(QIntValidator(-10000, 10000))
+        self.delta_height_input = DistanceInput()
         self.layout.addRow("Delta Height", self.delta_height_input)
 
         self.time_input = QLineEdit()
@@ -99,7 +99,7 @@ class RelationWidget(QWidget):
             relation = FlightRelation(
                 "",
                 {
-                    FlightRelation.Type.BY_SPEED: self.veloctiy_input.velocity(),
+                    FlightRelation.Type.BY_SPEED: self.veloctiy_input.get_velocity(),
                     FlightRelation.Type.BY_DISTANCE: self.distance_input.get_distance(),
                     FlightRelation.Type.BY_DELTA_HEIGHT: self.delta_height_input.get_distance(),
                     FlightRelation.Type.BY_SIDE_ANGLE: widget_to_float(
@@ -127,7 +127,7 @@ class RelationWidget(QWidget):
         """
         if relation is None:
             return
-        self.veloctiy_input.set_input(relation.velocity())
+        self.veloctiy_input.set_velocity(relation.velocity())
         self.course_difference_input.set_input(
             relation.course_difference(), relation.side_angle())    # type: ignore
         self.inclination_input.setText(
@@ -201,7 +201,7 @@ class FlightPathEditor(QgsDockWidget):
 
     def __add_path(self):
         """Add the flight path to the flight manager."""
-        velocity = self.velocity_input.velocity()
+        velocity = self.velocity_input.get_velocity()
         pos = self.position_input.position()
         velocity.altitude = pos.z()
         point = Position.from_qgis_point(pos).to_ndarray()
@@ -260,9 +260,11 @@ class FlightPathEditor(QgsDockWidget):
 
     def set_availiable_layer_names(self, layerIDs: list[LayerID]):
         layerIDs.insert(0, LayerID("None", "None"))
+        self.related_layer_input.blockSignals(True)
         self.related_layer_input.clear()
         self.related_layer_input.addItems(
             [name.layer_name for name in layerIDs])
+        self.related_layer_input.blockSignals(False)
 
     def set_point(self, point: QgsPoint):
         """Set the starting point of the flight path."""
@@ -272,7 +274,7 @@ class FlightPathEditor(QgsDockWidget):
         """Set the flight path to edit."""
         rotation: float = Rotation.rotation_to_azimuth_degrees(path.R)
 
-        self.velocity_input.set_input(path.initial_velocity)
+        self.velocity_input.set_velocity(path.initial_velocity)
         self.velocity_input.setEnabled(relation is None)
 
         self.course.setText(f"{rotation:.2f}")
@@ -317,6 +319,7 @@ class FlightPathEditor(QgsDockWidget):
         self.course.setText("0")
         self.track_type.setEnabled(clear_track_type)
         self.track_type.setCurrentIndex(0)
+        self.velocity_input.clear()
         self.set_enabled(True)
 
         # Reset internal variables

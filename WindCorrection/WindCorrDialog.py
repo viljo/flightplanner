@@ -1,12 +1,12 @@
+from Units import UnitBase
+from collections.abc import Callable
 from qgis.PyQt.QtWidgets import QLabel, QDialog, QVBoxLayout, QHBoxLayout, QTableWidget, QTableWidgetItem, QPushButton, QMessageBox, QComboBox, QLineEdit, QStyledItemDelegate
 from qgis.PyQt.QtGui import QDoubleValidator
 from qgis.core import QgsProject
 from Units.Velocity import Velocity
 from Units.Distance import Distance
-from FlightPath.Widgets.Components.VelocityInput import VelocityInput
 import json
 import numpy as np
-from enum import Enum
 
 
 class TableNumericDelegate(QStyledItemDelegate):
@@ -28,6 +28,7 @@ class WindCorrDialog(QDialog):
     """
     Dialog with a table where you can put in wind data.
     """
+
     def __init__(self, parent):
         """Initialize the WindCorrDialog.
 
@@ -35,17 +36,18 @@ class WindCorrDialog(QDialog):
             parent: (QWidget | None)
         """
         super().__init__()
-        #Set the window title
+        # Set the window title
         self.setWindowTitle("Wind Correction")
 
-        #Create layout
+        # Create layout
         self.main_layout = QVBoxLayout()
 
-        #Load wind data
+        # Load wind data
         data_json_str, units, data_exists = self._load_wind_data()
-        
-        #Create table
-        self._create_table_widget(data_exists, data_json_str, json.dumps(units))
+
+        # Create table
+        self._create_table_widget(
+            data_exists, data_json_str, json.dumps(units))
 
         self._create_buttons()
 
@@ -65,11 +67,11 @@ class WindCorrDialog(QDialog):
         """
 
         project = QgsProject.instance()
-        data_json_str, data_exist = project.readEntry("WindCorrection", "wind_data", "")
-        units_json_str, units_data_exists = project.readEntry("WindCorrection", "wind_units")
-        units = json.loads(units_json_str) if units_data_exists else {"alt_unit": "meters", "speed_unit": "m/s"}
+        data_json_str, data_exist = project.readEntry("WindCorrection", "wind_data", "")  # nopep8
+        units_json_str, units_data_exists = project.readEntry("WindCorrection", "wind_units")  # nopep8
+        units = json.loads(units_json_str) if units_data_exists else {"alt_unit": "meters", "speed_unit": "m/s"}  # nopep8
         return data_json_str, units, data_exist
-    
+
     def _create_table_widget(self, data_exists: bool, data_json_str: str, units_json_str: str):
         """
         Creates a table widget where user can put in wind data.
@@ -79,17 +81,18 @@ class WindCorrDialog(QDialog):
             units_json_str (str): JSON string containing units for data_json_str.
         """
         self.table = QTableWidget()
-        if data_exists:     #Table if no previous data
+        if data_exists:  # Table if no previous data
             self._populate_table_with_data(data_json_str, units_json_str)
-            self._set_table_header(json.loads(units_json_str)["alt_unit"], json.loads(units_json_str)["speed_unit"])
-        else:   #Table if previous data exist
+            self._set_table_header(json.loads(units_json_str)[
+                                   "alt_unit"], json.loads(units_json_str)["speed_unit"])
+        else:  # Table if previous data exist
             self._initialize_empty_table()
             self._set_table_header()
 
         for col in range(self.table.columnCount()):
             self.table.setColumnWidth(col, 120)
 
-        #Add table to layout
+        # Add table to layout
         self._add_table_to_layout()
 
     def _initialize_empty_table(self):
@@ -98,7 +101,6 @@ class WindCorrDialog(QDialog):
         """
         self.table.setColumnCount(3)
         self.table.setRowCount(1)
-
 
     def _populate_table_with_data(self, data_json_str: str):
         """
@@ -112,13 +114,13 @@ class WindCorrDialog(QDialog):
         data = json.loads(data_json_str)
 
         # Convert data to numpy array for manipulation
-        data_arr = np.array([list(sub_dict.values()) for sub_dict in data.values()])
+        data_arr = np.array([list(sub_dict.values()) for sub_dict in data.values()])  # nopep8
         rows, columns = data_arr.shape
 
         self.table.setRowCount(rows)
         self.table.setColumnCount(columns)
 
-        #Loop through table and fill in values
+        # Loop through table and fill in values
         for row in range(rows):
             for column in range(columns):
                 item = QTableWidgetItem(data_arr[row, column])
@@ -137,15 +139,15 @@ class WindCorrDialog(QDialog):
             QTableWidgetItem: The updated cell item with converted data.
         """
 
-        if column == 0: #Height input
-            alt_unit = self.__get_new_altitude_unit(units["alt_unit"])
+        if column == 0:  # Height input
+            alt_unit = Distance.Unit(units["alt_unit"])
             altitude_instance = Distance(value)
-            new_altitude = altitude_instance.as_unit(alt_unit)
+            new_altitude = altitude_instance.to(alt_unit)
             item = QTableWidgetItem(str(new_altitude))
-        elif column == 2: #Windspeed input
-            speed_unit = Velocity.Unit.from_string(units["speed_unit"])
+        elif column == 2:  # Windspeed input
+            speed_unit = Velocity.Unit(units["speed_unit"])
             velocity_instance = Velocity(value, Velocity.Unit.MS)
-            new_velocity = velocity_instance.as_unit(speed_unit)
+            new_velocity = velocity_instance.to(speed_unit)
             item = QTableWidgetItem(str(new_velocity))
         return item
 
@@ -157,7 +159,8 @@ class WindCorrDialog(QDialog):
             speed_unit (str): The unit for speed. Defaults to meters per second.
         """
 
-        columns = ['Altitude (' + alt_unit + ')', 'Wind Direction (deg)', 'Wind Speed (' + speed_unit + ')']
+        columns = ['Altitude (' + alt_unit + ')', 'Wind Direction (deg)',
+                   'Wind Speed (' + speed_unit + ')']
         self.table.setHorizontalHeaderLabels(columns)
 
     def _add_table_to_layout(self):
@@ -167,7 +170,7 @@ class WindCorrDialog(QDialog):
 
         self.main_layout.addWidget(self.table)
         self.setLayout(self.main_layout)
-    
+
     def _create_buttons(self):
         """
         Creates buttons and their corresponding layout for the dialog.
@@ -181,10 +184,9 @@ class WindCorrDialog(QDialog):
         self._add_button("Delete row", self.delete_row, self.button_layout)
 
         # Create "Apply wind correction" button
-        self._add_button("Apply wind correction", self.save_data, self.button_layout)
+        self._add_button("Apply wind correction", self.save_data, self.button_layout)  # nopep8
 
-
-    def _add_button(self, label: str, callback: callable, layout: QHBoxLayout):
+    def _add_button(self, label: str, callback: Callable, layout: QHBoxLayout):
         """
         Helper method to create and add a button to a layout.
 
@@ -206,7 +208,7 @@ class WindCorrDialog(QDialog):
             data_exists (bool): Indicates if previous data was successfully loaded.
         """
 
-        #Create layouts
+        # Create layouts
         self.altitude_layout = QHBoxLayout()
         self.speed_layout = QHBoxLayout()
 
@@ -238,11 +240,10 @@ class WindCorrDialog(QDialog):
         self.button_layout.addLayout(self.altitude_layout)
         self.button_layout.addLayout(self.speed_layout)
 
-
-    def _add_label_and_combobox(self, label_text: str, items: list, callback: callable,
-        layout: QHBoxLayout, unit_key: str, units: dict,
-        data_exists: bool, default_unit: str
-):
+    def _add_label_and_combobox(self, label_text: str, items: list, callback: Callable,
+                                layout: QHBoxLayout, unit_key: str, units: dict,
+                                data_exists: bool, default_unit: UnitBase.DisplayEnum
+                                ) -> tuple[QComboBox, UnitBase.DisplayEnum]:
         """
         Helper method to create a label and combobox for unit selection.
 
@@ -257,11 +258,11 @@ class WindCorrDialog(QDialog):
             default_unit (str): Default value for the combobox.
         """
 
-        #Create speed label
+        # Create speed label
         label = QLabel(label_text)
         layout.addWidget(label)
 
-        #Create speed unit combobox
+        # Create speed unit combobox
         combobox = QComboBox()
         combobox.addItems(items)
         old_unit = units[unit_key] if data_exists else default_unit
@@ -276,10 +277,10 @@ class WindCorrDialog(QDialog):
         """
         Adds a new row.
         """
-        #Get the current number of rows
+        # Get the current number of rows
         row_count = self.table.rowCount()
 
-        #Insert a new row at the end
+        # Insert a new row at the end
         self.table.insertRow(row_count)
 
     def delete_row(self):
@@ -290,10 +291,12 @@ class WindCorrDialog(QDialog):
         selected_rows = self.table.selectionModel().selectedRows()
 
         if not selected_rows:
-            QMessageBox.warning(self, "No Selection", "Please select a row to delete.")
+            QMessageBox.warning(self, "No Selection",
+                                "Please select a row to delete.")
             return
 
-        for index in sorted(selected_rows, reverse=True):  # Reverse the list to avoid shifting issues
+        # Reverse the list to avoid shifting issues
+        for index in sorted(selected_rows, reverse=True):
             self.table.removeRow(index.row())  # Remove the row at the index
 
     def clear_contents(self):
@@ -302,24 +305,24 @@ class WindCorrDialog(QDialog):
         """
         rows = self.table.rowCount()
 
-        #Remove all rows
+        # Remove all rows
         for row in reversed(range(rows)):
             self.table.removeRow(row)
 
-        #Insert new empty row
+        # Insert new empty row
         self.table.insertRow(0)
 
     def save_data(self):
         """
         Saves the table data in QgsProject.
         """
-        #Get the number of rows and columns
+        # Get the number of rows and columns
         rows = self.table.rowCount()
         columns = self.table.columnCount()
         data = {}
         units = {}
-        
-        #Loop to get the items
+
+        # Loop to get the items
         for row in range(rows):
             data[row] = {}
             for column in range(columns):
@@ -332,39 +335,40 @@ class WindCorrDialog(QDialog):
         units["alt_unit"] = self.altitude_unit_combobox.currentText()
         units["speed_unit"] = self.speed_unit_combobox.currentText()
 
-        #Convert data to json string
+        # Convert data to json string
         data_json_str = json.dumps(data, indent=4)
         units_json_str = json.dumps(units, indent=4)
 
-        #Call on QgsProject singleton instance and save data
+        # Call on QgsProject singleton instance and save data
         project = QgsProject.instance()
         project.writeEntry("WindCorrection", "wind_data", data_json_str)
         project.writeEntry("WindCorrection", "wind_units", units_json_str)
 
-        #Close the window
+        # Close the window
         self.close()
-        
+
     def velocity_unit_changed(self, new_index: int):
         """
         Handles unit convertion between velocities.
         Args:
             new_index (int): Index for new unit in speed_unit_combobox.
         """
-        new_speed_unit = Velocity.Unit(new_index)
+        new_speed_unit = Velocity.Unit.get_index(new_index)
         rows = self.table.rowCount()
 
         for row in range(rows):
             old_velocity_item = self.table.item(row, 2)
-            if old_velocity_item == None:   #If empty item
+            if old_velocity_item == None:  # If empty item
                 continue
             old_velocity = float(old_velocity_item.text())
-            old_speed_unit = Velocity.Unit.from_string(self.old_speed_unit) if type(self.old_speed_unit) == str else self.old_speed_unit
+            old_speed_unit = Velocity.Unit(self.old_speed_unit)
             velocity_instance = Velocity(old_velocity, old_speed_unit)
-            new_velocity = velocity_instance.as_unit(new_speed_unit)
-            old_velocity_item.setText(str(new_velocity))
+            new_velocity = velocity_instance.to(new_speed_unit)
+            old_velocity_item.setText(str(new_velocity.value))
 
         self.old_speed_unit = new_speed_unit
-        self._set_table_header(alt_unit=self.altitude_unit_combobox.currentText(), speed_unit=str(new_speed_unit))
+        self._set_table_header(alt_unit=self.altitude_unit_combobox.currentText(
+        ), speed_unit=str(new_speed_unit))
 
     def altitude_unit_changed(self, new_index: int):
         """
@@ -372,35 +376,18 @@ class WindCorrDialog(QDialog):
         Args:
             new_index (int): Index for new unit in altitude_unit_combobox.
         """
-        new_altitude_unit = Distance.Unit(self.altitude_unit_combobox.itemText(new_index))
+        new_altitude_unit = Distance.Unit.get_index(new_index)
         rows = self.table.rowCount()
 
         for row in range(rows):
             old_altitude_item = self.table.item(row, 0)
-            if old_altitude_item == None:   #If empty item
+            if old_altitude_item == None:  # If empty item
                 continue
             old_altitude = float(old_altitude_item.text())
             altitude_instance = Distance(old_altitude, self.old_altitude_unit)
-            new_altitude = altitude_instance.as_unit(new_altitude_unit)
-            old_altitude_item.setText(str(new_altitude))
+            new_altitude = altitude_instance.to(new_altitude_unit)
+            old_altitude_item.setText(str(new_altitude.value))
 
         self.old_altitude_unit = new_altitude_unit
-        self._set_table_header(alt_unit=str(new_altitude_unit), speed_unit=self.speed_unit_combobox.currentText())
-
-    def __get_new_altitude_unit(self, altitude_unit):
-        """
-        Access the new altitude unit enum.
-        Args:
-            altitude_unit (str): Index for new unit in the drop-down menu.
-        Returns:
-            The new altitude unit enum.
-        """
-        match altitude_unit:
-            case str(Distance.Unit.M):
-                new_altitude_unit = Distance.Unit.M
-            case str(Distance.Unit.FT):
-                new_altitude_unit = Distance.Unit.FT
-            case str(Distance.Unit.MI):
-                new_altitude_unit = Distance.Unit.MI
-        return new_altitude_unit
-        
+        self._set_table_header(alt_unit=str(
+            new_altitude_unit), speed_unit=self.speed_unit_combobox.currentText())

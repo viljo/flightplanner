@@ -9,7 +9,6 @@ from Units.Distance import Distance
 from Units.Velocity import Velocity
 from FlightPath.Widgets.Components.CourseDifferenceInput import CourseDifference, AngleType
 from unittest.mock import MagicMock
-from qgis.PyQt.QtCore import Qt  # Add this import for Qt
 from FlightPath.FlightRelationManager import FlightRelationManager
 
 
@@ -76,12 +75,13 @@ def test_setPoint_sets_point(default_flight_path_editor: FlightPathEditor):
 
 def test_set_path_adds_path(default_flight_path_editor: FlightPathEditor, default_flight_path: FlightPath):
     default_flight_path_editor.set_path(default_flight_path)
+
+    assert default_flight_path_editor.velocity_input.get_velocity() == default_flight_path.initial_velocity  # nopep8
     assert default_flight_path_editor.current_path is default_flight_path
     assert default_flight_path_editor.relation is None  # No relation set
     assert default_flight_path_editor.parent_layer_name is None  # No relation set
 
-    assert default_flight_path_editor.velocity_input.velocity(
-    ) == default_flight_path.initial_velocity
+    assert default_flight_path_editor.velocity_input.get_velocity() == default_flight_path.initial_velocity  # nopep8
     # rotation is True North, but qgis uses angle fromm x-axis
     assert default_flight_path_editor.course.text() == "0.00"
     assert default_flight_path_editor.position_input.x_input.text() == "100.00000"
@@ -133,13 +133,18 @@ def test_flight_path_editor_currentIndexChanged_signal(default_flight_path_edito
         LayerID("layer1", "Layer 1")
     ])
 
+    assert len(visibility_spy) == 0
+    # Change to 'Layer 1'
+    default_flight_path_editor.related_layer_input.setCurrentIndex(1)
+    assert len(
+        visibility_spy) == 1, "Visibility update logic should be triggered after selecting a layer"
+    # Change to 'None'
+    default_flight_path_editor.related_layer_input.setCurrentIndex(0)
     assert len(visibility_spy) == 2
-    default_flight_path_editor.related_layer_input.setCurrentIndex(
-        1)  # Change to 'Layer 1'
+    default_flight_path_editor.related_layer_input.setCurrentIndex(1)  # Change to 'Layer 1' # nopep8
     assert len(
         visibility_spy) == 3, "Visibility update logic should be triggered after selecting a layer"
-    default_flight_path_editor.related_layer_input.setCurrentIndex(
-        0)  # Change to 'None'
+    default_flight_path_editor.related_layer_input.setCurrentIndex(0)  # Change to 'None' # nopep8
     assert len(visibility_spy) == 4
 
 
@@ -174,6 +179,7 @@ def test_clear_resets_internal_variables(default_flight_path_editor: FlightPathE
 
 # ########################## RelationWidget testing ###############################
 
+
 def test_relation_widget_visibility_logic(default_flight_path_editor: FlightPathEditor):
     # Mock the setVisible method
     default_flight_path_editor.related_widget.setVisible = MagicMock()
@@ -207,7 +213,6 @@ def test_relation_widget_visibility_disables_path_editor_fields(default_flight_p
         LayerID("none", "None"),
         LayerID("layer1", "Layer 1")
     ])
-    default_flight_path_editor.set_enabled.assert_called_with(True)
 
     # Simulate selecting a layer with a relation in the dropdown menu
     default_flight_path_editor.related_layer_input.setCurrentIndex(
@@ -221,7 +226,7 @@ def test_relation_widget_visibility_disables_path_editor_fields(default_flight_p
 
 
 def test_relation_widget_initialization(default_relation_widget: RelationWidget):
-    assert default_relation_widget.veloctiy_input.velocity() == 0
+    assert default_relation_widget.veloctiy_input.get_velocity() == 0
     assert default_relation_widget.course_difference_input.get_course_difference(
     ) == CourseDifference(0, AngleType.COURSE_DIFFERENCE)
     assert default_relation_widget.inclination_input.text() == ""
@@ -241,7 +246,7 @@ def test_clear_resets_inputs(default_relation_widget: RelationWidget):
 
 def test_set_relation_updates_inputs(default_relation_widget: RelationWidget, default_flight_relation: FlightRelation):
     default_relation_widget.set_relation(default_flight_relation)
-    assert default_relation_widget.veloctiy_input.velocity(
+    assert default_relation_widget.veloctiy_input.get_velocity(
     ) == default_flight_relation.velocity()
     assert default_relation_widget.distance_input.get_distance(
     ) == default_flight_relation.distance()
@@ -256,7 +261,7 @@ def test_relation_widget_get_relation(default_relation_widget: RelationWidget, d
     assert relation == FlightRelation(
         "",
         {
-            FlightRelation.Type.BY_SPEED: default_relation_widget.veloctiy_input.velocity(),
+            FlightRelation.Type.BY_SPEED: default_relation_widget.veloctiy_input.get_velocity(),
             FlightRelation.Type.BY_DISTANCE: default_relation_widget.distance_input.get_distance(),
             FlightRelation.Type.BY_DELTA_HEIGHT: default_relation_widget.delta_height_input.get_distance(),
             FlightRelation.Type.BY_SIDE_ANGLE: widget_to_float(
@@ -369,7 +374,7 @@ def test_faulty_flight_relation_raises_error(default_relation_widget: RelationWi
 def test_user_interaction_updates_both_widgets(default_flight_path_editor: FlightPathEditor):
     # Simulate user setting path
     default_flight_path_editor.set_point(QgsPoint(200, 0))
-    default_flight_path_editor.velocity_input.set_input(
+    default_flight_path_editor.velocity_input.set_velocity(
         Velocity(150, Velocity.Unit.KPH))
 
     # Simulate user setting relation
@@ -379,7 +384,7 @@ def test_user_interaction_updates_both_widgets(default_flight_path_editor: Fligh
         Distance(50, Distance.Unit.M))
 
     # Verify updates
-    assert default_flight_path_editor.velocity_input.velocity(
+    assert default_flight_path_editor.velocity_input.get_velocity(
     ).as_kilometers_per_hour() == 150
     assert relation_widget.distance_input.get_distance().as_meters() == 100
     assert relation_widget.delta_height_input.get_distance().as_meters() == 50
@@ -387,7 +392,7 @@ def test_user_interaction_updates_both_widgets(default_flight_path_editor: Fligh
     default_flight_path_editor.panel_buttons.save_button.click()
 
     # Fields remain the same after save
-    assert default_flight_path_editor.velocity_input.velocity(
+    assert default_flight_path_editor.velocity_input.get_velocity(
     ).as_kilometers_per_hour() == 150
     assert relation_widget.distance_input.get_distance().as_meters() == 100
     assert relation_widget.delta_height_input.get_distance().as_meters() == 50

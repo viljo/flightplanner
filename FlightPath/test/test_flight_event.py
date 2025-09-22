@@ -316,16 +316,19 @@ def test_flight_path_to_dict():
         'end_time': 10,
         'velocity': {
             'value': 50,
-            'unit': Units.Velocity.Unit.MS,
+            'unit': str(Units.Velocity.Unit.MS),
+            'context': {}
         },
         'delta_velocity': {
             'value': 0,
-            'unit': Units.Velocity.Unit.MS,
+            'unit': str(Units.Velocity.Unit.MS),
+            'context': {}
         },
         'R':  [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
         'delta_elevation': {
             'value': 0,
-            'unit': Distance.Unit.M,
+            'unit': str(Distance.Unit.M),
+            'context': {}
         },
         'direction': FlightEvent.Direction.NONE,
         'turntype': FlightEvent.TurnType.NONE,
@@ -343,7 +346,9 @@ def test_flight_path_from_dict():
         'end_time': 10,
         'velocity': {
             'value': 50,
-            'unit': Units.Velocity.Unit.MS,
+            'unit': Units.Velocity.Unit.MACH,
+            'context': {"altitude_m": 2000}
+
         },
         'delta_velocity': {
             'value': 0,
@@ -368,7 +373,8 @@ def test_flight_path_from_dict():
     assert event.addon.option == FlightEvent.AddOn.Option.NONE
     assert event.addon.value == 1
     assert event.addon.count == 1
-    assert event.velocity == Velocity(50)
+    assert event.velocity == Velocity(
+        50, Velocity.Unit.MACH, {"altitude_m": 2000})
     assert event.direction == FlightEvent.Direction.NONE
     assert event.turntype == FlightEvent.TurnType.NONE
     assert event.delta_elevation == Distance(100, Distance.Unit.M)

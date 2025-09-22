@@ -1302,7 +1302,8 @@ def test_flight_path_to_dict():
 
     assert fp_dict["initial_velocity"] == {
         "value":   150,
-        "unit": Velocity.Unit.MS
+        "unit": str(Velocity.Unit.MS),
+        "context": {},
     }
 
     assert fp_dict['positive_flight_events'] == [
@@ -1311,7 +1312,9 @@ def test_flight_path_to_dict():
             'end_time': 10,
             'velocity': {
                 'value': 150,
-                'unit': 0
+                "unit": str(Velocity.Unit.MS),
+                "context": {},
+
             },
             'direction': 1,
             'turntype': 1,
@@ -1324,12 +1327,14 @@ def test_flight_path_to_dict():
             'etype': 0,
             'delta_elevation': {
                 'value': 0,
-                'unit': Distance.Unit.M
+                'unit': str(Distance.Unit.M),
+                "context": {}
             },
             'delta_velocity':
             {
                 'value': 0,
-                'unit': 0
+                "unit": str(Velocity.Unit.MS),
+                "context": {},
             },
             'isActive': True,
             'R': [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],

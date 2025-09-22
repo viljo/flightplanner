@@ -5,7 +5,7 @@ from Units import Velocity
 from FlightPath import FlightEvent
 from FlightPath.Widgets.FlightEventInputs.FlightEventInput import FlightEventInput
 
-from FlightPath.Widgets.Components.VelocityInput import VelocityInput
+from FlightPath.Widgets.Components.ComboInputs.VelocityInput import VelocityInput
 from FlightPath.Widgets.Components.PanelButtons import PanelButtons
 from FlightPath.Widgets.Components.ElevationDirectionInput import ElevationDirectionInput
 from FlightPath.Widgets.Components.PlanarDirectionInput import PlanarDirectionInput
@@ -126,7 +126,7 @@ class FlightByDuration(FlightEventInput):
                 event.delta_elevation, event.direction)
         elif not event.delta_velocity.is_zero():
             self.update_directions()
-            self.delta_velocity.set_input(event.delta_velocity)
+            self.delta_velocity.set_velocity(event.delta_velocity)
         self.addon_option.set_addon(event.addon)
         self.panel_buttons.set_update_text()
         self.panel_buttons.set_buttons_visible(
@@ -199,7 +199,7 @@ class FlightByDuration(FlightEventInput):
             addon = FlightEvent.AddOn(*self.addon_option.addon())
             delta_elevation, elevation_direction = self.elevation_direction.direction()
             direction = elevation_direction if elevation_direction != FlightEvent.Direction.NONE else planar_direction
-            delta_velocity = self.delta_velocity.velocity()
+            delta_velocity = self.delta_velocity.get_velocity()
             new_event = FlightEvent(start_time=start_time,
                                     end_time=end_time,
                                     velocity=Velocity(1),
