@@ -11,7 +11,7 @@ from qgis.PyQt.QtGui import QDoubleValidator
 from qgis.PyQt.QtCore import Qt
 from qgis.core import QgsCoordinateReferenceSystem
 from qgis.gui import QgsDockWidget
-from Units.Rotation import rotation_around_y_degrees, rotation_to_azimuth_degrees
+from Units.Rotation import rotation_to_azimuth_degrees
 from FlightPath.Widgets.Components.VelocityInput import VelocityInput
 from FlightPath.Widgets.Components.AccelerationInput import AccelerationInput
 from FlightPath.PositionData import PositionData
