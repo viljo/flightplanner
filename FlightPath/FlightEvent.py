@@ -379,6 +379,8 @@ class FlightEvent:
         self.limit_theta()
 
     def get_course_change(self) -> float:
+        if self.direction != (self.Direction.LEFT or self.Direction.RIGHT):
+            return 0
         g = 9.81
         course_diff = (g*np.tan(self.theta)) / \
             (self.velocity.as_meters_per_second())
