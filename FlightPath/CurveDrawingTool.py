@@ -13,7 +13,7 @@ import json
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtGui import QColor
 from qgis.gui import QgsMapTool, QgisInterface, QgsMapMouseEvent, QgsRubberBand, QgsMapCanvas
-from qgis.core import QgsPoint, Qgis, QgsMapLayer, QgsGeometry, QgsVectorLayer, QgsProject
+from qgis.core import QgsPoint, Qgis, QgsMapLayer, QgsGeometry, QgsVectorLayer, QgsProject, QgsCoordinateTransform
 from FlightPath import FlightPath, FlightEvent
 from FlightPath.Widgets.FlightEventTimeline import FlightEventTimeline
 from FlightPath.Widgets.FlightEventEditor import FlightEventEditor
@@ -472,14 +472,26 @@ class CurveDrawingTool(QgsMapTool):
 
     def __get_map_coordinate(self, e: QgsMapMouseEvent) -> QgsPoint:
         """
-        Get the point clicked on the map.
+        Get the point clicked on the map in the current layer's CRS.
         """
         canvas = self.iface.mapCanvas()
         assert canvas, "Canvas must be initialized."
-        transformed_point = canvas.getCoordinateTransform()
-        if transformed_point is None:
+        layer = canvas.currentLayer()
+        if not layer:
             return QgsPoint()
-        return QgsPoint(transformed_point.toMapCoordinates(e.pos()))
+
+        # Get point in canvas CRS
+        map_point = canvas.getCoordinateTransform().toMapCoordinates(e.pos())  # type: ignore # nopep8
+
+        # Transform to layer CRS if different
+        canvas_crs = canvas.mapSettings().destinationCrs()
+        layer_crs = layer.crs()
+        if canvas_crs != layer_crs:
+            transform = QgsCoordinateTransform(
+                canvas_crs, layer_crs, QgsProject.instance())
+            map_point = transform.transform(map_point)
+
+        return QgsPoint(map_point)
 
     def canvasMoveEvent(self, e: QgsMapMouseEvent):
         """
