@@ -8,10 +8,6 @@ class TestUnit:
         UNIT_A = 1
         UNIT_B = 2
 
-    def __init__(self, value: float, unit: 'TestUnit.Unit'):
-        self.value = value
-        self.unit = unit
-
 
 class TestUnit_with_no_from_base(TestUnit):
     _to_base = {
@@ -19,18 +15,12 @@ class TestUnit_with_no_from_base(TestUnit):
         TestUnit.Unit.UNIT_B: lambda v, c: v * 2,
     }
 
-    def __init__(self, value: float, unit: TestUnit.Unit):
-        super().__init__(value, unit)
-
 
 class TestUnit_with_no_to_base(TestUnit):
     _from_base = {
         TestUnit.Unit.UNIT_A: lambda v, c: v,
         TestUnit.Unit.UNIT_B: lambda v, c: v / 2,
     }
-
-    def __init__(self, value: float, unit: TestUnit.Unit):
-        super().__init__(value, unit)
 
 
 def test_combo_input_invalid_type_raises_assertion():
