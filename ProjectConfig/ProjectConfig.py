@@ -21,9 +21,19 @@ class ProjectConfig:
     
     def __init__(self, wind_data = np.nan, wind_units = np.nan):
         if not hasattr(self, "initialized"):
-            self.wind_data = wind_data
-            self.wind_units = wind_units
-            self.initialized = True
+            project = QgsProject.instance()
+            data_exists, data_json_str = project.readEntry("WindCorrection", "wind_data")
+            units_exists, units_json_str = project.readEntry("WindCorrection", "wind_units")
+            if not data_exists:
+                self.wind_data = wind_data
+                self.wind_units = wind_units
+                self.initialized = True
+            else:
+                data = json.loads(data_json_str)
+                units = json.loads(units_json_str)
+                data_arr = np.array([list(sub_dict.values()) for sub_dict in data.values()])
+                self.wind_data = data_arr
+                self.wind_units = units
 
     def save_wind_data(self, wind_data: np.array):
         """
