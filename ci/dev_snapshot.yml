@@ -5,10 +5,9 @@ stages:
 variables:
   IMAGE_NAME: "$CI_REGISTRY_IMAGE"
   IMAGE_TAG: latest
-
-  PACKAGE_NAME: "qgis_openinventor_impex.zip"
-  ARTIFACT_PATHNAME: "zip_build/qgis_openinventor_impex.zip"
-  PROJECT_NAME: "qgis_openinventor_impex"
+  PROJECT_NAME: "flight_planner"
+  PACKAGE_NAME: "$PROJECT_NAME.zip"
+  ARTIFACT_PATHNAME: "zip_build/$PROJECT_NAME.zip"
   
 build-zip:
   stage: build
